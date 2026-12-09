@@ -1416,6 +1416,11 @@ export function installSpells(Game) {
   // ---------- timers ----------
   P.addTimer = function (a, t) {
     const buffs = { ...(t.buffs || {}) };
+    // slowing, sleep, charm, paralysis or daze stop the dragon's fire breath
+    if (a.sprite === 'dragon_boss' && a.fireCharge > 0 && (buffs.speed < 0 || buffs.sleep || buffs.charm || buffs.paralysis || buffs.daze)) {
+      this.float(a, this.db.str('POPUP_INTERRUPTED', 'Interrupted'), '#ff8040');
+      a.fireCharge = 0;
+    }
     if (buffs.poison && a.has('antivenom')) return null;
     if (a.isMerchant && buffs.charm && !buffs.permanentAlly) {
       delete buffs.charm;

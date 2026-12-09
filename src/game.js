@@ -1643,7 +1643,7 @@ export class Game {
       if (att.isPlayer) {
         const grp = this.spyGroup(def);
         if (this.hasSpy(grp, 'critBoost') || this.hasSpy(grp, 'shiurath')) critBuff += 50;
-        if (def.isDragon && def.castingFire && this.hasSpy(grp, 'xiatol')) critBuff += 100;
+        if (def.sprite === 'dragon_boss' && def.fireCharge > 0 && this.hasSpy(grp, 'xiatol')) critBuff += 100;
         spit = att.buff('spitting_blood');
         if (att.totalHp > 0.5 * att.totalMaxHp) spit = 0;
       }
