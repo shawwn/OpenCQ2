@@ -495,12 +495,14 @@ export class UI {
 
   showDeath() {
     const g = this.game;
-    setJson('save', undefined);
+    // for testing: the save from just before the fatal move is kept, so a
+    // refresh (or the button below) picks up from your last move
     const p = g.player;
     const box = h('div', { class: 'panel' },
       h('h2', {}, 'You have fallen'),
       h('p', {}, `${p.name} reached level ${p.level} and fell on ${g.levelTitle()} after ${g.turns} turns and ${g.kills} kills.`),
-      h('button', { class: 'big', onclick: () => this.showTitle() }, 'Title screen'));
+      getJson('save', null) ? h('button', { class: 'big', onclick: () => this.continueRun(getJson('save', null)) }, 'Go back one move') : null,
+      h('button', { onclick: () => { setJson('save', undefined); this.showTitle(); } }, 'Give up (title screen)'));
     this.openOverlay(box, false);
   }
 
@@ -959,7 +961,7 @@ export class UI {
     if (g.turns !== this.savedTurn || g.levelIndex !== this.savedLevel) {
       this.savedTurn = g.turns;
       this.savedLevel = g.levelIndex;
-      this.autosave();
+      this.autosave(true);
     }
     if (g.prompt && !this.overlayOpen) {
       this.autoPath = null;
