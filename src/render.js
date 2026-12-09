@@ -533,10 +533,8 @@ export class Renderer {
     const ctx = this.ctx;
     ctx.save();
     ctx.shadowColor = color;
-    ctx.shadowBlur = (blur / 32) * T;
-    ctx.globalAlpha *= 0.9;
-    draw();
-    draw();
+    ctx.shadowBlur = Math.max(3, (blur / 64) * T);
+    for (let k = 0; k < 5; k++) draw(); // stacked for a bright, solid edge
     ctx.restore();
   }
   // As the original's CqItem.computeGlowColor.
@@ -673,11 +671,11 @@ export class Renderer {
     if (gcol) {
       ctx.save();
       ctx.shadowColor = gcol;
-      ctx.shadowBlur = (8 / 32) * T;
+      ctx.shadowBlur = Math.max(3, T / 8);
     }
-    for (let pass = gcol ? 0 : 1; pass < 2; pass++) {
-    if (pass === 0) ctx.globalAlpha = 0.9;
-    else if (gcol) ctx.restore();
+    // a few stacked shadow passes give a bright, solid outline
+    for (let pass = gcol ? 0 : 5; pass < 6; pass++) {
+    if (pass === 5 && gcol) ctx.restore();
     if (a.polySprite && a.has('polymorph')) {
       this.atlas.drawNamed(ctx, 'monsters', a.polySprite, dx, dy, T, { flip, alpha, color: '#f8f' });
     } else if (a.playerLook) {
