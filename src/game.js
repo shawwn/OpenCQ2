@@ -7,7 +7,7 @@ import {
   hitChance, critChance, resistChance, effectiveSpeed, biasedRange, xpForNext, xpForLevel,
   statFactor, DIFFICULTY, EQUIP_SLOTS, SPELL_SLOTS, BELT_SLOTS,
 } from './rules.js';
-import { computeFov } from './fov.js';
+import { computeFov, tileBrightness } from './fov.js';
 import { installLoot } from './loot.js';
 import { installSpells } from './spells.js';
 
@@ -577,12 +577,20 @@ export class Game {
     let radius = Math.max(this.vision, Math.min(8.2 * 0.8, this.vision + 0.1 * p.buff('vision_boost')));
     if (p.has('blind')) radius = 1.5;
     const roofs = [];
-    computeFov(m, p.x, p.y, radius, (x, y) => {
+    const amt = new Float32Array(m.w * m.h);
+    const flying = p.buff('flight') > 0;
+    // standing in tall cover (a partly see-through prop) cuts sight to 2.5
+    if (!flying && m.viewFlag(p.x, p.y, false) === 1) radius = 2.5;
+    computeFov(p.x, p.y, radius, (x, y) => m.viewFlag(x, y, flying), (x, y, a) => {
+      if (!m.inb(x, y)) return;
       const k = m.i(x, y);
+      amt[k] = Math.min(1, amt[k] + a);
+      if (m.vis[k]) return;
       m.vis[k] = 1;
       m.seen[k] = 1;
       if (m.type[k] === 'building') roofs.push(k);
     });
+
     // a building is seen whole once any of its walls is in view
     const done = new Set();
     for (const start of roofs) {
@@ -604,6 +612,13 @@ export class Game {
           }
         }
       }
+    }
+    if (!m.light || m.light.length !== m.w * m.h) m.light = new Uint8Array(m.w * m.h);
+    for (let k = 0; k < m.light.length; k++) {
+      if (m.vis[k]) {
+        const x = k % m.w, y = (k / m.w) | 0;
+        m.light[k] = tileBrightness(amt[k], Math.hypot(x - p.x, y - p.y), radius);
+      } else m.light[k] = m.seen[k] ? 64 : 0;
     }
   }
 

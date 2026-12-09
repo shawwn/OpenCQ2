@@ -134,3 +134,4 @@ button.subtle { background: transparent; color: var(--muted); }
 .topbtns .menu.on { background: #4a3d10; border-color: #ffd84a; box-shadow: 0 0 8px #ffd84a88; }
 .targeting .pad { opacity: 0.12; pointer-events: none !important; }
 .targeting .pad * { pointer-events: none !important; }
+.panel a { color: #ffd84a; word-break: break-all; }

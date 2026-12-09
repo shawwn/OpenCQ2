@@ -57,7 +57,9 @@ function loaderScreen(error) {
       never leave it.</p>
       ${error ? `<p class="error">${error}</p>` : ''}
       <label class="big filebtn">Choose SWF file<input type="file" id="swfpick" hidden></label>
-      <p class="small">Tip for iPhone: download the SWF in Safari, then choose it from Files.</p>
+      <p class="small">Don't have it? Kongregate offers the game's Flash file as a download on its
+      "Games for Your Site" page: <a href="https://external.kongregate-games.com/gamez/0017/9258/live/embeddable_179258.swf" target="_blank" rel="noopener">embeddable_179258.swf</a>.</p>
+      <p class="small">On iPhone: tap the link, download it in Safari, then choose it from Files.</p>
     </div></div>`;
   document.getElementById('swfpick').addEventListener('change', async (e) => {
     const f = e.target.files && e.target.files[0];

@@ -12,6 +12,7 @@ export class Renderer {
     this.floats = [];
     this.flashes = new Map();
     this.disp = new WeakMap();
+    this.shades = new Map();
     this.bumps = new Map();
     this.shakes = 0;
     this.target = null;
@@ -31,6 +32,46 @@ export class Renderer {
     this.cssW = W / dpr;
     this.cssH = H / dpr;
     this.dpr = dpr;
+  }
+
+  // A copy of a sheet darkened to brightness b (0..255), like the original's
+  // per-tile colour tint. Cached in steps of 8.
+  shade(img, b) {
+    const q = Math.min(256, Math.max(0, Math.round(b / 8) * 8));
+    if (q >= 256 || !img) return img;
+    let cache = this.shades.get(img);
+    if (!cache) this.shades.set(img, (cache = []));
+    let c = cache[q];
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const x = c.getContext('2d');
+      x.drawImage(img, 0, 0);
+      x.globalCompositeOperation = 'source-atop';
+      x.fillStyle = `rgba(0,0,0,${1 - q / 255})`;
+      x.fillRect(0, 0, c.width, c.height);
+      cache[q] = c;
+    }
+    return c;
+  }
+
+  // Tile brightness eases toward its target over a step, as the original tweens it.
+  stepLight(m, dt, snap) {
+    const target = m.light;
+    if (!target) return null;
+    if (snap || this.litMap !== m || !this.lit || this.lit.length !== target.length) {
+      this.litMap = m;
+      this.lit = Float32Array.from(target);
+      return this.lit;
+    }
+    const step = (dt * (255 - 64)) / 0.2;
+    const cur = this.lit;
+    for (let k = 0; k < cur.length; k++) {
+      const d = target[k] - cur[k];
+      if (d) cur[k] = Math.abs(d) <= step ? target[k] : cur[k] + Math.sign(d) * step;
+    }
+    return cur;
   }
 
   get T() {
@@ -106,7 +147,9 @@ export class Renderer {
     const y0 = Math.max(0, Math.floor(this.cam.y - this.cssH / 2 / T) - 2);
     const y1 = Math.min(m.h - 1, Math.ceil(this.cam.y + this.cssH / 2 / T) + 2);
     const img = this.atlas.images[m.ts.img];
-    // ground and tiles
+    const lit = this.stepLight(m, dt, opts.snap);
+    const lv = (i) => (lit ? lit[i] : m.vis[i] ? 255 : 64);
+    // ground and tiles, each shaded by its own tile's brightness
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++) {
         const i = m.i(x, y);
@@ -114,7 +157,7 @@ export class Renderer {
         const dx = ox + x * T, dy = oy + y * T;
         if (img) {
           const u = m.under[i];
-          if (u) ctx.drawImage(img, u[0] * 64 + 8, u[1] * 32 + 8, 16, 16, dx, dy, T, T);
+          if (u) ctx.drawImage(this.shade(img, lv(i)), u[0] * 64 + 8, u[1] * 32 + 8, 16, 16, dx, dy, T, T);
         } else {
           ctx.fillStyle = '#2a2a2a';
           ctx.fillRect(dx, dy, T, T);
@@ -126,7 +169,7 @@ export class Renderer {
         if (!m.seen[i]) continue;
         const g = m.gfx[i];
         const dx = ox + x * T, dy = oy + y * T;
-        if (img && g) ctx.drawImage(img, g[0] * 64, g[1] * 32, 32, 32, dx - T / 2, dy - T / 2, T * 2, T * 2);
+        if (img && g) ctx.drawImage(this.shade(img, lv(i)), g[0] * 64, g[1] * 32, 32, 32, dx - T / 2, dy - T / 2, T * 2, T * 2);
         else if (!img) {
           const t = m.type[i];
           if (t !== 'floor' && t !== 'dirt') standIn(ctx, t === 'stairs' ? '>' : t === 'doorClosed' ? '+' : '#', t === 'stairs' ? '#ff0' : '#777', dx, dy, T);
@@ -141,19 +184,9 @@ export class Renderer {
           const i = m.i(x, y);
           const pr = m.prop[i];
           if (!pr || !m.seen[i]) continue;
-          ctx.drawImage(pimg, pr[0] * 64, pr[1] * 32, 32, 32, ox + x * T - T / 2, oy + y * T - T / 2, T * 2, T * 2);
+          ctx.drawImage(this.shade(pimg, lv(i)), pr[0] * 64, pr[1] * 32, 32, 32, ox + x * T - T / 2, oy + y * T - T / 2, T * 2, T * 2);
         }
     }
-    // remembered-but-not-visible fog
-    // one path, filled once, so neighbouring fog tiles never double up at their edges
-    ctx.fillStyle = 'rgba(0,0,10,0.55)';
-    ctx.beginPath();
-    for (let y = y0; y <= y1; y++)
-      for (let x = x0; x <= x1; x++) {
-        const i = m.i(x, y);
-        if (m.seen[i] && !m.vis[i]) ctx.rect(ox + x * T, oy + y * T, T, T);
-      }
-    ctx.fill();
     // loot
     for (const l of game.loot) {
       const i = m.i(l.x, l.y);
@@ -196,11 +229,15 @@ export class Renderer {
       ctx.strokeRect(ox + gx * T + 4, oy + gy * T + 4, T - 8, T - 8);
     }
     // actors, sorted by row so lower ones overlap upper ones
-    const actors = game.allActors().filter((a) => a.isPlayer || m.vis[m.i(a.x, a.y)]);
+    // every actor keeps gliding while out of sight, so one that steps into
+    // view slides in from the tile it left instead of popping up
+    const all = game.allActors();
+    for (const a of all) if (!a.isPlayer) this.posOf(a, dt, opts.snap);
+    const actors = all.filter((a) => a.isPlayer || m.vis[m.i(a.x, a.y)]);
     actors.sort((a, b) => a.y - b.y);
     const now = performance.now();
     for (const a of actors) {
-      const d = a.isPlayer ? pd : this.posOf(a, dt, opts.snap);
+      const d = a.isPlayer ? pd : this.disp.get(a);
       let bx = 0, by = 0;
       const b = this.bumps.get(a);
       if (b) {

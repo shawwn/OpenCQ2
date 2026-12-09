@@ -3,7 +3,8 @@ import { TILESETS } from './tilesets.js';
 import { Rng } from './rng.js';
 
 export const BLOCKING = new Set(['wall', 'roughwall', 'fence', 'pit', 'forcefield', 'stairLocked', 'building', 'specialFeature', 'bwall']);
-export const OPAQUE = new Set(['wall', 'roughwall', 'doorClosed', 'building', 'bush', 'bwall']);
+// tile types the original flags as blocking sight (flag 256)
+export const OPAQUE = new Set(['wall', 'roughwall', 'fence', 'doorClosed', 'forcefield', 'stairUp', 'stairLocked', 'building', 'bush', 'bwall']);
 
 const STYLE_BY_GENERATOR = {
   Town: 'town', TownFort: 'town', Outpost: 'town', City1: 'town', City2: 'town', MonasteryExt: 'town',
@@ -28,6 +29,8 @@ export class LevelMap {
     this.fixed = new Uint8Array(w * h); // family chosen by the generator
     this.prop = new Array(w * h).fill(null); // [col, row] in the propset sheet
     this.propBlocks = new Uint8Array(w * h);
+    this.propView = new Uint16Array(w * h); // prop sight flags: 256 blocks, 512 partly, 32768 seen over when flying
+    this.light = new Uint8Array(w * h); // the original's tile brightness, 0..255
   }
   i(x, y) {
     return y * this.w + x;
@@ -51,7 +54,16 @@ export class LevelMap {
     return t === 'doorClosed' || t === 'doorOpen';
   }
   opaque(x, y) {
-    return !this.inb(x, y) || OPAQUE.has(this.type[this.i(x, y)]);
+    return !this.inb(x, y) || OPAQUE.has(this.type[this.i(x, y)]) || !!(this.propView && this.propView[this.i(x, y)] & 256);
+  }
+  // 2 blocks sight, 1 partly blocks it, 0 clear (as the original's tile flags)
+  viewFlag(x, y, flying) {
+    if (!this.inb(x, y)) return 2;
+    const k = this.i(x, y);
+    const pv = this.propView ? this.propView[k] : 0;
+    if (flying && pv & 32768) return 0;
+    if (OPAQUE.has(this.type[k]) || pv & 256) return 2;
+    return pv & 512 ? 1 : 0;
   }
   hasType(t) {
     return this.ts.families.some((f) => f.t === t);
@@ -359,6 +371,7 @@ function furnishBuilding(m, rng, x0, y0, w, h, props) {
     const k = m.i(x, y);
     m.prop[k] = [e.col, e.row];
     if ((e.flags & 1) === 0) m.propBlocks[k] = 1;
+    m.propView[k] = e.flags & (256 | 512 | 32768);
   };
   let a = -1;
   if (rng.next() < 0.8) {
