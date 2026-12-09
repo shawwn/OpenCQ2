@@ -44,7 +44,11 @@ spells). Written from scratch to behave the same; no original code is copied.
   last level) and exit (far walkable tile when the script made no stairs).
 - Scripts done: Town, Forest, TownFort, Dungeon, Labyrinth (all of Act 1).
 
-Not wired into the game yet; `src/mapgen.js` is still what runs.
+- `src/levelgen/index.js`: turns the generator's output into the game's
+  level map. **Live** for Town, Forest, TownFort and Dungeon (Act 1 levels
+  1 to 6); other level types still use `src/mapgen.js`. The Labyrinth waits
+  for the lieutenants' keys that open its boss doors. Act 1 bots win with
+  Fighter, Ranger and Wizard; full saves restore identically.
 
 ## Next
 

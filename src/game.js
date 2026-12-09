@@ -1,5 +1,6 @@
 // Game state, turn loop, combat, AI, spells and items.
 import { generateLevel, openDoorGfx, LevelMap } from './mapgen.js';
+import { buildLevel } from './levelgen/index.js';
 import { TILESETS } from './tilesets.js';
 import { installSave } from './save.js';
 import { R, Rng } from './rng.js';
@@ -273,7 +274,10 @@ export class Game {
     if (R.next() <= 0.025) this.merchantsAngered = (this.merchantsAngered || 0) > 1 ? 1 : 0;
     const isLast = index === rows.length - 1;
     const seed = (this.runSeed + index * 7919 + this.chapter * 104729) >>> 0;
-    const map = generateLevel(row, seed, { noExit: isLast });
+    // the original's staged level scripts where they are ported; the start is
+    // the entry tile nearest where the player left the last level
+    const lastTile = index > 0 && this.player ? { x: this.player.x, y: this.player.y } : null;
+    const map = buildLevel(row, seed, { lastTile, lastLevel: isLast }) || generateLevel(row, seed, { noExit: isLast });
     this.map = map;
     // as the original's goToNextLevel: permanent allies come along, healed in full
     const allies = (this.mobs || []).filter((m) => m.alive && m.has('permanentAlly'));

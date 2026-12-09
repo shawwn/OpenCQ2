@@ -1,0 +1,88 @@
+// Builds a playable level from the original's staged scripts, in the shape
+// the game expects (the LevelMap the old generator made). Level types whose
+// scripts aren't ported yet return null, and the old generator is used.
+import { LevelMap } from '../mapgen.js';
+import { Rng } from '../rng.js';
+import { F, Gen, Tileset, makeRandom } from './core.js';
+import { PropSet } from './props.js';
+import { SCRIPTS, runScript } from './scripts.js';
+import { entranceAndExit } from './setup.js';
+
+// Level types played with the new generator. The Labyrinth waits for the
+// lieutenants' keys that open its boss doors.
+export const READY = new Set(['Town', 'Forest', 'TownFort', 'Dungeon']);
+
+const STYLE = { Town: 'town', TownFort: 'town', Forest: 'forest', Dungeon: 'dungeon', Labyrinth: 'maze' };
+
+export function buildLevel(plotRow, seed, { lastTile = null, lastLevel = false } = {}) {
+  const script = plotRow.Generator;
+  if (!READY.has(script) || !SCRIPTS[script]) return null;
+  const w = plotRow.Width || 48, h = plotRow.Height || 32;
+  const R = makeRandom(new Rng(seed));
+  const ts = new Tileset(plotRow.Tileset, R);
+  const ps = new PropSet(plotRow.Propset);
+  const g = new Gen(w, h, ts, ps, R);
+  runScript(g, script);
+  const { start } = entranceAndExit(g, { lastTile, lastLevel });
+
+  const m = new LevelMap(w, h, plotRow.Tileset);
+  m.outdoors = !!plotRow.Outdoors;
+  m.propset = ps.name;
+  m.style = STYLE[script];
+  m.script = script;
+  // the ground drawn under see-through tiles, as the old generator did
+  const groundType = m.outdoors && ts.hasType('dirt2') ? 'dirt2' : ts.hasType('floor') ? 'floor' : 'dirt';
+  const groundFam = ts.randomFamily(groundType);
+  m.roomTiles = [];
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const k = y * w + x;
+      const type = g.type(x, y);
+      m.type[k] = type;
+      m.fam[k] = g.fam[k];
+      m.fixed[k] = 1;
+      m.gfx[k] = g.gfx[k] >= 0 ? ts.cell(g.gfx[k]) : null;
+      if (groundFam >= 0 && type !== groundType) m.under[k] = ts.cell(ts.solidIndex(groundFam));
+      if (g.prop[k] !== -1) {
+        const off = g.prop[k];
+        const fl = ps.flags(off);
+        m.prop[k] = [off % ps.cols, Math.floor(off / ps.cols)];
+        m.propBlocks[k] = fl & F.WALK ? 0 : 1;
+        m.propView[k] = fl & (F.VIEW | F.PARTVIEW | F.FLY);
+      }
+      if (g.has(x, y, F.ROOM) && m.passable(x, y)) m.roomTiles.push([x, y]);
+    }
+  m.spawns = g.spawns || [];
+  m.rooms = g.rooms.map((r) => ({ x: r.x0, y: r.y0, w: r.x1 - r.x0, h: r.y1 - r.y0 }));
+  m.start = [start.x, start.y];
+  // distances from the start over walkable ground, for spacing things out
+  const dist = new Int32Array(w * h).fill(1 << 30);
+  const q = [m.i(start.x, start.y)];
+  dist[q[0]] = 0;
+  for (let qi = 0; qi < q.length; qi++) {
+    const k = q[qi], x = k % w, y = (k / w) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (!m.passable(nx, ny)) continue;
+      const nk = m.i(nx, ny);
+      if (dist[nk] <= dist[k] + 1) continue;
+      dist[nk] = dist[k] + 1;
+      q.push(nk);
+    }
+  }
+  m.distFromStart = dist;
+  let exit = null;
+  for (let k = 0; k < w * h && !lastLevel; k++) if (m.type[k] === 'stairs') {
+    exit = [k % w, (k / w) | 0];
+    break;
+  }
+  m.exit = exit;
+  m.floorCells = [];
+  for (let k = 0; k < w * h; k++) {
+    const x = k % w, y = (k / w) | 0;
+    if (dist[k] < 1 << 30 && m.passable(x, y) && m.type[k] !== 'stairs' && m.type[k] !== 'stairUp') m.floorCells.push([x, y]);
+  }
+  m.bossRoom = null;
+  m.rng = new Rng(seed ^ 0x9e3779b9);
+  return m;
+}

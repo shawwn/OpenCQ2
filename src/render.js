@@ -1,5 +1,5 @@
 // Canvas renderer for the map, loot, actors and floating combat text.
-import { PROPSETS } from './mapgen.js';
+import { PROPSETS } from './levelgen/props.js';
 import { playerFrame, weaponKindFor, standIn } from './sprites.js';
 
 export class Renderer {
