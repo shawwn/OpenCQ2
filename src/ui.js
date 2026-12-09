@@ -500,7 +500,8 @@ export class UI {
       const active = this.mode && this.mode.type === 'cast' && this.mode.slot === k;
       return h('button', { class: 'slot spell' + (ready ? ' ready' : '') + (active ? ' active' : ''), onclick: () => this.tapSpell(k) },
         h('img', { src: this.atlas.iconUrl('spells', s.sprite, 32) }),
-        h('i', { class: 'charge', style: `height:${(1 - frac) * 100}%` }),
+        // the original's charge clock: a dark wedge that sweeps away clockwise from 12 o'clock
+        frac < 1 ? h('i', { class: 'charge', style: `background:conic-gradient(transparent 0deg ${(Math.min(frac, 0.98) * 360).toFixed(1)}deg, rgba(0,0,24,0.5) ${(Math.min(frac, 0.98) * 360).toFixed(1)}deg 360deg)` }) : null,
         h('small', { class: 'key' }, k + 1));
     }));
     const belt = h('div', { class: 'belt' }, ...p.belt.map((b, k) => {
@@ -735,11 +736,13 @@ export class UI {
     ap.hp = p.totalHp;
     const tgt = ap.approach;
     if (tgt && !tgt.alive) return stop();
-    const goal = tgt ? [tgt.x, tgt.y] : ap.goal;
+    // walk only to where the enemy stood when tapped; never chase it
+    const goal = ap.goal;
     const adjacentTo = (a) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) === 1;
     if (tgt && adjacentTo(tgt)) return stop();
     if (!tgt && hostiles.some(adjacentTo)) return stop();
     if (p.x === goal[0] && p.y === goal[1]) return stop();
+    if (tgt && Math.abs(goal[0] - p.x) + Math.abs(goal[1] - p.y) === 1 && g.actorAt(goal[0], goal[1])) return stop();
     const path = g.findPath(p, p.x, p.y, goal[0], goal[1], 3000, { known: true, avoidActors: true });
     if (!path || !path.length) return stop();
     const [nx, ny] = path[0];
