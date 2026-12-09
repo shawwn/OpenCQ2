@@ -229,6 +229,7 @@ export function installMerchant(Game) {
           it = this.makeItem('STILETTO');
           if (it) this.enchantItem(it, true, Math.min(lootLevel - 4, 2));
         }
+        if (it && this.enemyTier() > 0) this.givePlusPoints(it, this.enemyTier());
         drop(it);
         dropped = true;
         mask |= 4;
@@ -236,7 +237,7 @@ export function installMerchant(Game) {
     } else n++;
     this.merchantDropMask = mask;
     if (dropped) return;
-    if (R.next() < 0.66) drop(this.makeItem(p.classId === 'PUGILIST' ? 'TOME_THROW' : 'TOME'));
+    if (R.next() < (this.isTower ? 0.4 : 0.66)) drop(this.makeItem(p.classId === 'PUGILIST' ? 'TOME_THROW' : 'TOME'));
     else if (R.next() < 0.33) {
       const amt = 5 * Math.ceil((100 + Math.floor(5 * this.levelNumber())) / 5);
       this.dropLoot({ x: m.x, y: m.y, kind: 'gold', amount: amt }, true);

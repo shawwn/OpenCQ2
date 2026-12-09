@@ -73,3 +73,12 @@ spells). Written from scratch to behave the same; no original code is copied.
    entrance and exit path sprites at the map edges.
 2. Endless tower mode (chapter 4): the tower variants of the scripts, the
    Tower helper (placeTowerEntranceExit), tower packs and boss levels.
+
+## Endless tower (chapter 4)
+
+- Floor descriptors follow CqLevelDescriptor.loadFromPlot's chapter 4 branch: family/generator cycle, boss floor every 4th, music, loot level, magic bonus, max plus, enemy tier every 20 floors.
+- Generators: every story generator's tower stages plus TowerBoss_Gauntlet/_Cave/_Spider/_Forest/_Wasteland.
+- Tower difficulty scheme (easy stats, XP x0.4, price scale 1.2, legendary chances), AI level by tier, talent point and talent limit increase every 20 floors.
+- Boss floors: a promoted boss carries KEY_TOWER; the stairs up are locked until it is used. Bosses pan the camera when they first notice you.
+- Loot: magic bonus, max plus points, tower potion cap, legendary floor of 2 with plus points, merchant plus points and tier prices, mob spell levels at 0.2 of the reference level, tower ghost run chest XP, Tinkerer only on odd floors (not yet implemented in the game).
+- Not ported: ChallengeRanks chest rewards (meta progression).

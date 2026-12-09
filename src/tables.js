@@ -89,10 +89,12 @@ export function buildDb(texts) {
   const plot = t('plot');
   const dogStats = t('dogstats');
   const perks = t('perks');
+  const towerpacks = t('towerpacks');
+  const towerboss = t('towerboss');
   return {
     strings, descriptions, classes, classStats, mobs, mobsById, mobsBySprite, mobpacks, plotpacks,
     items, itemsById, potions, potionsById, spells, spellsById, spellDamage, legendaries, talents,
-    plot, dogStats, perks,
+    plot, dogStats, perks, towerpacks, towerboss,
     str(id, fallback) {
       if (id == null || id === '') return fallback || '';
       return strings.get(id) ?? fallback ?? prettify(id);

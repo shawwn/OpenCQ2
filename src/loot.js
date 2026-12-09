@@ -330,23 +330,43 @@ export function installLoot(Game) {
   P.levelNumber = function () {
     return this.levelIndex + 1;
   };
+  // The level descriptor's loot numbers: story levels are their plot level
+  // past the loot level; tower floors carry their own.
+  P.lootMagicBonus = function () {
+    const r = this.plotRow;
+    return r.LootMagicBonus != null ? r.LootMagicBonus : this.levelNumber() - this.lootLevel();
+  };
+  P.lootMaxPlus = function () {
+    return this.plotRow.LootMaxPlus || 0;
+  };
+  P.enemyTier = function () {
+    return this.plotRow.Tier || 0;
+  };
+  // The level monsters are pitched at (the plot level; a tower floor's own).
+  P.refLevel = function () {
+    return this.isTower ? this.plotRow.Level : this.levelNumber();
+  };
 
   // What a monster carrying loot, or an ordinary chest, leaves behind.
   // Returns a loot entry (gold or an item) or null.
   P.rollRandomLoot = function ({ gold, potion, bonus = 0, squire = false }) {
     let tries = squire ? 10 : 1;
     this.maybeDropSampleVial();
-    const magicBonus = this.levelNumber() - this.lootLevel();
+    const magicBonus = this.lootMagicBonus();
+    const maxPlusBase = this.lootMaxPlus();
     while (tries > 0) {
       const r = rand();
       const top = this.lootLevel() + bonus + magicBonus;
-      const lo = Math.max(1, Math.min(top - magicBonus, 7));
+      const lo = Math.max(1, Math.min(top - 2 * maxPlusBase - magicBonus, 7));
       const hi = Math.min(top, 7);
       let level = Math.floor(randRange(lo, hi + 0.5));
       let item;
       if (gold && r < 0.17) return { kind: 'gold', amount: this.goldDrop() };
-      if (potion && (r < 0.4 || (squire && tries === 0))) item = this.randomPotionOfLevel(level);
-      else {
+      if (potion && (r < 0.4 || (squire && tries === 0))) {
+        // the tower keeps most potions to its floor's band
+        if (this.isTower && rand() < 0.65) level = Math.round(Math.min(level, 1 + 0.4 * ((this.levelNumber() - 1) % 20)));
+        item = this.randomPotionOfLevel(level);
+      } else {
         if (rand() < 0.1) level += 1;
         if (rand() < 0.25) level = Math.max(level - 1, 1);
         item = this.randomItemOfLevel(level);
@@ -356,7 +376,7 @@ export function installLoot(Game) {
         const main = rand() < 0.05 + m * 0.05;
         if (magic && rand() < -0.1 + m * 0.1) this.enchantItem(item, false, 2);
         else this.enchantItem(item, main, magic ? 1 : 0);
-        const maxPlus = bonus;
+        const maxPlus = maxPlusBase + bonus;
         const cap = 0.33 * maxPlus + 0.335 * (top - item.minLevel);
         this.givePlusPoints(item, Math.floor(randRange(0, Math.min(maxPlus + 0.5, cap + 0.25))));
       }
@@ -373,8 +393,8 @@ export function installLoot(Game) {
   // The chance that a chest on this level holds a legendary.
   P.rollLegendaryChest = function () {
     if (this.levelNumber() <= 1) return false;
-    const first = [0.55, 0.75, 1][this.difficulty] * 0.08;
-    const second = [0, 0.15, 0.4][this.difficulty] * 0.08;
+    const first = this.diff.firstLegendary != null ? this.diff.firstLegendary : [0.55, 0.75, 1][this.difficulty] * 0.08;
+    const second = this.diff.secondLegendary != null ? this.diff.secondLegendary : [0, 0.15, 0.4][this.difficulty] * 0.08;
     let c = this.legendariesDropped === 0 ? first : this.legendariesDropped === 1 ? second : 0;
     if (c > 0) c += 0.01 * this.player.buff('legendary_drop');
     if (rand() < c) {
@@ -386,9 +406,17 @@ export function installLoot(Game) {
 
   P.rollLegendary = function () {
     const ll = this.lootLevel();
-    const lo = Math.max(1, Math.min(ll, 7));
+    const tier = this.enemyTier();
+    const lo = this.isTower ? 2 : Math.max(1, Math.min(ll - 2 * tier, 7));
     const hi = Math.min(ll, 7);
-    return this.randomLegendaryOfLevel(Math.floor(randRange(lo, hi + 0.5)));
+    const it = this.randomLegendaryOfLevel(Math.floor(randRange(lo, hi + 0.5)));
+    // tiered floors' legendaries come with plus points (addRandomLegendary)
+    if (it) {
+      const cap = 0.33 * tier + 0.335 * (ll - (it.minLevel || 0));
+      const n = Math.floor(randRange(0, Math.min(tier + 0.99, cap + 0.25)));
+      if (n > 0) this.givePlusPoints(it, n);
+    }
+    return it;
   };
 
   P.openChest = function (chest) {
@@ -429,27 +457,33 @@ export function installLoot(Game) {
   // ---------- merchants ----------
   P.makeStock = function () {
     const lv = Math.floor(Math.min(this.lootLevel(), 7));
+    // tiered floors trade lower item levels for plus points (CqMerchant)
+    const mp = this.lootMaxPlus();
+    const plus2 = Math.floor(randRange(0.33 * mp, mp + 0.5));
+    const plus3 = Math.floor(randRange(0.5 + 0.5 * mp, mp + 0.99));
     const stock = [];
     const potion = this.randomPotionOfLevel(lv + 1);
     if (potion) {
       potion.slotKey = 1;
       stock.push(potion);
     }
-    const item2 = this.randomItemOfLevel(lv + 1);
+    const item2 = this.randomItemOfLevel(lv + 1 - plus2);
     if (item2) {
       if (rand() < 0.4) this.enchantItem(item2, true, 0);
       else if (rand() < 0.7) this.enchantItem(item2, false, 1);
+      this.givePlusPoints(item2, plus2);
       item2.slotKey = 2;
       stock.push(item2);
     }
-    if (rand() < 0.5) {
-      let item3 = this.randomItemOfLevel(lv + 1);
-      for (let k = 0; item3 && item2 && item3.slot === item2.slot && k < 20; k++) item3 = this.randomItemOfLevel(lv + 1);
+    if (rand() < 0.5 + Math.min(0.3, 0.15 * this.enemyTier())) {
+      let item3 = this.randomItemOfLevel(lv + 1 - plus3);
+      for (let k = 0; item3 && item2 && item3.slot === item2.slot && k < 20; k++) item3 = this.randomItemOfLevel(lv + 1 - plus3);
       if (item3) {
         if (rand() < 0.3) this.enchantItem(item3, true, 0);
         else if (rand() < 0.6) this.enchantItem(item3, false, 1);
         else if (rand() < 0.8) this.enchantItem(item3, true, 1);
         else this.enchantItem(item3, false, 2);
+        this.givePlusPoints(item3, plus3);
         item3.slotKey = 3;
         stock.push(item3);
       }
@@ -479,12 +513,14 @@ export function installLoot(Game) {
   };
 
   P.priceOf = function (it) {
-    const lv = this.levelNumber();
+    // a tier's worth of floors comes off, and the tower's prices rise faster
+    const lv = this.levelNumber() - 6 * this.enemyTier();
+    const sc = this.diff.priceScale || 1;
     let price;
     if (it.kind === 'potion') price = it.id === 'RED_POTION' ? 100 : it.id === 'ANKH' ? 200 : 50;
-    else if (it.kind === 'spell') price = 125 + Math.floor(25 * lv);
-    else if (it.slot === 'WEAPON') price = 80 + Math.floor(10 * lv) + 3 * this.monetaryValue(it);
-    else price = 50 + Math.floor(10 * lv) + 2 * this.monetaryValue(it);
+    else if (it.kind === 'spell') price = 125 + Math.floor(sc * 25 * lv);
+    else if (it.slot === 'WEAPON') price = 80 + Math.floor(sc * 10 * lv) + 3 * this.monetaryValue(it);
+    else price = 50 + Math.floor(sc * 10 * lv) + 2 * this.monetaryValue(it);
     price = 5 * Math.floor(price / 5);
     const disc = this.player.buff('discount');
     if (disc > 0) price = Math.floor(price * (100 - Math.floor((100 * disc) / (100 + disc))) / 100);

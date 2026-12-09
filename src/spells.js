@@ -110,7 +110,7 @@ export function installSpells(Game) {
     if (user.isPlayer) {
       const stat = rows[0].Stat;
       lvl = stat && stat !== 'none' ? user.buff(stat) : 0;
-    } else lvl = Math.floor(0.33 * this.levelNumber());
+    } else lvl = Math.floor((this.isTower ? 0.2 : 0.33) * this.refLevel());
     lvl += extra; // the talent card's look ahead, as getSpellDamageByLevel
     let best = -1;
     for (const r of rows) {
@@ -981,8 +981,10 @@ export function installSpells(Game) {
     return Math.round(cost);
   };
 
-  P.forceDropItem = function (t, _force) {
+  P.forceDropItem = function (t, force) {
     if (!t.dropItem) return;
+    // a tower boss keeps its key unless forced
+    if (this.isTower && t.isBoss && !force) return;
     const it = this.makeItem(t.dropItem);
     t.dropItem = null;
     if (it) this.dropLoot({ x: t.x, y: t.y, kind: 'item', item: it }, true);

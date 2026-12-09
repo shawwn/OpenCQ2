@@ -1,4 +1,5 @@
 import { R as GameR } from './rng.js';
+import { towerPack } from './tower.js';
 
 // Monsters, chests and spells for a level, as the original's CqLevel
 // population (populateMobsPhase1..3 and populateLoot), for levels made by the
@@ -48,8 +49,21 @@ export function installPopulate(Game) {
     return pick;
   };
 
-  // A pack for this level from the plot packs, weighted.
+  // CqMob.promoteToBoss: tougher from tier 1, a tier higher, a third the XP.
+  P.promoteToBoss = function (m) {
+    m.isBoss = true;
+    if ((m.tier || 0) >= 1) m.hp = m.maxHp = Math.round(m.maxHp * (1 + 0.25 * m.tier));
+    m.tier = (m.tier || 0) + 1;
+    m.xpValue = Math.ceil(m.xpValue / 3);
+  };
+
+  // A pack for this level from the plot packs, weighted (the tower: its own
+  // pack, or one from towerpacks.txt).
   P.packForLevel = function (rng, level) {
+    if (this.isTower) {
+      if (this.plotRow.PackOverride) return this.packOfType(rng, this.plotRow.PackOverride);
+      return towerPack(this, rng, Math.max(1, level));
+    }
     const rows = this.plotRows;
     level = Math.max(1, Math.min(rows.length, level));
     let id = '', total = 0;
@@ -83,7 +97,7 @@ export function installPopulate(Game) {
       if (!mob) continue;
       mob.packId = packId;
       if (boss) {
-        mob.isBoss = true;
+        this.promoteToBoss(mob);
         mob.dropItem = 'KEY_TOWER';
       }
       if (BOSSES.has(mob.mobId)) {
@@ -190,7 +204,7 @@ export function installPopulate(Game) {
       let at;
       do at = this.randomTileWhere(rng, (x, y) => m.passable(x, y));
       while (!this.validMobPos(at[0], at[1]));
-      const mer = this.spawnMob('Merchant', at[0], at[1], rng);
+      const mer = this.spawnMob('Merchant', at[0], at[1], rng, false, row.Tier || 0);
       if (mer) {
         this.initMerchant(mer);
         mer.stock = this.makeStock();

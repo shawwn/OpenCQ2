@@ -9,25 +9,29 @@ import { SCRIPTS, runScript } from './scripts.js';
 import { entranceAndExit } from './setup.js';
 
 // Level types played with the new generator.
-export const READY = new Set(['Town', 'Forest', 'TownFort', 'Dungeon', 'Labyrinth', 'Mountain', 'MonasteryExt', 'MonasteryInt', 'Spiders', 'Cave1', 'Cave2', 'Cave3', 'DragonLair', 'Outpost', 'City1', 'City2', 'Academy1', 'Academy2', 'Wasteland', 'Palace1', 'Palace2', 'FinalBoss']);
+export const READY = new Set(['TowerBoss_Gauntlet', 'TowerBoss_Cave', 'TowerBoss_Spider', 'TowerBoss_Forest', 'TowerBoss_Wasteland', 'Town', 'Forest', 'TownFort', 'Dungeon', 'Labyrinth', 'Mountain', 'MonasteryExt', 'MonasteryInt', 'Spiders', 'Cave1', 'Cave2', 'Cave3', 'DragonLair', 'Outpost', 'City1', 'City2', 'Academy1', 'Academy2', 'Wasteland', 'Palace1', 'Palace2', 'FinalBoss']);
 
 const STYLE = { Town: 'town', TownFort: 'town', Forest: 'forest', Dungeon: 'dungeon', Labyrinth: 'maze', Mountain: 'forest', Spiders: 'forest', MonasteryExt: 'dungeon', MonasteryInt: 'dungeon', Cave1: 'cave', Cave2: 'cave', Cave3: 'cave', DragonLair: 'lair', Outpost: 'town', City1: 'town', City2: 'town', Academy1: 'dungeon', Academy2: 'arena', Wasteland: 'cave', Palace1: 'dungeon', Palace2: 'dungeon', FinalBoss: 'arena' };
 
 export function buildLevel(plotRow, seed, { lastTile = null, lastLevel = false } = {}) {
-  const script = plotRow.Generator;
+  // a tower floor names its script with "_Tower" (the original's setScript)
+  const full = plotRow.Generator;
+  const script = full.includes('_Tower') ? full.slice(0, full.indexOf('_Tower')) : full;
+  const isTower = full.includes('Tower');
   if (!READY.has(script) || !SCRIPTS[script]) return null;
   const w = plotRow.Width || 48, h = plotRow.Height || 32;
   const R = makeRandom(new Rng(seed));
   const ts = new Tileset(plotRow.Tileset, R);
   const ps = new PropSet(plotRow.Propset);
   const g = new Gen(w, h, ts, ps, R);
+  g.isTower = isTower;
   runScript(g, script);
-  const { start } = entranceAndExit(g, { lastTile, lastLevel });
+  const { start } = entranceAndExit(g, { lastTile, lastLevel, tower: isTower });
 
   const m = new LevelMap(w, h, plotRow.Tileset);
   m.outdoors = !!plotRow.Outdoors;
   m.propset = ps.name;
-  m.style = STYLE[script];
+  m.style = STYLE[script] || (script.startsWith('TowerBoss') ? 'cave' : undefined);
   m.script = script;
   // the ground drawn under see-through tiles, as the old generator did
   const groundType = m.outdoors && ts.hasType('dirt2') ? 'dirt2' : ts.hasType('floor') ? 'floor' : 'dirt';
@@ -63,7 +67,11 @@ export function buildLevel(plotRow, seed, { lastTile = null, lastLevel = false }
       if (g.has(x, y, F.FLY)) m.fly[k] = 1;
       if (g.has(x, y, F.DROP)) m.drop[k] = 1;
       // a way out marked on another tile (the Academy's portal) acts as stairs
-      if (g.has(x, y, F.STAIRS) && type !== 'stairs') m.type[k] = 'stairs';
+      // (the tower's way up is the floor before stairs set in the wall)
+      if (g.has(x, y, F.STAIRS) && type !== 'stairs') {
+        if (isTower) m.towerStairs = [x, y];
+        else m.type[k] = 'stairs';
+      }
       if (g.has(x, y, F.ROOM)) m.roomFlag[k] = 1;
       if (g.has(x, y, 262144)) m.noPack[k] = 1;
       if (g.has(x, y, F.ROOM) && m.passable(x, y)) m.roomTiles.push([x, y]);
@@ -92,7 +100,8 @@ export function buildLevel(plotRow, seed, { lastTile = null, lastLevel = false }
     exit = [k % w, (k / w) | 0];
     break;
   }
-  m.exit = exit;
+  m.exit = m.towerStairs || exit;
+  m.isTower = isTower;
   m.floorCells = [];
   for (let k = 0; k < w * h; k++) {
     const x = k % w, y = (k / w) | 0;

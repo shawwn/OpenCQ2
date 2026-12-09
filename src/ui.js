@@ -103,7 +103,7 @@ export class UI {
     this.padCenter.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       const g = this.game;
-      if (g && g.map.get(g.player.x, g.player.y) === 'stairs') this.descend();
+      if (g && g.atExit()) this.descend();
       else this.doCmd({ type: 'wait' }, false, false, true);
     });
     pad.append(this.padCenter);
@@ -164,7 +164,7 @@ export class UI {
     const saved = getJson('create', null);
     if (saved) {
       if (db.classes.some((c) => c.ID === saved.classId)) sel.classId = saved.classId;
-      if (db.chapters().includes(saved.chapter)) sel.chapter = saved.chapter;
+      if (db.chapters().includes(saved.chapter) || saved.chapter === 4) sel.chapter = saved.chapter;
       if (saved.difficulty >= 0 && saved.difficulty < DIFFICULTY.length) sel.difficulty = saved.difficulty;
       sel.female = !!saved.female;
       if (saved.skin >= 0 && saved.skin <= 3) sel.skin = saved.skin;
@@ -177,8 +177,9 @@ export class UI {
       const chapters = db.chapters().filter((c) => c <= 3);
       put(box, 
         h('h2', {}, 'New adventure'),
-        h('div', { class: 'row' }, ...chapters.map((c) => h('button', { class: 'chip' + (sel.chapter === c ? ' on' : '') + (c > unlocked ? ' locked' : ''), onclick: () => { sel.chapter = c; render(); } }, db.str('ACT' + c, 'Act ' + c)))),
-        sel.chapter > unlocked ? h('p', { class: 'small' }, 'You have not beaten the previous act yet. It is open anyway.') : null,
+        h('div', { class: 'row' }, ...chapters.map((c) => h('button', { class: 'chip' + (sel.chapter === c ? ' on' : '') + (c > unlocked ? ' locked' : ''), onclick: () => { sel.chapter = c; render(); } }, db.str('ACT' + c, 'Act ' + c))),
+          h('button', { class: 'chip' + (sel.chapter === 4 ? ' on' : ''), onclick: () => { sel.chapter = 4; render(); } }, db.str('TOWER', 'The Tower'))),
+        sel.chapter > unlocked && sel.chapter <= 3 ? h('p', { class: 'small' }, 'You have not beaten the previous act yet. It is open anyway.') : null,
         h('div', { class: 'classes' }, ...db.classes.map((c) => {
           const f = playerFrame(c.Sprite, sel.female, sel.skin, '');
           return h('button', { class: 'cls' + (sel.classId === c.ID ? ' on' : ''), onclick: () => { sel.classId = c.ID; render(); } },
@@ -202,7 +203,9 @@ export class UI {
           h('button', { class: 'chip' + (sel.female ? ' on' : ''), onclick: () => { sel.female = true; render(); } }, 'Female'),
           ...[0, 1, 2, 3].map((s) => h('button', { class: 'chip skin' + (sel.skin === s ? ' on' : ''), onclick: () => { sel.skin = s; render(); } }, h('img', { src: this.atlas.iconUrl('player', playerFrame(sel.classId === 'FIGHTER' ? 'fighter' : (db.classes.find((c) => c.ID === sel.classId) || {}).Sprite, sel.female, s, ''), 32) }))),
         ),
-        h('div', { class: 'row' }, ...DIFFICULTY.map((d, k) => h('button', { class: 'chip' + (sel.difficulty === k ? ' on' : ''), onclick: () => { sel.difficulty = k; render(); } }, d.name))),
+        // the tower has one difficulty of its own
+        sel.chapter === 4 ? h('p', { class: 'small' }, 'An endless climb: monsters grow stronger every twenty floors, and a boss guards the stairs every fourth.')
+          : h('div', { class: 'row' }, ...DIFFICULTY.map((d, k) => h('button', { class: 'chip' + (sel.difficulty === k ? ' on' : ''), onclick: () => { sel.difficulty = k; render(); } }, d.name))),
         h('div', { class: 'row' },
           h('button', { onclick: () => this.showTitle() }, 'Back'),
           h('button', { class: 'big', onclick: () => this.startRun({ ...sel, perks: [0, 1].map((s) => sel.perkSel[sel.classId + ':' + s]).filter(Boolean) }) }, 'Begin'),
@@ -537,7 +540,7 @@ export class UI {
         grid.append(h('button', { class: 'talent' + (have ? ' have' : '') + (can ? ' can' : '') + (insp ? ' inspecting' : ''), style: `grid-column:${t.X + 1}`, disabled: can || insp ? null : true, onclick: pick },
           h('img', { src: this.atlas.iconUrl('spells', t.Sprite, 32) }),
           h('div', { class: 'tname' }, this.db.str(t.Talent, prettify(t.Talent.replace(/^T_/, '')))),
-          h('small', {}, `${have}/${t.Tiers >= 99 ? '∞' : t.Tiers} · lvl ${t.MinLevel}`),
+          h('small', {}, `${have}/${g.talentTiers(t) >= 99 ? '∞' : g.talentTiers(t)} · lvl ${t.MinLevel}`),
           h('small', {}, effect.join(', '))));
       }
       put(box, grid);
@@ -637,7 +640,7 @@ export class UI {
           return h('div', { class: 'bar mp' }, h('i', { style: `width:${mpMax ? (100 * mp) / mpMax : 0}%` }), h('span', {}, `MP ${mp} / ${mpMax}`));
         })() : null,
         h('div', { class: 'bar xp' }, h('i', { style: `width:${xpFrac * 100}%` })),
-        h('div', { class: 'where' }, `${g.db.str('ACT' + g.chapter, 'Act ' + g.chapter)} · ${g.levelIndex + 1}/${g.plotRows.length}`, h('span', { class: 'gold' }, ` ${p.gold}g`)),
+        h('div', { class: 'where' }, g.isTower ? `Tower · floor ${g.levelIndex + 1}` : `${g.db.str('ACT' + g.chapter, 'Act ' + g.chapter)} · ${g.levelIndex + 1}/${g.plotRows.length}`, h('span', { class: 'gold' }, ` ${p.gold}g`)),
         this.buffList(p)),
       h('div', { class: 'topbtns' },
         h('button', { class: 'menu' + (this.mode && this.mode.type === 'inspect' ? ' on' : ''), 'aria-label': 'Inspect', onclick: () => this.toggleInspect() }, '🔍'),
@@ -668,13 +671,13 @@ export class UI {
         h('img', { src: this.atlas.iconUrl('items', b.sprite, 32) }),
         b.count > 1 ? h('small', { class: 'count' }, b.count) : null);
     }));
-    const onStairs = g.map.get(p.x, p.y) === 'stairs';
+    const onStairs = g.atExit();
     const actions = h('div', { class: 'actions' },
-      onStairs ? h('button', { class: 'act descend', onclick: () => this.descend() }, 'Descend ▼') : null,
+      onStairs ? h('button', { class: 'act descend', onclick: () => this.descend() }, g.isTower ? 'Climb ▲' : 'Descend ▼') : null,
       h('button', { class: 'act', onclick: () => this.doCmd({ type: 'wait' }) }, 'Wait'));
     this.hudBottom.append(spells, belt, actions);
     this.pad.classList.remove('hidden');
-    this.padCenter.textContent = onStairs ? 'Down' : 'Wait';
+    this.padCenter.textContent = onStairs ? (g.isTower ? 'Up' : 'Down') : 'Wait';
     this.padCenter.classList.toggle('descend', onStairs);
     // while choosing a target the arrows step aside so the map can be tapped
     this.root.classList.toggle('targeting', !!this.mode);
@@ -831,7 +834,7 @@ export class UI {
   talentRanks(t) {
     const g = this.game, p = g.player;
     const have = p.talents[t.Talent] || 0;
-    const tiers = t.Tiers;
+    const tiers = g.talentTiers(t);
     const shown = (b) => b && b !== 'none' && STAT_FORMAT[b] !== 'HIDE';
     if (!shown(t.Buff1) && !shown(t.Buff2)) return [];
     const tb = (k) => (p.talentBuffs && p.talentBuffs[k]) || 0;
@@ -943,7 +946,7 @@ export class UI {
       if (sp.magical) lines.push('Magical: can be resisted and dispelled');
     }
     const req = [];
-    req.push(`Ranks ${have}/${t.Tiers >= 99 ? '∞' : t.Tiers}`);
+    req.push(`Ranks ${have}/${g.talentTiers(t) >= 99 ? '∞' : g.talentTiers(t)}`);
     req.push(`needs level ${t.MinLevel}`);
     const list = g.talentList();
     const pre = [t.Precursor1, t.Precursor2].filter((k) => k >= 0).map((k) => list.find((x) => x.Index === k)).filter(Boolean);
@@ -1094,7 +1097,7 @@ export class UI {
     }
     const d = Math.abs(x - p.x) + Math.abs(y - p.y);
     if (d === 0) {
-      if (g.map.get(p.x, p.y) === 'stairs') return this.descend();
+      if (g.atExit()) return this.descend();
       return this.doCmd({ type: 'wait' });
     }
     if (d === 1) return this.doCmd({ type: 'move', dx: x - p.x, dy: y - p.y });
@@ -1137,7 +1140,7 @@ export class UI {
     const before = [p.x, p.y];
     this.doCmd({ type: 'move', dx: nx - p.x, dy: ny - p.y }, false, true);
     if (p.x === before[0] && p.y === before[1]) return stop();
-    if (!tgt && (g.lootAt(p.x, p.y) || g.map.get(p.x, p.y) === 'stairs') && p.x === ap.goal[0] && p.y === ap.goal[1]) stop();
+    if (!tgt && (g.lootAt(p.x, p.y) || g.atExit()) && p.x === ap.goal[0] && p.y === ap.goal[1]) stop();
   }
 
   // `tap` marks a fresh press: it acts at once, so two quick taps give two
@@ -1233,11 +1236,14 @@ export class UI {
         this.snapCam = true;
         // the original flashes half-white when a level ends
         if (g.levelIndex > 0) this.renderer.screenFlash = { color: '255,255,255', base: 128 / 255, t: 0, dur: 0.5 };
-        this.renderer.title = { text: e.title || `Level ${g.levelIndex + 1}`, sub: `${g.db.str('ACT' + g.chapter, 'Act ' + g.chapter)} · ${g.levelIndex + 1} of ${g.plotRows.length}`, t: 0 };
+        this.renderer.title = g.isTower ? { text: e.title, sub: 'The Tower', t: 0 } : { text: e.title || `Level ${g.levelIndex + 1}`, sub: `${g.db.str('ACT' + g.chapter, 'Act ' + g.chapter)} · ${g.levelIndex + 1} of ${g.plotRows.length}`, t: 0 };
         this.mode = null;
         this.autoPath = null;
         this.audio && this.audio.playMusic(g.plotRow.Music || 'MainThemeOne');
         if (e.intro) setTimeout(() => this.showIntro(e.intro), 50);
+        // a tower floor's line of story, under its floor headline
+        const twr = e.towerText && g.db.descriptions.get(e.towerText);
+        if (twr) setTimeout(() => this.openOverlay(h('div', { class: 'panel' }, h('h3', {}, e.title), h('p', { class: 'story' }, twr.replace(/\\n/g, '\n')), h('button', { class: 'big', onclick: () => this.closeOverlay() }, 'Onward'))), 50);
       } else if (e.type === 'levelup') this.levelUpPending = true;
     }
   }

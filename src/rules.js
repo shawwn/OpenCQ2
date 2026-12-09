@@ -53,6 +53,10 @@ export const DIFFICULTY = [
   { name: 'Normal', xp: 1, itemDur: 1, protect: true, spellDur: 1.2, orbAge: 1, orbLarge: 0.07, aiLevel: 1, enemyResist: 0 },
   { name: 'Hard', xp: 1, itemDur: 0.75, protect: false, spellDur: 1, orbAge: 1, orbLarge: 0.07, aiLevel: 2, enemyResist: 10 },
 ];
+// The endless tower's own scheme (CqDifficultyScheme with isTower): Easy's
+// player stats, 40% XP, no instakill protection, pricier shops, rarer
+// legendaries, and monster wits that rise every twenty floors.
+export const TOWER_DIFFICULTY = { name: 'Tower', tower: true, xp: 0.4, itemDur: 1, protect: false, spellDur: 1.2, orbAge: 1, orbLarge: 0.03, aiLevel: 0, enemyResist: 0, priceScale: 1.2, firstLegendary: 0.33 * 0.08, secondLegendary: 0.1 * 0.08 };
 
 export const EQUIP_SLOTS = ['WEAPON', 'ARMOR', 'HAT', 'GLOVES', 'SHOES', 'JEWELRY'];
 export const SPELL_SLOTS = 5;

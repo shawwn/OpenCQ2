@@ -12,6 +12,13 @@ import * as CA from './cellular.js';
 import { Room } from './core.js';
 import { entranceExitRoad, indoorsEntrance, indoorsExit } from './entrance.js';
 import { drawPortal } from './portal.js';
+import { placeTowerEntranceExit } from './tower.js';
+import { TOWER_BOSS_SCRIPTS } from './towerboss.js';
+
+// The endless tower's stairs (a story level skips this stage), and stages
+// only story levels run (the tower places no entrance or exit paths).
+const towerStairs = (locked = false) => (g) => !g.isTower || placeTowerEntranceExit(g, locked);
+const storyOnly = (fn) => (g) => (g.isTower ? true : fn(g));
 
 const clearLists = (g) => {
   g.rooms.length = 0;
@@ -31,7 +38,7 @@ const linkNewRoom = (g, r, back = 2) => {
   for (let k = 0; k < 3; k++) g.corridors.push({ r0: g.rooms[g.rooms.length - 1], r1: g.rooms[g.R.intRanged(0, g.rooms.length - back)] });
 };
 
-// Story levels only; the endless tower's variants come later.
+// Story levels, and (with g.isTower) the endless tower's variants.
 export const SCRIPTS = {
   Outpost: [
     clearLists,
@@ -119,9 +126,10 @@ export const SCRIPTS = {
     (g) => g.drawRooms('floor', 65536),
     (g) => g.drawCorridors('floor', true),
     (g) => g.eliminateSingleHeightWalls('wall', 'floor'),
-    (g) => indoorsEntrance(g, Math.trunc(g.w / 2)),
+    storyOnly((g) => indoorsEntrance(g, Math.trunc(g.w / 2))),
     (g) => Fu.furnishDungeonRooms(g),
     (g) => Fu.createDungeonDoors(g, 'doorClosed'),
+    towerStairs(),
     (g) => g.specialiseBorders('wall'),
     (g) => O.markFlyableTiles(g, null, 'doorClosed', null),
   ],
@@ -236,12 +244,13 @@ export const SCRIPTS = {
     (g) => O.addClearings(g, 1, 2, 0.5),
     (g) => g.eliminateDiagonals('roughwall', 'dirt2', true),
     (g) => g.cullUnconnected('roughwall') > 2 / 9,
-    (g) => entrancePath(g, 10, g.w - 10, false),
-    (g) => exitPath(g, 10, g.w - 10, 2, 0, 0, false, 'dirt'),
+    storyOnly((g) => entrancePath(g, 10, g.w - 10, false)),
+    storyOnly((g) => exitPath(g, 10, g.w - 10, 2, 0, 0, false, 'dirt')),
     (g) => g.eliminateDiagonals('roughwall', 'bush', true),
     (g) => g.replaceInRect('bush', 'dirt2', 0, 0, g.w - 1, g.h - 1),
     (g) => O.clearAreas(g, 'dirt', 'dirt2', 0.1 + 0.3 * g.R.float(), true),
     (g) => O.enforceSolidRegion(g, 'dirt', 'dirt2', 'roughwall'),
+    towerStairs(),
     (g) => g.specialiseBorders('roughwall'),
     (g) => g.specialiseBorders('dirt'),
     (g) => g.addDecorations('dirt', 'floor', 0.2, false),
@@ -256,6 +265,7 @@ export const SCRIPTS = {
     (g) => g.fillBorder('roughwall'),
     (g) => g.cullUnconnected('roughwall') > 0.2,
     (g) => g.forceDoubleWidth('pit', 'roughwall'),
+    towerStairs(),
     (g) => g.specialiseBorders('roughwall'),
     (g) => g.specialiseBorders('pit'),
     (g) => g.specialiseBorders('wall', false, true),
@@ -278,6 +288,7 @@ export const SCRIPTS = {
     (g) => g.drawCorridors('floor', false),
     (g) => g.convertBorders('floor', 'roughwall', 'wall'),
     (g) => g.forceDoubleWidth('pit', 'roughwall'),
+    towerStairs(),
     (g) => g.specialiseBorders('roughwall'),
     (g) => g.specialiseBorders('pit'),
     (g) => g.specialiseBorders('wall', false, true),
@@ -429,6 +440,7 @@ export const SCRIPTS = {
     (g) => g.eliminateSingleHeightWalls('wall', 'floor'),
     (g) => Fu.furnishDungeonRooms(g),
     (g) => Fu.createDungeonDoors(g, 'doorClosed'),
+    towerStairs(),
     (g) => g.specialiseBorders('wall'),
     (g) => g.addDecorations('floor', 'floor', 0.2, false),
     (g) => O.markFlyableTiles(g, null, 'doorClosed', null),
@@ -437,12 +449,13 @@ export const SCRIPTS = {
     clearLists,
     (g) => rollingParticles(g, 170, 30, 4, 0.15, 0.3, 'roughwall', 'bush', 'dirt'),
     (g) => g.cullUnconnected('roughwall') > 1 / 3,
-    (g) => entrancePath(g, 10, g.w - 10, true),
-    (g) => exitPath(g, 10, g.w - 10, 2, 0, 0, true, 'dirt'),
+    storyOnly((g) => entrancePath(g, 10, g.w - 10, true)),
+    storyOnly((g) => exitPath(g, 10, g.w - 10, 2, 0, 0, true, 'dirt')),
     (g) => O.tryAddingTownBuildings(g, 5, g.w - 5, 4, g.h - 4, 160, 0.4, false),
     (g) => g.eliminateDiagonals('roughwall', 'bush', true),
     (g) => O.straightenEdges(g, 'dirt', 'dirt2'),
     (g) => O.enforceSolidRegion(g, 'dirt', 'dirt2', 'roughwall'),
+    towerStairs(),
     (g) => g.specialiseBorders('dirt'),
     (g) => g.specialiseBorders('farm'),
     (g) => g.specialiseBorders('roughwall'),
@@ -460,11 +473,12 @@ export const SCRIPTS = {
     (g) => {
       if (g.R.float() < 0.25) O.addForestBuilding(g);
     },
-    (g) => entrancePath(g, 10, g.w - 10, true),
-    (g) => exitPath(g, 10, g.w - 10, 2, 0, 0, true, 'dirt'),
+    storyOnly((g) => entrancePath(g, 10, g.w - 10, true)),
+    storyOnly((g) => exitPath(g, 10, g.w - 10, 2, 0, 0, true, 'dirt')),
     (g) => g.eliminateDiagonals('roughwall', 'bush', true),
     (g) => O.clearAreas(g, 'dirt', 'dirt2', g.R.float(), true),
     (g) => O.enforceSolidRegion(g, 'dirt', 'dirt2', 'roughwall'),
+    towerStairs(),
     (g) => g.specialiseBorders('roughwall'),
     (g) => g.specialiseBorders('dirt'),
     (g) => O.markFlyableTiles(g, null, 'doorClosed', null),
@@ -487,6 +501,8 @@ export const SCRIPTS = {
 };
 
 // Runs a script to the end. Returns the number of restarts it took.
+Object.assign(SCRIPTS, TOWER_BOSS_SCRIPTS);
+
 export function runScript(g, name, maxRestarts = 500) {
   const stages = SCRIPTS[name];
   if (!stages) throw new Error(`no level script "${name}"`);

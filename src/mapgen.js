@@ -2,7 +2,7 @@
 import { TILESETS } from './tilesets.js';
 import { Rng } from './rng.js';
 
-export const BLOCKING = new Set(['wall', 'roughwall', 'fence', 'pit', 'forcefield', 'stairLocked', 'building', 'specialFeature', 'bwall']);
+export const BLOCKING = new Set(['wall', 'roughwall', 'fence', 'pit', 'forcefield', 'stairUp', 'stairLocked', 'building', 'specialFeature', 'bwall']);
 // tile types the original flags as blocking sight (flag 256)
 export const OPAQUE = new Set(['fire', 'wall', 'roughwall', 'fence', 'doorClosed', 'forcefield', 'stairUp', 'stairLocked', 'building', 'bush', 'bwall']);
 

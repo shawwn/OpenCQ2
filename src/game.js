@@ -6,7 +6,7 @@ import { installSave } from './save.js';
 import { R, Rng } from './rng.js';
 import {
   hitChance, critChance, resistChance, effectiveSpeed, biasedRange, xpForNext, xpForLevel,
-  statFactor, DIFFICULTY, EQUIP_SLOTS, SPELL_SLOTS, BELT_SLOTS,
+  statFactor, DIFFICULTY, TOWER_DIFFICULTY, EQUIP_SLOTS, SPELL_SLOTS, BELT_SLOTS,
 } from './rules.js';
 import { computeFov, tileBrightness } from './fov.js';
 import { installLoot } from './loot.js';
@@ -14,6 +14,7 @@ import { installSpells } from './spells.js';
 import { installMerchant } from './merchant.js';
 import { installPopulate } from './populate.js';
 import { installBosses } from './bosses.js';
+import { makeTowerRow, floorName, floorIntroId, installTower } from './tower.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const AP_TURN = 60;
@@ -108,7 +109,11 @@ export class Game {
   // ---------- run setup ----------
   newRun({ classId, difficulty = 1, chapter = 1, female = false, skin = 0, seed, perks = [] }) {
     const db = this.db;
-    this.diff = DIFFICULTY[difficulty] || DIFFICULTY[1];
+    // the endless tower plays at its own difficulty, with Easy's hero stats
+    this.isTower = chapter === 4;
+    this.towerRows = [];
+    if (this.isTower) difficulty = 0;
+    this.diff = this.isTower ? { ...TOWER_DIFFICULTY } : DIFFICULTY[difficulty] || DIFFICULTY[1];
     this.difficulty = difficulty;
     this.chapter = chapter;
     this.levelIndex = 0;
@@ -279,18 +284,26 @@ export class Game {
   }
 
   get plotRows() {
+    if (this.isTower) return this.towerRows;
     return this.db.levelsOf(this.chapter);
+  }
+  // Is this the act's last level? (The tower has none.)
+  isLastLevel(index = this.levelIndex) {
+    return !this.isTower && index === this.plotRows.length - 1;
   }
 
   // ---------- levels ----------
   enterLevel(index) {
     const rows = this.plotRows;
     this.levelIndex = index;
+    // a tower floor is described as it is reached, following the last
+    if (this.isTower && !rows[index]) rows[index] = makeTowerRow(this.db, index + 1, rows[index - 1] || null);
     const row = rows[index];
     this.plotRow = row;
+    if (this.isTower) this.towerFloorStart(index + 1);
     // as the original's onNewLevel: merchants slowly forget past trouble
     if (R.next() <= 0.025) this.merchantsAngered = (this.merchantsAngered || 0) > 1 ? 1 : 0;
-    const isLast = index === rows.length - 1;
+    const isLast = this.isLastLevel(index);
     const seed = (this.runSeed + index * 7919 + this.chapter * 104729) >>> 0;
     // the original's staged level scripts where they are ported; the start is
     // the entry tile nearest where the player left the last level
@@ -335,7 +348,8 @@ export class Game {
     this.killsAtAreaStart = this.kills;
     this.onNewLevelPerks();
     this.updateFov();
-    this.events.push({ type: 'newLevel', title: this.db.str(row.Intro, ''), intro: row.Intro });
+    if (this.isTower) this.events.push({ type: 'newLevel', title: floorName(index + 1), towerText: floorIntroId(index + 1, this.player.classId) });
+    else this.events.push({ type: 'newLevel', title: this.db.str(row.Intro, ''), intro: row.Intro });
     this.freshRun = false;
     this.msg(this.levelTitle());
     this.saveCheckpoint();
@@ -360,6 +374,7 @@ export class Game {
   }
 
   levelTitle() {
+    if (this.isTower) return floorName(this.levelIndex + 1);
     const t = this.plotRow.Intro ? this.db.str(this.plotRow.Intro, '') : '';
     return `${this.db.str('ACT' + this.chapter, 'Act ' + this.chapter)}, level ${this.levelIndex + 1}${t ? ': ' + t : ''}`;
   }
@@ -485,7 +500,7 @@ export class Game {
     return Math.max(1, n);
   }
 
-  spawnMob(mobId, x, y, rng, near = false) {
+  spawnMob(mobId, x, y, rng, near = false, tier = null) {
     const db = this.db;
     const rows = db.mobsById.get(mobId) || (db.mobsBySprite.get(mobId) ? [db.mobsBySprite.get(mobId)] : null);
     if (!rows) return null;
@@ -527,6 +542,27 @@ export class Game {
     if (m.behaviour === 'Trap' || m.behaviour === 'Tentacle') {
       m.aware = m.maxAware;
       m.neverSeen = false;
+    }
+    // the tower's tiers: stronger, tougher, harder hitting (CqMobFactory)
+    if (tier == null) tier = (this.plotRow && this.plotRow.Tier) || 0;
+    m.tier = tier;
+    if (tier > 0) {
+      m.attack += 2 * tier;
+      m.defense += 2 * tier;
+      m.spellResist += Math.floor((tier + 1) / 2);
+      m.speed += 3 * tier;
+      m.intelligence += Math.floor((tier + 1) / 2);
+      m.faith += Math.floor((tier + 1) / 2);
+      m.maxHp = m.hp = Math.ceil(m.maxHp * (1 + 0.9 * tier) * Math.pow(1.25, tier));
+      m.damageMin = Math.round(m.damageMin * (1 + 0.6 * tier));
+      m.damageMax = Math.round(m.damageMax * (1 + 0.6 * tier));
+      for (let k = 0; k < tier; k++) {
+        const r4 = Math.floor(rng.next() * 3.99999);
+        if (r4 === 0) m.attack++;
+        else if (r4 === 1) m.defense++;
+        else if (r4 === 2) m.spellResist++;
+        else m.speed++;
+      }
     }
     m.x = x;
     m.y = y;
@@ -827,6 +863,8 @@ export class Game {
     const nx = p.x + dx, ny = p.y + dy;
     if (dx) p.facing = dx;
     if (p.buff('autoCharge') > 0 && this.autoCharge(dx, dy)) return true;
+    // in the tower you go up by stepping into the stairs from the floor before them
+    if (this.isTower && dx === 0 && dy === -1 && this.onTowerStairs()) return this.climbTower();
     const a = this.actorAt(nx, ny);
     if (a) {
       if (a.isMerchant && a.faction === 'neutral') {
@@ -986,18 +1024,25 @@ export class Game {
       /* moving keeps shadow walk */
     }
     this.pickupHere(false);
-    if (this.map.get(p.x, p.y) === 'stairs') this.events.push({ type: 'onStairs' });
+    if (this.atExit()) this.events.push({ type: 'onStairs' });
+  }
+
+  // Standing where the level is left (the tower: before its stairs).
+  atExit() {
+    const p = this.player;
+    return this.isTower ? this.onTowerStairs() : this.map.get(p.x, p.y) === 'stairs';
   }
 
   tryDescend() {
     const p = this.player;
+    if (this.isTower) return this.onTowerStairs() ? this.climbTower() : false;
     if (this.map.get(p.x, p.y) !== 'stairs') return false;
     this.nextLevel();
     return false;
   }
 
   nextLevel() {
-    if (this.levelIndex + 1 >= this.plotRows.length) return;
+    if (!this.isTower && this.levelIndex + 1 >= this.plotRows.length) return;
     this.levelExit();
     this.enterLevel(this.levelIndex + 1);
     this.state = 'ready';
@@ -1074,8 +1119,18 @@ export class Game {
     // Ghost Run: XP for chests instead of kills (story formula of CqChest)
     const p = this.player;
     if (p.buff('ghost_run') > 0) {
-      const n = this.levelIndex + 1;
-      let xp = Math.round((30 - 5 * this.chapter) * Math.pow(1.9 - 0.05 * n, n - 1));
+      let xp;
+      if (this.isTower) {
+        // the tower's formula: by reference level, enemy count and tier
+        const r = this.plotRow;
+        const lv = Math.round(1 + ((r.Level - 1) * 6) / 19);
+        xp = Math.round(20 * Math.pow(1.9 - 0.05 * lv, lv - 1));
+        xp *= r.EnemyCount / 15;
+        xp *= Math.pow(3, r.Tier || 0);
+      } else {
+        const n = this.levelIndex + 1;
+        xp = Math.round((30 - 5 * this.chapter) * Math.pow(1.9 - 0.05 * n, n - 1));
+      }
       if (l.sprite === 'chest_legendary') xp *= 2;
       this.gainXp(Math.round(xp));
       this.float(p, this.db.str('POPUP_GHOSTRUN', 'Looter'), '#ff8040');
@@ -1908,21 +1963,28 @@ export class Game {
       if (drop) this.dropLoot({ x: a.x, y: a.y, ...drop }, true);
     };
     const mirror = a.has('magicMirror');
-    // a set drop, such as a lieutenant's key
-    if (a.dropItem) {
-      const it = this.makeItem(a.dropItem);
-      if (it) this.dropLoot({ x: a.x, y: a.y, kind: 'item', item: it }, true);
-    }
-    if (a.behaviour === 'Civilian') {
-      this.lootDropAt = [a.x, a.y];
-      this.maybeDropSampleVial();
-      this.lootDropAt = null;
-      this.dropLoot({ x: a.x, y: a.y, kind: 'gold', amount: this.goldDrop() }, true);
-    } else if (a.dropsLoot) randomDrop(true);
-    else if (!mirror && p && R.next() < p.buff('salvage_gear') / 100 && this.map.passable(a.x, a.y)) {
-      // the salvager's perk: gear (never gold or potions) from a monster that carried nothing
-      randomDrop(false);
-      this.float(a, this.db.str('POPUP_SALVAGE', 'Salvaged!'), '#ffff00');
+    // nothing is left by a monster that died over open air, save a tower
+    // boss's (CqMob.doKill)
+    const overDrop = this.map.drop && this.map.drop[this.map.i(a.x, a.y)];
+    const towerBoss = this.isTower && a.isBoss;
+    if (!overDrop || towerBoss) {
+      if (a.behaviour === 'Civilian') {
+        this.lootDropAt = [a.x, a.y];
+        this.maybeDropSampleVial();
+        this.lootDropAt = null;
+        this.dropLoot({ x: a.x, y: a.y, kind: 'gold', amount: this.goldDrop() }, true);
+      } else if (a.dropsLoot) randomDrop(true);
+      // a set drop, such as a lieutenant's key; a tower boss also leaves gear
+      if (a.dropItem) {
+        if (towerBoss) randomDrop(false);
+        const it = this.makeItem(a.dropItem);
+        if (it) this.dropLoot({ x: a.x, y: a.y, kind: 'item', item: it }, true);
+      }
+      if (!a.dropsLoot && a.behaviour !== 'Civilian' && !mirror && !a.dropItem && p && R.next() < p.buff('salvage_gear') / 100 && this.map.passable(a.x, a.y)) {
+        // the salvager's perk: gear (never gold or potions) from a monster that carried nothing
+        randomDrop(false);
+        this.float(a, this.db.str('POPUP_SALVAGE', 'Salvaged!'), '#ffff00');
+      }
     }
     if (!mirror) {
       this.dropOrbsOnKill(a);
@@ -1988,6 +2050,12 @@ export class Game {
     if (m.behaviour !== 'Trap' && m.behaviour !== 'Tentacle') m.skipNextTurn = true;
     m.alertedAt = Date.now();
     if (m.behaviour !== 'Trap' && m.behaviour !== 'Tentacle') this.events.push({ type: 'startle', a: m });
+    // the first time a tower boss (a key carrier) notices you, the camera
+    // goes to it (CqMob.setAware)
+    if (!m.everSeenPlayer) {
+      m.everSeenPlayer = true;
+      if (this.isTower && m.dropItem && !this.inCutscene) this.panTo(m, 0, 3.4);
+    }
   }
 
   // Sends a monster after a position for as long as it takes.
@@ -2326,7 +2394,7 @@ export class Game {
         this.float(m, this.db.str('POPUP_ALARM', 'Alarm'), '#ffffff');
         // the original's onRaiseAlarm: on the last level a dragonling's alarm
         // summons the dragon instead (not ported yet)
-        const dragonling = this.levelIndex === this.plotRows.length - 1 && String(m.sprite || '').includes('dragonling');
+        const dragonling = this.isLastLevel() && String(m.sprite || '').includes('dragonling');
         if (dragonling) this.dragonTrigger(m, 'alarm');
         else this.addAlarmMobs(m);
       }
@@ -3042,6 +3110,14 @@ export class Game {
     return true;
   }
 
+  // A talent's ranks: in the tower each twenty floors adds one, up to its cap
+  // (CqCharacterTalent.increaseTierCap).
+  talentTiers(t) {
+    if (t.Tiers === 99) return 99;
+    const n = t.Tiers + (this.player.tierBonus || 0);
+    return t.TierCap === 99 ? n : Math.min(n, t.TierCap);
+  }
+
   talentList() {
     return (this.db.talents.get(this.player.classId) || []).slice().sort((a, b) => a.Index - b.Index);
   }
@@ -3050,7 +3126,7 @@ export class Game {
     const p = this.player;
     const have = p.talents[t.Talent] || 0;
     if (p.talentPoints <= 0) return false;
-    if (have >= t.Tiers || have >= t.TierCap) return false;
+    if (have >= this.talentTiers(t)) return false;
     if (p.level < t.MinLevel) return false;
     const list = this.talentList();
     const byIdx = (i) => list.find((x) => x.Index === i);
@@ -3175,6 +3251,7 @@ installSpells(Game);
 installMerchant(Game);
 installPopulate(Game);
 installBosses(Game);
+installTower(Game);
 installSave(Game, { Actor, LevelMap, Rng }, TILESETS);
 Game.prototype.diffTable = DIFFICULTY;
 // after loading a save, new actors must not reuse saved ids
