@@ -772,8 +772,11 @@ export class Game {
         if (old) this.dropLoot({ x: p.x, y: p.y, kind: 'item', item: { kind: 'spell', id: old.id, name: old.name, sprite: old.sprite, spell: old } }, true);
       } else if (it.kind === 'potion') {
         if (slot == null) return;
+        const old = p.belt[slot];
         p.belt[slot] = { ...it, count: it.count || 1 };
         this.removeLoot(pr.loot);
+        // the item you swapped out is left where the new one was
+        if (old) this.dropLoot({ x: pr.loot ? pr.loot.x : p.x, y: pr.loot ? pr.loot.y : p.y, kind: 'item', item: old }, false);
       }
     } else if (choice === 'sell') {
       const g = this.monetaryValue(it);
