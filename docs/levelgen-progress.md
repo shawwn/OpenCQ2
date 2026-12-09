@@ -1,0 +1,34 @@
+# Level generator rewrite: progress
+
+Goal: generate levels the way the original does (staged scripts per level
+type, then the level setup that places entrance, exit, monsters, chests and
+spells). Written from scratch to behave the same; no original code is copied.
+
+## Done
+
+- `src/levelgen/core.js`: tile grid with types, graphics, flags, props and
+  decorations; tileset family and variant lookups (weighted picks, matching
+  families, open-door graphics); and the shared shaping steps: rect fills and
+  tests, flag helpers, reachability, nearest point, thickening walls, removing
+  thin walls and diagonal contacts, rooms and corridors (both corridor styles),
+  flood culling of unreachable ground, border conversion, spawns, props,
+  entrance marking, decorations, and the border autotiler.
+
+Not wired into the game yet; `src/mapgen.js` is still what runs.
+
+## Next
+
+1. Helpers: rolling-particle terrain, entrance and exit paths (outdoor and
+   indoor), the outdoor helpers (clearings, carts, forest building, clear
+   areas, straighten edges, solid regions, flyable marking, fences, city
+   buildings), BSP rooms and courtyards, cellular caves and pits, mazes,
+   furniture and doors, portals.
+2. The staged scripts for every level type (Act 1 first: Town, Forest,
+   TownFort, Dungeon, Labyrinth), including the restart-on-failure rule.
+3. Prop tables for every propset (only Town1 exists today).
+4. Level setup from the generator output: start on the entrance tiles, exit
+   on the stairs row, generator spawns, merchant, special packs, random packs,
+   loot carriers, chests on room tiles with the original spacing, spells.
+5. Draw decorations; swap the new generator in; render every level of every
+   act; run the act bots.
+6. Endless tower mode (chapter 4) on top of the same scripts.
