@@ -6,6 +6,7 @@ import {
   statFactor, DIFFICULTY, EQUIP_SLOTS, SPELL_SLOTS, BELT_SLOTS,
 } from './rules.js';
 import { computeFov } from './fov.js';
+import { installLoot } from './loot.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const AP_TURN = 60;
@@ -81,6 +82,7 @@ export class Game {
     this.chapter = chapter;
     this.levelIndex = 0;
     this.runSeed = seed ?? ((Math.random() * 2 ** 31) >>> 0);
+    this.resetLootState();
     this.turns = 0;
     this.kills = 0;
     this.shopChance = 0;
@@ -274,18 +276,26 @@ export class Game {
       if (!pp) break;
       count -= this.spawnPack(pp.PackID, rng, minDist);
     }
-    // loot carried by monsters
-    const lootCount = Math.max(0, (row.LootCount || 0) - (row.ChestCount || 0));
-    const carriers = rng.shuffle(this.mobs.filter((m) => m.faction === 'monster' && !m.isBoss));
-    for (let k = 0; k < lootCount && k < carriers.length; k++) carriers[k].carries = this.randomLoot(row.LootLevel || 1, rng);
-    // chests
+    // monsters that will drop loot: exactly LootCount minus ChestCount of them
+    let lootCount = Math.max(0, (row.LootCount || 0) - (row.ChestCount || 0));
+    const pool = this.mobs.filter((m) => m.faction === 'monster' && !m.isMerchant);
+    let left = pool.length;
+    for (const m of pool) {
+      if (rng.next() < lootCount / left) {
+        m.dropsLoot = true;
+        lootCount--;
+      }
+      left--;
+    }
+    // chests; past the first level one may turn out to be legendary
     for (let k = 0; k < (row.ChestCount || 0); k++) {
       const [x, y] = this.freeCellFar(rng, 4);
-      this.loot.push({ x, y, kind: 'chest', sprite: 'chest_' + Math.min(6, Math.max(1, row.ChestType || 1)), level: row.LootLevel || 1 });
+      const sprite = this.rollLegendaryChest() ? 'chest_legendary' : 'chest_' + Math.min(6, Math.max(1, row.ChestType || 1));
+      this.loot.push({ x, y, kind: 'chest', sprite });
     }
     for (let k = 0; k < (row.SpellCount || 0); k++) {
       const [x, y] = this.freeCellFar(rng, 4);
-      const sp = this.randomSpell(rng);
+      const sp = this.randomSpellItem();
       if (sp) this.loot.push({ x, y, kind: 'item', item: sp });
     }
     // merchant
@@ -297,7 +307,7 @@ export class Game {
       if (mer) {
         mer.faction = 'neutral';
         mer.isMerchant = true;
-        mer.stock = this.makeStock(row.LootLevel || 1, rng);
+        mer.stock = this.makeStock();
       }
     }
   }
@@ -419,113 +429,9 @@ export class Game {
     };
   }
 
-  makeItem(id, level = 1, rng = R) {
-    const db = this.db;
-    const it = db.itemsById.get(id);
-    if (it) {
-      const item = {
-        kind: 'equip', id, name: db.str(id, id), sprite: it.Sprite, slot: it.Slot,
-        dmin: it.DamageMin, dmax: it.DamageMax, buffs: {}, level, plus: 0, weaponClass: it.WeaponClass,
-      };
-      for (const [b, v] of [[it.Buff1, it.Buff1Val], [it.Buff2, it.Buff2Val], [it.Buff3, it.Buff3Val]]) if (b) item.buffs[b] = (item.buffs[b] || 0) + v;
-      if (item.slot === 'WEAPON' && item.dmax > 0) {
-        // weapon class bonuses (light weapons sneak better, heavy weapons crit harder)
-        if (it.WeaponClass === 1) item.buffs.sneakWeapon = 1;
-        if (it.WeaponClass === 2) item.buffs.heavyWeapon = 1;
-      }
-      return item;
-    }
-    const po = db.potionsById.get(id);
-    if (po) return { kind: 'potion', id, name: db.str(id, id), sprite: po.Sprite, row: po, count: 1 };
-    const sp = this.makeSpell(id);
-    if (sp) return { kind: 'spell', id, name: sp.name, sprite: sp.sprite, spell: sp };
-    return null;
-  }
-
-  enchant(item, level, rng) {
-    if (item.kind !== 'equip') return item;
-    const pools = {
-      SHOES: ['speed', 'stealth', 'defense'], ARMOR: ['defense', 'speed', 'spellResist'], JEWELRY: ['intelligence', 'faith', 'spellResist'],
-      HAT: ['life', 'defense', 'intelligence'], GLOVES: ['attack', 'faith', 'spellResist'], WEAPON: ['damage', 'speed', 'attack'],
-    };
-    const pool = pools[item.slot] || ['attack'];
-    const chance = Math.min(0.6, 0.12 + 0.06 * level);
-    let plus = 0;
-    while (plus < 3 && rng.chance(chance / (plus + 1))) {
-      const s = rng.pick(pool);
-      item.buffs[s] = (item.buffs[s] || 0) + (s === 'life' ? 2 : 1);
-      plus++;
-    }
-    item.plus = plus;
-    if (plus) item.name = item.name + ' +' + plus;
-    return item;
-  }
-
-  randomEquip(level, rng) {
-    const opts = this.db.items.filter((r) => r.Weight > 0 && r.LevelMin <= level && r.LevelMax >= level);
-    if (!opts.length) return null;
-    if (this.player && this.player.classId === 'PUGILIST') {
-      const noW = opts.filter((r) => r.Slot !== 'WEAPON');
-      if (noW.length) opts.splice(0, opts.length, ...noW);
-    }
-    const r = rng.weighted(opts, (q) => q.Weight / (q.LevelMax + 1 - Math.max(1, q.LevelMin)));
-    return this.enchant(this.makeItem(r.ID, level, rng), level, rng);
-  }
-
-  randomPotion(level, rng) {
-    const opts = this.db.potions.filter((r) => r.Weight > 0 && r.LevelMin <= level && r.LevelMax >= level && r.MinDifficulty <= this.difficulty);
-    const r = rng.weighted(opts, (q) => q.Weight);
-    return r ? this.makeItem(r.ID, level, rng) : null;
-  }
-
-  randomSpell(rng) {
-    const col = 'SpawnAct' + Math.min(4, this.chapter);
-    const owned = new Set((this.player?.spells || []).filter(Boolean).map((s) => s.id));
-    const opts = this.db.spells.filter((r) => r[col] > 0 && !owned.has(r.ID));
-    const r = rng.weighted(opts, (q) => q[col]);
-    return r ? this.makeItem(r.ID, 1, rng) : null;
-  }
-
-  randomLegendary(level, rng) {
-    const opts = this.db.legendaries.filter((r) => r.LevelMin <= level && r.LevelMax >= level && !(r.LClass === 2 && this.player.classId === 'PUGILIST'));
-    const r = rng.weighted(opts, (q) => q.Weight);
-    if (!r) return null;
-    const it = this.makeItem(r.ID, level, rng);
-    if (it) it.legendary = true;
-    return it;
-  }
-
-  randomLoot(level, rng) {
-    if (rng.chance(0.08 * (this.difficulty === 0 ? 0.55 : this.difficulty === 1 ? 0.75 : 1))) {
-      const l = this.randomLegendary(level, rng);
-      if (l) return l;
-    }
-    return rng.chance(0.55) ? this.randomEquip(level, rng) : this.randomPotion(level, rng);
-  }
-
-  makeStock(level, rng) {
-    const stock = [];
-    for (let k = 0; k < 3; k++) {
-      const it = this.randomEquip(Math.min(8, level + 1), rng);
-      if (it) stock.push(it);
-    }
-    for (let k = 0; k < 3; k++) {
-      const it = this.randomPotion(level, rng);
-      if (it) stock.push(it);
-    }
-    for (const it of stock) it.price = this.priceOf(it);
-    return stock;
-  }
-
-  priceOf(it) {
-    if (it.kind === 'potion') return 25 + 20 * (it.row.CraftTier || 1);
-    if (it.kind === 'spell') return 150;
-    const score = (it.dmax || 0) + (it.dmin || 0) * 0.5 + Object.entries(it.buffs).reduce((s, [k, v]) => s + (k === 'sneakWeapon' || k === 'heavyWeapon' ? 0 : k === 'life' ? v / 2 : v), 0);
-    return Math.round((20 + 18 * Math.max(1, score) * (1 + 0.1 * (it.level || 1))) * (it.legendary ? 2 : 1));
-  }
-
   addToBelt(p, item) {
-    for (const s of p.belt) if (s && s.id === item.id) {
+    const max = item.stackMax || 2;
+    for (const s of p.belt) if (s && s.id === item.id && s.count < (s.stackMax || max)) {
       s.count += item.count || 1;
       return true;
     }
@@ -740,20 +646,20 @@ export class Game {
       this.events.push({ type: 'sfx', name: 'equipment_coins' });
       this.removeLoot(l);
     } else if (l.kind === 'health') {
-      const pct = l.large ? 0.6 : 0.25;
-      this.healPct(p, pct);
+      const amt = Math.floor(this.orbHeal(l) * (100 + p.buff('healthRecovery')) / 100);
+      this.heal(p, amt);
       this.events.push({ type: 'sfx', name: 'pickup' });
-      if (this.dog && this.dog.alive && this.distance(p, this.dog) < 6) this.healPct(this.dog, pct);
       this.removeLoot(l);
     } else if (l.kind === 'chest') {
       this.removeLoot(l);
-      const rng = R;
-      const item = rng.chance(0.15) ? this.randomLegendary(l.level, rng) || this.randomLoot(l.level, rng) : this.randomLoot(l.level, rng);
-      const gold = rng.int(5, 15) * (this.chapter * 2 + this.levelIndex);
+      const drop = this.openChest(l);
       this.events.push({ type: 'chest', x: l.x, y: l.y });
       this.events.push({ type: 'sfx', name: 'chestbusted' });
-      this.dropLoot({ x: p.x, y: p.y, kind: 'gold', amount: gold }, true);
-      if (item) this.offerItem(item, null);
+      if (drop && drop.kind === 'gold') {
+        p.gold += drop.amount;
+        this.float(p, '+' + drop.amount + 'g', '#ffd84a');
+        this.events.push({ type: 'sfx', name: 'equipment_coins' });
+      } else if (drop) this.offerItem(drop.item, null);
     } else if (l.kind === 'item') {
       this.offerItem(l.item, l);
     }
@@ -851,7 +757,7 @@ export class Game {
         this.removeLoot(pr.loot);
       }
     } else if (choice === 'sell') {
-      const g = Math.max(1, Math.round(this.priceOf(it) / 5));
+      const g = this.monetaryValue(it);
       p.gold += g;
       this.float(p, '+' + g + 'g', '#ffd84a');
       this.removeLoot(pr.loot);
@@ -1131,14 +1037,12 @@ export class Game {
     if (a.faction === 'monster' || (src && this.factionOf(src) === 'player')) {
       this.kills++;
       if (a.xpValue) this.gainXp(a.xpValue);
-      const p = this.player;
-      const healthy = Math.min(p.totalHp / p.totalMaxHp, this.dog && this.dog.alive ? this.dog.totalHp / this.dog.totalMaxHp : 1);
-      if (healthy < 0.25 ? R.chance(0.35) : healthy < 0.6 ? R.chance(0.2) : false) {
-        this.dropLoot({ x: a.x, y: a.y, kind: 'health', large: R.chance(Math.min(0.6, this.diff.orbLarge * (this.levelIndex + 1))), age: 0 }, true);
+      if (a.behaviour === 'Civilian') this.dropLoot({ x: a.x, y: a.y, kind: 'gold', amount: this.goldDrop() }, true);
+      else if (a.dropsLoot) {
+        const drop = this.rollRandomLoot({ gold: true, potion: true, bonus: a.isBoss ? 1 : 0 });
+        if (drop) this.dropLoot({ x: a.x, y: a.y, ...drop }, true);
       }
-      if (a.carries) this.dropLoot({ x: a.x, y: a.y, kind: 'item', item: a.carries }, true);
-      if (a.xpValue && R.chance(0.3)) this.dropLoot({ x: a.x, y: a.y, kind: 'gold', amount: Math.max(1, Math.round(a.xpValue * R.int(5, 15) / 10)) }, true);
-      if (p.buff('healthRecovery') > 0 && R.chance(p.buff('healthRecovery') / 400)) this.dropLoot({ x: a.x, y: a.y, kind: 'health', large: false, age: 0 }, true);
+      this.dropOrbsOnKill(a);
     }
     if (a.isFinal) {
       this.won = true;
@@ -1371,7 +1275,7 @@ export class Game {
   dogEat(d) {
     const l = this.lootAt(d.x, d.y);
     if (!l || l.kind !== 'health') return;
-    this.healPct(d, l.large ? 0.6 : 0.25);
+    this.heal(d, this.orbHeal(l) * 2);
     this.removeLoot(l);
     if (this.visible(d.x, d.y)) this.events.push({ type: 'sfx', name: 'pickup' });
   }
@@ -1595,7 +1499,7 @@ export class Game {
       }
       if (dmgRows && enemy) {
         const lvlStat = dmgRows[0].Stat;
-        const lvl = lvlStat && lvlStat !== 'none' ? Math.max(0, caster.buff(lvlStat)) : 0;
+        const lvl = caster.isPlayer ? (lvlStat && lvlStat !== 'none' ? Math.max(0, caster.buff(lvlStat)) : 0) : Math.floor(0.33 * (this.levelIndex + 1));
         const r = dmgRows.find((q) => q.Level === lvl) || dmgRows[dmgRows.length - 1];
         const dmg = biasedRange(r.DamageMin, r.DamageMax, 2, () => R.next());
         if (s.id === 'LEECH') this.heal(caster, dmg);
@@ -1809,7 +1713,7 @@ export class Game {
         break;
       }
       case 'tome': {
-        const sp = this.randomSpell(R);
+        const sp = this.randomSpellItem();
         if (sp) this.offerItem(sp, null);
         break;
       }
@@ -1897,7 +1801,7 @@ export class Game {
     const buffs = {};
     for (const [b, v] of [[row.Buff1, row.Buff1Val], [row.Buff2, row.Buff2Val]]) if (b) buffs[b] = (buffs[b] || 0) + v;
     if (Object.keys(buffs).length && row.Duration > 0) {
-      this.addTimer(target, { name: it.name, ticks: row.Duration, buffs, icon: it.sprite, spellId: 'item:' + it.id });
+      this.addTimer(target, { name: it.name, ticks: Math.floor(row.Duration * (this.diff.itemDur || 1)), buffs, icon: it.sprite, spellId: 'item:' + it.id });
       if (target.kind === 'mob') {
         if (buffs.sleep) target.aware = Math.min(target.aware, 0);
         else this.alert(target, user);
@@ -1972,6 +1876,7 @@ export class Game {
       turns: this.turns,
       kills: this.kills,
       shopChance: this.shopChance,
+      lootState: { legendariesDropped: this.legendariesDropped, legendaryMask: this.legendaryMask, spellPool: this.spellPool, recentItems: this.recentItems },
       player: {
         classId: p.classId, female: p.female, skin: p.skin, hp: p.hp, level: p.level, xp: p.xp, gold: p.gold,
         talentPoints: p.talentPoints, talents: p.talents, talentBuffs: p.talentBuffs, intrinsic: p.intrinsic, perks: p.perks,
@@ -1998,6 +1903,8 @@ export class Game {
     this.turns = s.turns || 0;
     this.kills = s.kills || 0;
     this.shopChance = s.shopChance || 0;
+    this.resetLootState();
+    if (s.lootState) Object.assign(this, s.lootState);
     const db = this.db;
     const sp = s.player;
     const cls = db.classes.find((c) => c.ID === sp.classId) || db.classes[0];
@@ -2030,3 +1937,5 @@ export class Game {
     this.enterLevel(s.levelIndex);
   }
 }
+
+installLoot(Game);

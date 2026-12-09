@@ -49,9 +49,9 @@ export function statFactor(v) {
 }
 
 export const DIFFICULTY = [
-  { name: 'Easy', xp: 1, protect: true, spellDur: 1.4, orbAge: 0.7, orbLarge: 0.07, aiLevel: 0, enemyResist: 0 },
-  { name: 'Normal', xp: 1, protect: true, spellDur: 1.2, orbAge: 1, orbLarge: 0.07, aiLevel: 1, enemyResist: 0 },
-  { name: 'Hard', xp: 1, protect: false, spellDur: 1, orbAge: 1, orbLarge: 0.07, aiLevel: 2, enemyResist: 10 },
+  { name: 'Easy', xp: 1, itemDur: 1, protect: true, spellDur: 1.4, orbAge: 0.7, orbLarge: 0.07, aiLevel: 0, enemyResist: 0 },
+  { name: 'Normal', xp: 1, itemDur: 1, protect: true, spellDur: 1.2, orbAge: 1, orbLarge: 0.07, aiLevel: 1, enemyResist: 0 },
+  { name: 'Hard', xp: 1, itemDur: 0.75, protect: false, spellDur: 1, orbAge: 1, orbLarge: 0.07, aiLevel: 2, enemyResist: 10 },
 ];
 
 export const EQUIP_SLOTS = ['WEAPON', 'ARMOR', 'HAT', 'GLOVES', 'SHOES', 'JEWELRY'];

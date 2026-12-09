@@ -5,6 +5,7 @@ import { getJson, setJson } from './store.js';
 import { xpForNext, xpForLevel, DIFFICULTY, EQUIP_SLOTS, hitChance as hitChanceUi } from './rules.js';
 import { prettify } from './tables.js';
 import { playerFrame } from './sprites.js';
+import { isFlagStat, isPercentStat } from './loot.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const h = (tag, attrs = {}, ...kids) => {
@@ -247,7 +248,8 @@ export class UI {
       for (const [k, v] of Object.entries(it.buffs)) {
         if (k === 'sneakWeapon') lines.push('Light weapon: stronger sneak attacks');
         else if (k === 'heavyWeapon') lines.push('Heavy weapon: stronger critical hits');
-        else lines.push(`${v > 0 ? '+' : ''}${v} ${this.statName(k)}`);
+        else if (isFlagStat(k)) lines.push(this.statName(k));
+        else lines.push(`${v > 0 ? '+' : ''}${v}${isPercentStat(k) ? '%' : ''} ${this.statName(k)}`);
       }
     } else if (it.kind === 'potion' || it.kind === 'spell') {
       const d = this.db.descriptions.get(it.id);
@@ -278,7 +280,7 @@ export class UI {
       this.updateHud();
       this.flushEvents();
     };
-    const sellPrice = Math.max(1, Math.round(g.priceOf(it) / 5));
+    const sellPrice = g.monetaryValue(it);
     const box = h('div', { class: 'panel prompt' });
     put(box, h('h3', {}, it.kind === 'spell' ? 'New spell' : it.kind === 'potion' ? 'Belt is full' : 'Found ' + this.slotName(it.slot)), this.itemCard(it, 'new'));
     if (it.kind === 'equip') {
@@ -287,7 +289,7 @@ export class UI {
       put(box, h('div', { class: 'row' },
         h('button', { class: 'big', onclick: () => { g.resolveItem('take'); done(); } }, 'Equip'),
         h('button', { onclick: () => { g.prompt = null; done(); } }, 'Leave'),
-        h('button', { onclick: () => { g.resolveItem('sell'); done(); } }, `Scrap +${sellPrice}g`)));
+        h('button', { onclick: () => { g.resolveItem('sell'); done(); } }, `Sell +${sellPrice}g`)));
     } else {
       const list = it.kind === 'spell' ? p.spells : p.belt;
       put(box, h('p', {}, 'Replace which slot?'));
@@ -298,7 +300,7 @@ export class UI {
       })));
       put(box, h('div', { class: 'row' },
         h('button', { onclick: () => { g.prompt = null; done(); } }, 'Leave'),
-        h('button', { onclick: () => { g.resolveItem('sell'); done(); } }, `Scrap +${sellPrice}g`)));
+        h('button', { onclick: () => { g.resolveItem('sell'); done(); } }, `Sell +${sellPrice}g`)));
     }
     this.openOverlay(box, false);
   }
