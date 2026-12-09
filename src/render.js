@@ -1,4 +1,5 @@
 // Canvas renderer for the map, loot, actors and floating combat text.
+import { PROPSETS } from './mapgen.js';
 import { playerFrame, weaponKindFor, standIn } from './sprites.js';
 
 export class Renderer {
@@ -125,6 +126,18 @@ export class Renderer {
           if (t !== 'floor' && t !== 'dirt') standIn(ctx, t === 'stairs' ? '>' : t === 'doorClosed' ? '+' : '#', t === 'stairs' ? '#ff0' : '#777', dx, dy, T);
         }
       }
+    // furniture and other props, from the level's prop sheet
+    const ps = m.propset && PROPSETS[m.propset];
+    const pimg = ps && this.atlas.images[ps.img];
+    if (pimg && m.prop) {
+      for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++) {
+          const i = m.i(x, y);
+          const pr = m.prop[i];
+          if (!pr || !m.seen[i]) continue;
+          ctx.drawImage(pimg, pr[0] * 64, pr[1] * 32, 32, 32, ox + x * T - T / 2, oy + y * T - T / 2, T * 2, T * 2);
+        }
+    }
     // remembered-but-not-visible fog
     ctx.fillStyle = 'rgba(0,0,10,0.55)';
     for (let y = y0; y <= y1; y++)

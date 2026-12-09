@@ -2,8 +2,8 @@
 import { TILESETS } from './tilesets.js';
 import { Rng } from './rng.js';
 
-export const BLOCKING = new Set(['wall', 'roughwall', 'fence', 'pit', 'forcefield', 'stairLocked', 'building', 'specialFeature']);
-export const OPAQUE = new Set(['wall', 'roughwall', 'doorClosed', 'building', 'bush']);
+export const BLOCKING = new Set(['wall', 'roughwall', 'fence', 'pit', 'forcefield', 'stairLocked', 'building', 'specialFeature', 'bwall']);
+export const OPAQUE = new Set(['wall', 'roughwall', 'doorClosed', 'building', 'bush', 'bwall']);
 
 const STYLE_BY_GENERATOR = {
   Town: 'town', TownFort: 'town', Outpost: 'town', City1: 'town', City2: 'town', MonasteryExt: 'town',
@@ -24,6 +24,10 @@ export class LevelMap {
     this.under = new Array(w * h).fill(null); // floor graphic drawn underneath
     this.seen = new Uint8Array(w * h);
     this.vis = new Uint8Array(w * h);
+    this.spec = new Array(w * h).fill(null); // explicit autotile variant (building walls)
+    this.fixed = new Uint8Array(w * h); // family chosen by the generator
+    this.prop = new Array(w * h).fill(null); // [col, row] in the propset sheet
+    this.propBlocks = new Uint8Array(w * h);
   }
   i(x, y) {
     return y * this.w + x;
@@ -38,7 +42,9 @@ export class LevelMap {
     if (this.inb(x, y)) this.type[this.i(x, y)] = t;
   }
   passable(x, y) {
-    return this.inb(x, y) && !BLOCKING.has(this.type[this.i(x, y)]);
+    if (!this.inb(x, y)) return false;
+    const k = this.i(x, y);
+    return !BLOCKING.has(this.type[k]) && !(this.propBlocks && this.propBlocks[k]);
   }
   isDoor(x, y) {
     const t = this.get(x, y);
@@ -112,8 +118,12 @@ function assignFamilies(m, rng) {
     for (let x = 0; x < m.w; x++) {
       const k = m.i(x, y);
       if (done[k]) continue;
+      if (m.fixed && m.fixed[k]) {
+        done[k] = 1;
+        continue;
+      }
       const t = m.type[k];
-      const lookup = t === 'building' ? 'wall' : t === 'floor' && m.groundType ? m.groundType : t;
+      const lookup = t === 'building' || t === 'bwall' ? 'wall' : t === 'indoor' ? 'floor' : t === 'floor' && m.groundType ? m.groundType : t;
       let fams = familiesOf(ts, lookup);
       if (!fams.length) {
         done[k] = 1;
@@ -167,7 +177,8 @@ export function autotile(m, rng) {
       const fam = ts.families[fi];
       const autotiled = fam.s.length > 2;
       let cell = null;
-      if (autotiled) {
+      if (m.spec && m.spec[k]) cell = pickSpec(fam, m.spec[k], rng);
+      else if (autotiled) {
         const matchT = t;
         cell = pickSpec(fam, specFor(m, x, y, matchT), rng);
       }
@@ -238,7 +249,7 @@ function regions(m, pred) {
   return out;
 }
 function keepLargest(m, fillWith) {
-  const regs = regions(m, (x, y) => m.passable(x, y));
+  const regs = regions(m, (x, y) => !BLOCKING.has(m.get(x, y)) || m.isDoor(x, y));
   regs.sort((a, b) => b.length - a.length);
   for (let r = 1; r < regs.length; r++) for (const c of regs[r]) m.type[c] = fillWith;
   return regs[0] || [];
@@ -306,25 +317,150 @@ function carveLine(m, a, b, t, rng) {
   }
 }
 
+// ---------- town buildings (ported from the original's Outdoors helpers) ----------
+const BLD_TREE = new Set(['roughwall', 'wall']);
+function ringDist(x, y, x0, y0, w, h) {
+  return Math.max(Math.max(x0 - x, x - (x0 + w - 1)), Math.max(y0 - y, y - (y0 + h - 1)));
+}
+
+// One tile thick walls with the original's explicit wall pieces: roof edge on
+// top, sides, inner corners one row above the front, and the front wall.
+function drawBuildingWalls(m, rng, x0, y0, w, h) {
+  const fams = familiesOf(m.ts, 'wall');
+  const fam = rng.pick(fams);
+  for (let x = x0; x < x0 + w; x++)
+    for (let y = y0; y < y0 + h; y++) {
+      if (ringDist(x, y, x0, y0, w, h) !== 0) continue;
+      let spec = 'SolidWallU';
+      if (x === x0) spec = y === y0 ? 'SolidCornerExtUL' : y === y0 + h - 2 ? 'SolidCornerIntDL' : y === y0 + h - 1 ? 'SolidCornerExtDL' : 'SolidWallL';
+      else if (x === x0 + w - 1) spec = y === y0 ? 'SolidCornerExtUR' : y === y0 + h - 2 ? 'SolidCornerIntDR' : y === y0 + h - 1 ? 'SolidCornerExtDR' : 'SolidWallR';
+      else spec = y === y0 ? 'SolidWallU' : 'SolidWallD';
+      const k = m.i(x, y);
+      m.type[k] = 'bwall';
+      m.fam[k] = fam;
+      m.fixed[k] = 1;
+      m.spec[k] = spec;
+    }
+  return fam;
+}
+
+function isAdjacentToDoor(m, x, y) {
+  const d = (t) => t === 'doorClosed' || t === 'doorOpen';
+  return d(m.get(x - 1, y)) || d(m.get(x + 1, y)) || d(m.get(x, y - 1)) || d(m.get(x, y + 1));
+}
+
+// Beds, chests and tables, as the original furnishes a house.
+function furnishBuilding(m, rng, x0, y0, w, h, props) {
+  const place = (x, y, type, notType) => {
+    if (!props || isAdjacentToDoor(m, x, y)) return;
+    const opts = props.entries.filter((e) => (e.type & type) === type && (e.type & notType) === 0);
+    if (!opts.length) return;
+    const e = rng.pick(opts);
+    const k = m.i(x, y);
+    m.prop[k] = [e.col, e.row];
+    if ((e.flags & 1) === 0) m.propBlocks[k] = 1;
+  };
+  let a = -1;
+  if (rng.next() < 0.8) {
+    a = Math.floor(rng.next() * (w - 2));
+    place(x0 + 1 + a, y0 + 1, 256, 0);
+  }
+  let b = -1;
+  if (rng.next() < 0.6) {
+    b = Math.floor(rng.next() * (w - 2));
+    if (b !== a) place(x0 + 1 + b, y0 + 1, 1024, 32768);
+  }
+  if (rng.next() < 0.6) {
+    const c = Math.floor(rng.next() * (w - 2));
+    let px = -1, py = -1;
+    if (c !== a && c !== b) {
+      px = x0 + 1 + c;
+      py = y0 + 1;
+    } else if (c === a && (c === 0 || c === w - 3) && h > 3) {
+      px = x0 + 1 + c;
+      py = y0 + 1 + Math.floor(rng.next() * (h - 2));
+    }
+    if (px !== -1) place(px, py, 512, 0);
+  }
+}
+
+function drawBuilding(m, rng, x0, y0, w, h, farmFam, props) {
+  for (let x = x0 - 1; x < x0 + w + 1; x++)
+    for (let y = y0 - 1; y < y0 + h + 1; y++) {
+      if (!m.inb(x, y)) continue;
+      const d = ringDist(x, y, x0, y0, w, h);
+      if (d === 1) {
+        const t = m.get(x, y);
+        if (BLD_TREE.has(t) || t === 'bush') m.set(x, y, rng.next() < 0.7 ? 'floor' : 'bush');
+      } else if (farmFam != null) {
+        m.set(x, y, 'farm');
+      } else if (d !== 0) m.set(x, y, 'indoor');
+    }
+  if (farmFam == null) drawBuildingWalls(m, rng, x0, y0, w, h);
+  for (let x = x0 - 2; x < x0 + w + 2; x++)
+    for (let y = y0 - 2; y < y0 + h + 2; y++) {
+      if (!m.inb(x, y) || ringDist(x, y, x0, y0, w, h) !== 2) continue;
+      const t = m.get(x, y);
+      if (!(BLD_TREE.has(t) || t === 'bush')) continue;
+      if (m.passable(x - 1, y) || m.passable(x + 1, y) || m.passable(x, y - 1) || m.passable(x, y + 1)) {
+        if (rng.next() < 0.5) m.set(x, y, rng.next() < 0.4 ? 'floor' : 'bush');
+      }
+    }
+  if (farmFam == null) {
+    const dx = Math.floor(rng.next() * (w - 2));
+    const x = x0 + 1 + dx, y = y0 + h - 1;
+    const wallFam = m.fam[m.i(x0, y0)];
+    const doorType = rng.next() < 0.5 ? 'doorClosed' : 'doorOpen';
+    const k = m.i(x, y);
+    m.type[k] = doorType;
+    const wallFams = familiesOf(m.ts, 'wall');
+    const doorFams = familiesOf(m.ts, doorType);
+    m.fam[k] = doorFams.length ? doorFams[Math.max(0, wallFams.indexOf(wallFam)) % doorFams.length] : -1;
+    m.fixed[k] = 1;
+    m.spec[k] = 'Solid';
+    furnishBuilding(m, rng, x0, y0, w, h, props);
+  }
+}
+
+function tryAddingTownBuilding(m, rng, xa, xb, ya, yb, farmChance, props) {
+  const w = Math.floor(4 + rng.next() * 3.25);
+  const h = Math.floor(4 + rng.next() * 1.25);
+  const x0 = xa + Math.floor(rng.next() * (xb - w - xa));
+  const y0 = ya + Math.floor(rng.next() * (yb - h - ya));
+  let open = false;
+  for (let x = x0 - 1; x < x0 + w + 1; x++)
+    for (let y = y0 - 1; y < y0 + h + 1; y++) {
+      const t = m.get(x, y);
+      if (t === 'bwall' || t === 'farm' || t === 'indoor' || t === 'doorClosed' || t === 'doorOpen') return false;
+      if (BLD_TREE.has(t) && rng.next() < 0.05) return false;
+      if (t === 'floor' || t === 'dirt' || t === 'dirt2') open = true;
+    }
+  if (!open) return false;
+  let farm = false;
+  if (familiesOf(m.ts, 'farm').length && (x0 < 12 || x0 + w >= m.w - 12 || y0 < 8 || y0 + h >= m.h - 8) && rng.next() < farmChance) farm = true;
+  drawBuilding(m, rng, x0, y0, w, h, farm ? 1 : null, props);
+  return true;
+}
+
+function tryAddingTownBuildings(m, rng, xa, xb, ya, yb, tries, farmChance) {
+  const props = PROPSETS[m.propset] || null;
+  for (let k = 0; k < tries; k++) tryAddingTownBuilding(m, rng, xa, xb, ya, yb, farmChance, props);
+}
+
+// The original's prop sheets: each entry is [type, flags]; cells sit four to a row.
+function propSheet(img, cols, list) {
+  return { img, entries: list.map(([type, flags], i) => ({ type, flags, col: i % cols, row: Math.floor(i / cols) })).filter((e) => e.type !== 0) };
+}
+export const PROPSETS = {
+  Town1: propSheet('tilesets_props_town1_png', 4, [[256, 0], [256, 0], [256, 0], [256, 0], [1024, 1], [1024, 1], [512, 0], [0, 0], [33792, 0], [32768, 512], [32768, 512], [32768, 512], [8192, 512], [16384, 33024], [65552, 512], [65568, 512]]),
+};
+
 // ---------- generators ----------
 function genOutdoor(m, rng, town) {
   const tree = m.hasType('roughwall') ? 'roughwall' : 'wall';
   cellular(m, rng, tree, 'floor', town ? 0.3 : 0.44, 4, 2);
   const housey = ['Town1', 'Town2', 'Outpost', 'City'].includes(m.tilesetName);
-  if (town && housey && m.hasType('wall')) {
-    const n = rng.int(5, 9);
-    for (let b = 0; b < n * 4 && b < 60; b++) {
-      const bw = rng.int(4, 8), bh = rng.int(3, 5);
-      const bx = rng.int(4, m.w - bw - 5), by = rng.int(4, m.h - bh - 5);
-      let ok = true;
-      for (let y = by - 2; y < by + bh + 2 && ok; y++)
-        for (let x = bx - 2; x < bx + bw + 2; x++) if (m.get(x, y) === 'building') ok = false;
-      if (!ok) continue;
-      rect(m, bx - 1, by - 1, bw + 2, bh + 2, 'floor');
-      rect(m, bx, by, bw, bh, 'building');
-      if (m.hasType('doorClosed')) m.set(bx + rng.int(1, bw - 2), by + bh - 1, 'doorDecor');
-    }
-  }
+  if (town && housey && m.hasType('wall')) tryAddingTownBuildings(m, rng, 5, m.w - 5, 4, m.h - 4, 160, 0.4);
   if (m.hasType('dirt')) {
     // dirt paths and patches
     for (let p = 0; p < 6; p++) {
@@ -442,6 +578,7 @@ export function generateLevel(plotRow, seed, opts = {}) {
   const w = Math.max(24, plotRow.Width || 48), h = Math.max(24, plotRow.Height || 32);
   const m = new LevelMap(w, h, plotRow.Tileset);
   m.outdoors = !!plotRow.Outdoors;
+  m.propset = plotRow.Propset || 'default';
   let extra = {};
   let solid = 'wall';
   if (style === 'town' || style === 'forest') {
@@ -490,6 +627,14 @@ export function generateLevel(plotRow, seed, opts = {}) {
 export function openDoorGfx(m, x, y) {
   const fams = familiesOf(m.ts, 'doorOpen');
   if (!fams.length) return null;
-  const f = m.ts.families[fams[0]];
-  return [f.x, f.y];
+  // the open door that matches this closed door's family
+  const k = m.i(x, y);
+  const closed = familiesOf(m.ts, 'doorClosed');
+  const idx = Math.max(0, closed.indexOf(m.fam[k]));
+  const fi = fams[idx % fams.length];
+  const f = m.ts.families[fi];
+  m.fam[k] = fi;
+  const spec = m.spec && m.spec[k];
+  for (const [s, dx, dy] of f.s) if (!spec || s === spec) return [f.x + dx, f.y + dy];
+  return [f.x + f.s[0][1], f.y + f.s[0][2]];
 }
