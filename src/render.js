@@ -17,6 +17,7 @@ export class Renderer {
     this.fx = []; // spell burst specks
     this.shots = []; // projectiles in flight
     this.hops = new Map(); // startle hops and dodges
+    this.lingering = new Map(); // actors killed by something still in flight, until it lands
     this.colorCache = new Map();
     this.shakes = 0;
     this.target = null;
@@ -236,6 +237,10 @@ export class Renderer {
     // every actor keeps gliding while out of sight, so one that steps into
     // view slides in from the tile it left instead of popping up
     const all = game.allActors();
+    for (const [a, until] of this.lingering) {
+      if (performance.now() >= until) this.lingering.delete(a);
+      else if (!all.includes(a)) all.push(a);
+    }
     for (const a of all) if (!a.isPlayer) this.posOf(a, dt, opts.snap);
     const actors = all.filter((a) => a.isPlayer || m.vis[m.i(a.x, a.y)]);
     actors.sort((a, b) => a.y - b.y);
@@ -361,7 +366,34 @@ export class Renderer {
     this.addShot({ kind: 'ball', from, to, dots, angle: 0, onHit });
   }
   shootItem(from, to, sprite, onHit) {
-    this.addShot({ kind: 'item', from, to, sprite, onHit, t0: 8 / 16 / Math.max(0.5, Math.hypot(to.x - from.x, to.y - from.y)) });
+    // the original starts the arrow 8 px along its path (a quarter tile at 32 px tiles)
+    this.addShot({ kind: 'item', from, to, sprite, onHit, t0: 0.25 / Math.max(0.5, Math.hypot(to.x - from.x, to.y - from.y)) });
+  }
+  // Pixels of a spell's or item's icon, as the original colours balls and bursts.
+  iconColors(S) {
+    return this.spriteColors(S.isSpell ? 'spells' : 'items', S.sprite);
+  }
+  spellBurst(x, y, S) {
+    this.burst(x, y, this.iconColors(S));
+  }
+  // Starts what the original shows for a spell aimed at another actor, after
+  // `wait` seconds; returns how long until it lands.
+  launch(a, v, S, wait) {
+    const from = { x: a.x, y: a.y }, to = { x: v.x, y: v.y };
+    const flight = Math.min(0.25, (Math.hypot(to.x - from.x, to.y - from.y) * 32) / 320);
+    const go = () => {
+      if (S.isSpell && !S.magical) {
+        if (['VENOM', 'ACID', 'FIREBREATH', 'FROSTBREATH'].includes(S.id)) this.shootBall(from, to, this.iconColors(S), null);
+        else if (S.id === 'BOW' || S.id === 'BOW_POISON') this.shootItem(from, to, 'arrow', null);
+      } else if (S.id === 'CHAKRAM') this.shootItem(from, to, S.sprite, null);
+      else if (S.id !== 'SPYGLASS') this.shootBall(from, to, this.iconColors(S), null);
+    };
+    if (wait > 0) setTimeout(go, wait * 1000);
+    else go();
+    // other physical skills land after a fixed pause: a tenth of a second for the pistol
+    if (S.isSpell && !S.magical && !['VENOM', 'ACID', 'FIREBREATH', 'FROSTBREATH', 'BOW', 'BOW_POISON'].includes(S.id)) return S.id === 'PISTOL' ? 0.1 : 0.25;
+    if (S.id === 'SPYGLASS') return 0;
+    return flight;
   }
   addShot(s) {
     // 320 px a second at the original's 2x zoom, never longer than a quarter second
@@ -371,6 +403,9 @@ export class Renderer {
     s.x0 = s.from.x;
     s.y0 = s.from.y;
     this.shots.push(s);
+  }
+  linger(a, seconds) {
+    this.lingering.set(a, performance.now() + seconds * 1000);
   }
   // The startle hop (dir 2: up) and dodges (0 down, 1 left, 2 up, 3 right).
   hop(a, dir) {
@@ -391,7 +426,7 @@ export class Renderer {
   }
   drawFx(ctx, ox, oy, T, dt) {
     for (const s of this.shots) {
-      s.t += dt / Math.max(0.001, s.dur);
+      s.t += (dt * (1 - (s.t0 || 0))) / Math.max(0.001, s.dur);
       const tx = s.to.x, ty = s.to.y;
       const t = Math.min(1, s.t);
       const x = s.x0 * (1 - t) + tx * t, y = s.y0 * (1 - t) + ty * t;
@@ -401,7 +436,7 @@ export class Renderer {
       if (s.kind === 'ball') {
         s.angle += ((20 + 15 * Math.random()) * Math.PI) / 180;
         ctx.rotate(s.angle);
-        const size = (13 / 16) * T;
+        const size = (27 / 32) * T; // 13 px at 2x zoom, plus one
         for (const d of s.dots) {
           ctx.fillStyle = d.color;
           ctx.beginPath();

@@ -217,8 +217,11 @@ export function installSpells(Game) {
       }
     } else if ((S.targetsOther || S.targetsAdjacent) && victim) {
       if (S.id !== 'RIPOSTE') this.breakInvisible(user);
+      // what follows lands when the projectile does, as the original's completeUseOn
+      this.events.push({ type: 'flyStart', a: user, v: victim, s: S });
       this.useOn(ctx);
       this.completeUseOn(ctx);
+      this.events.push({ type: 'flyEnd' });
     } else if (S.targetsEmptyTile && point) {
       this.useAt(user, S, point);
     } else if (selfAoe) {
@@ -340,6 +343,7 @@ export function installSpells(Game) {
 
   P.useAt = function (user, S, point) {
     if (S.effect) this.applyEffectAt(user, S, S.effect, S.effectVal, point[0], point[1], S.duration);
+    this.events.push({ type: 'spellBurst', x: point[0], y: point[1], s: S });
   };
 
   // Damage, leech and the follow-ups once the effect arrives.
@@ -349,6 +353,7 @@ export function installSpells(Game) {
       ctx.bounced = true;
       ctx.reflected = false;
       this.float(victim, 'Reflected!', '#edd012');
+      this.events.push({ type: 'flyBounce', a: victim, v: user, s: S });
       [user, victim] = [victim, user];
       ctx.user = user;
       ctx.victim = victim;
@@ -356,6 +361,7 @@ export function installSpells(Game) {
     const hitActor = victim || user;
     for (const im of ctx.impacts) {
       const t = im.target;
+      this.events.push({ type: 'spellBurst', x: t.x, y: t.y, s: S });
       if (S.effect === 'drop_clone') this.dropCloneItem(S, t, user, im.resisted ? -1 : 1);
       if (im.resisted) {
         const poisonous = S.buffs.some(([b]) => b === 'poison');

@@ -27,6 +27,9 @@ const put = (el, ...kids) => {
   for (const c of kids.flat()) if (c != null && c !== false && c !== '') el.append(c);
 };
 
+// events that wait for a projectile to land
+const LANDING = new Set(['text', 'hit', 'miss', 'block', 'death', 'spellBurst', 'sfx', 'playerInjured']);
+
 export class UI {
   constructor(root, db, atlas, opts = {}) {
     this.root = root;
@@ -931,8 +934,30 @@ export class UI {
     const g = this.game;
     if (!g) return;
     const evs = g.events.splice(0);
+    let delay = 0; // seconds until the projectile in flight lands
+    const later = (e, d) => setTimeout(() => this.playEvent(e), d * 1000);
     for (const e of evs) {
-      if (e.type === 'text') this.renderer.addFloat(e.x, e.y, e.text, e.color);
+      if (e.type === 'flyStart' || e.type === 'flyBounce') {
+        delay += this.renderer.launch(e.a, e.v, e.s, delay);
+        continue;
+      }
+      if (e.type === 'flyEnd') {
+        delay = 0;
+        continue;
+      }
+      if (delay > 0 && e.type === 'death' && e.a) this.renderer.linger(e.a, delay);
+      if (delay > 0 && LANDING.has(e.type)) later(e, delay);
+      else this.playEvent(e);
+    }
+    this.afterEvents();
+  }
+
+  playEvent(e) {
+    const g = this.game;
+    if (!g) return;
+    {
+      if (e.type === 'spellBurst') this.renderer.spellBurst(e.x, e.y, e.s);
+      else if (e.type === 'text') this.renderer.addFloat(e.x, e.y, e.text, e.color);
       else if (e.type === 'hit') {
         this.renderer.flash(e.d);
         this.renderer.bump(e.a, e.d);
@@ -943,20 +968,6 @@ export class UI {
           // the original's dodge: lean away from the attacker
           const dx = e.d.x - e.a.x, dy = e.d.y - e.a.y;
           this.renderer.hop(e.d, Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 1 : 3) : dy > 0 ? 0 : 2);
-        }
-        if (e.type === 'cast' && e.s && e.a) {
-          const S = e.s, a = e.a, R = this.renderer;
-          const sheet = a.isPlayer ? (S.isSpell ? 'spells' : 'items') : 'monsters';
-          const colors = R.spriteColors(sheet, a.isPlayer ? S.sprite : a.sprite);
-          const victim = g.actorAt(e.x, e.y);
-          const to = { x: e.x, y: e.y }, from = { x: a.x, y: a.y };
-          const hit = () => R.burst(to.x, to.y, colors);
-          if (victim && victim !== a && (S.targetsOther || S.targetsAdjacent)) {
-            if (S.id === 'BOW' || S.id === 'BOW_POISON') R.shootItem(from, to, 'arrow', null);
-            else if (S.id === 'CHAKRAM') R.shootItem(from, to, S.sprite, null);
-            else if (S.isSpell && !S.magical && !['VENOM', 'ACID', 'FIREBREATH', 'FROSTBREATH'].includes(S.id)) hit();
-            else R.shootBall(from, to, colors, hit);
-          } else R.burst(to.x, to.y, colors);
         }
         this.sound(e);
       }
@@ -979,6 +990,10 @@ export class UI {
         if (e.intro) setTimeout(() => this.showIntro(e.intro), 50);
       } else if (e.type === 'levelup') this.levelUpPending = true;
     }
+  }
+
+  afterEvents() {
+    const g = this.game;
     if (g.state === 'dead') {
       this.autoPath = null;
       this.audio && (this.audio.stopMusic(), this.audio.sfx('lose'));
