@@ -22,13 +22,21 @@ spells). Written from scratch to behave the same; no original code is copied.
   path and wandering exit path, and indoor entrance and exit doors (scored by
   height and nearness to a column).
 
+- `src/levelgen/outdoors.js`: everything outdoor that Act 1 needs:
+  obstruction test, clearings and camps, carts, building walls, furnishing,
+  forest cabins, town houses and farm plots, clearing areas, straightening
+  edges, solid regions, flyable marking. Still to do from it: city buildings,
+  removing outside areas, fences.
+- `src/levelgen/scripts.js`: staged script runner (a failed stage restarts
+  from the first) with the Town, Forest and TownFort scripts. Tested over
+  many seeds: a few restarts at most, under 65 ms each.
+
 Not wired into the game yet; `src/mapgen.js` is still what runs.
 
 ## Next
 
-1. Helpers: the outdoor helpers (clearings, carts, forest building, clear
-   areas, straighten edges, solid regions, flyable marking, fences, city
-   buildings), BSP rooms and courtyards, cellular caves and pits, mazes,
+1. Helpers: the rest of the outdoor helper (city buildings, fences,
+   removing outside areas), BSP rooms and courtyards, cellular caves and pits, mazes,
    furniture and doors, portals.
 2. The staged scripts for every level type (Act 1 first: Town, Forest,
    TownFort, Dungeon, Labyrinth), including the restart-on-failure rule.
