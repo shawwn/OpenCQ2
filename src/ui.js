@@ -91,7 +91,7 @@ export class UI {
         this.autoPath = null;
         if (this.mode) this.cancelMode();
         this.held = PAD_DIRS[dir];
-        this.doCmd({ type: 'move', dx: this.held[0], dy: this.held[1] });
+        this.doCmd({ type: 'move', dx: this.held[0], dy: this.held[1] }, false, false, true);
       });
       const release = () => (this.held = null);
       b.addEventListener('pointerup', release);
@@ -104,7 +104,7 @@ export class UI {
       e.preventDefault();
       const g = this.game;
       if (g && g.map.get(g.player.x, g.player.y) === 'stairs') this.descend();
-      else this.doCmd({ type: 'wait' });
+      else this.doCmd({ type: 'wait' }, false, false, true);
     });
     pad.append(this.padCenter);
     return pad;
@@ -969,10 +969,10 @@ export class UI {
         if (e.repeat && performance.now() < this.nextActionAt) return;
         this.autoPath = null;
         if (this.mode) this.cancelMode();
-        this.doCmd({ type: 'move', dx: moves[k][0], dy: moves[k][1] });
+        this.doCmd({ type: 'move', dx: moves[k][0], dy: moves[k][1] }, false, false, !e.repeat);
       } else if (k === ' ' || k === '.') {
         e.preventDefault();
-        this.doCmd({ type: 'wait' });
+        this.doCmd({ type: 'wait' }, false, false, !e.repeat);
       } else if (k === 'Enter' || k === '>') this.descend();
       else if (/^[1-5]$/.test(k)) this.tapSpell(+k - 1);
       else if ('zxcvbn'.includes(k) && k.length === 1) this.tapBelt('zxcvbn'.indexOf(k));
@@ -1040,12 +1040,15 @@ export class UI {
     if (!tgt && (g.lootAt(p.x, p.y) || g.map.get(p.x, p.y) === 'stairs') && p.x === ap.goal[0] && p.y === ap.goal[1]) stop();
   }
 
-  doCmd(cmd, fromTargeting = false, fromAuto = false) {
+  // `tap` marks a fresh press: it acts at once, so two quick taps give two
+  // turns; only holding is paced at one action per MIN_ACTION_MS.
+  doCmd(cmd, fromTargeting = false, fromAuto = false, tap = false) {
     const g = this.game;
     if (!g || g.state !== 'ready' || this.overlayOpen) return;
     if (!fromAuto) this.autoPath = null;
     const now = performance.now();
-    if (now < this.nextActionAt) {
+    if (tap) this.queued = null;
+    else if (now < this.nextActionAt) {
       // too soon: remember the latest request and run it when the cooldown ends
       if (!fromAuto) this.queued = [cmd, fromTargeting];
       return;
