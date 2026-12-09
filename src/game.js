@@ -1504,9 +1504,9 @@ export class Game {
 
   returnToPlayer(m) {
     const p = this.player;
-    const path = this.findPath(m, m.x, m.y, p.x, p.y, 2000);
-    if (!path || !path.length) return;
-    if (!this.mobStep(m, path[0][0] - m.x, path[0][1] - m.y)) this.wander(m);
+    const step = this.monsterStep(m.x, m.y, p.x, p.y);
+    if (!step) return;
+    if (!this.mobStep(m, step[0] - m.x, step[1] - m.y)) this.wander(m);
   }
 
   // Random step, drifting back toward where the monster started.
@@ -1534,11 +1534,11 @@ export class Game {
   // Step toward (or away from) where the monster last saw its target.
   pathToLastSeen(m, flee) {
     const goal = m.lastSaw || [m.x, m.y];
-    const path = this.findPath(m, m.x, m.y, goal[0], goal[1], 2000);
+    const step = this.monsterStep(m.x, m.y, goal[0], goal[1]);
     let dx = 0, dy = 0;
-    if (path && path.length) {
-      dx = path[0][0] - m.x;
-      dy = path[0][1] - m.y;
+    if (step) {
+      dx = step[0] - m.x;
+      dy = step[1] - m.y;
     } else {
       dx = goal[0] - m.x;
       dy = goal[1] - m.y;
@@ -1742,6 +1742,100 @@ export class Game {
   }
 
   // A* on the 4-connected grid; other actors count as costly obstacles.
+  // The original's A*: a binary heap, Manhattan heuristic, and neighbours
+  // tried in one of two orders picked at random, so ties break differently
+  // from turn to turn. Doors cost 10, bushes 4, other floor 1. Actors are
+  // ignored. Returns the first step [x, y] or null.
+  monsterStep(sx, sy, tx, ty) {
+    const m = this.map;
+    if (!m.inb(sx, sy) || !m.inb(tx, ty)) return null;
+    const W = m.w, H = m.h;
+    const N = W * H;
+    if (!this._astar || this._astar.n !== N) this._astar = { n: N, idx: new Int32Array(N), g: new Int32Array(N), f: new Int32Array(N), parent: new Int32Array(N), search: 0 };
+    const A = this._astar;
+    A.search++;
+    const cost = (x, y) => {
+      const t = m.get(x, y);
+      if (t === 'doorClosed' || t === 'doorOpen') return 10;
+      if (!m.passable(x, y)) return -1;
+      return t === 'bush' ? 4 : 1;
+    };
+    const h = (x, y) => Math.abs(x - tx) + Math.abs(y - ty);
+    const open = [];
+    const push = (k) => {
+      let i = open.push(k) - 1;
+      while (i > 0) {
+        const p = ((i + 1) >> 1) - 1;
+        if (A.f[open[i]] >= A.f[open[p]]) return;
+        [open[i], open[p]] = [open[p], open[i]];
+        i = p;
+      }
+    };
+    const pop = () => {
+      const top = open[0];
+      const last = open.pop();
+      if (!open.length) return top;
+      open[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = ((i + 1) << 1) - 1, r = l + 1;
+        if (open.length <= l) return top;
+        if (open.length <= r) {
+          if (A.f[open[i]] > A.f[open[l]]) [open[i], open[l]] = [open[l], open[i]];
+          return top;
+        }
+        const c = A.f[open[l]] < A.f[open[r]] ? l : r;
+        if (A.f[open[i]] <= A.f[open[c]]) return top;
+        [open[i], open[c]] = [open[c], open[i]];
+        i = c;
+      }
+    };
+    const start = sy * W + sx, goal = ty * W + tx;
+    A.idx[start] = A.search;
+    A.g[start] = 0;
+    A.f[start] = h(sx, sy);
+    A.parent[start] = -1;
+    push(start);
+    const consider = (cur, x, y) => {
+      const c = cost(x, y);
+      if (c < 0) return;
+      const k = y * W + x;
+      if (A.idx[k] !== A.search) {
+        A.idx[k] = A.search;
+        A.parent[k] = cur;
+        A.g[k] = A.g[cur] + c;
+        A.f[k] = A.g[k] + h(x, y);
+        push(k);
+      } else if (A.g[cur] + c < A.g[k]) {
+        A.parent[k] = cur;
+        A.g[k] = A.g[cur] + c;
+        A.f[k] = A.g[k] + h(x, y);
+      }
+    };
+    while (open.length) {
+      const cur = pop();
+      if (cur === goal) {
+        let k = cur;
+        if (k === start) return null;
+        while (A.parent[k] !== start) k = A.parent[k];
+        return [k % W, (k / W) | 0];
+      }
+      const x = cur % W, y = (cur / W) | 0;
+      if (Math.random() < 0.5) {
+        if (x > 0) consider(cur, x - 1, y);
+        if (y > 0) consider(cur, x, y - 1);
+        if (x < W - 1) consider(cur, x + 1, y);
+        if (y < H - 1) consider(cur, x, y + 1);
+      } else {
+        if (y < H - 1) consider(cur, x, y + 1);
+        if (x < W - 1) consider(cur, x + 1, y);
+        if (y > 0) consider(cur, x, y - 1);
+        if (x > 0) consider(cur, x - 1, y);
+      }
+    }
+    return null;
+  }
+
   findPath(a, sx, sy, tx, ty, limit = 2000, opts = {}) {
     const m = this.map;
     if (!m.inb(tx, ty)) return null;
