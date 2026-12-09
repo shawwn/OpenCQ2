@@ -647,6 +647,15 @@ export class Game {
     if (this.log.length > 60) this.log.shift();
     this.events.push({ type: 'msg', text });
   }
+  // As the original's showDamageText: red by default, gold for the player's
+  // crits, green for poison, cyan for thorns; big for crits, sneak attacks,
+  // spells and self harm.
+  damageText(src, a, dmg, opts = {}) {
+    if (!(dmg > 0) || !(a.isPlayer || this.visible(a.x, a.y))) return;
+    const color = opts.kind === 'poison' ? '#28a921' : opts.kind === 'thorns' ? '#00ffff' : opts.crit && src && src.isPlayer ? '#ffe140' : '#ff2222';
+    const big = opts.big != null ? opts.big : !!(opts.crit || opts.sneak || opts.spell || opts.self);
+    this.events.push({ type: 'text', x: a.x, y: a.y, text: String(dmg), color, dmg: big ? 'big' : 'small' });
+  }
   float(a, text, color = '#fff') {
     if (a.isPlayer || this.visible(a.x, a.y)) this.events.push({ type: 'text', x: a.x, y: a.y, text, color });
   }
@@ -801,6 +810,8 @@ export class Game {
   }
 
   bustChest(l) {
+    // as CqChest: a grey sparkle where it breaks
+    if (this.visible(l.x, l.y)) this.events.push({ type: 'sparkle', x: l.x, y: l.y, n: 10 });
     this.removeLoot(l);
     const drop = this.openChest(l);
     this.events.push({ type: 'chest', x: l.x, y: l.y });
@@ -1215,14 +1226,18 @@ export class Game {
       if (!['poison', 'fire', 'bleed', 'vampiric'].includes(stat) || a.has('invincible')) continue;
       let dmg = -v0 * scale;
       let hits = true;
+      let doubled = false;
       if (stat === 'poison') hits = R.next() < 0.5;
       else if (stat === 'vampiric') hits = R.next() < 0.17;
       else if (stat === 'bleed') {
         const r = R.next();
         if (r < 0.33) hits = false;
-        else if (r > 0.67) dmg *= 2;
+        else if (r > 0.67) {
+          dmg *= 2;
+          doubled = true;
+        }
       }
-      if (hits && dmg > 0) this.damage(t.source || null, a, dmg, { ongoing: true, kind: stat });
+      if (hits && dmg > 0) this.damage(t.source || null, a, dmg, { ongoing: true, kind: stat, big: doubled });
       if (!a.alive) return;
     }
   }
@@ -1435,7 +1450,7 @@ export class Game {
           }
         }
         this.events.push({ type: 'hit', a: att, d: def, crit, sneak, dmg });
-        this.float(def, (crit ? 'crit ' : '') + dmg, def.isPlayer || def.kind === 'dog' ? '#ff6060' : crit ? '#ffcf3a' : '#fff');
+        this.damageText(att, def, dmg, { crit, sneak });
         if (total > 0) {
           this.injure(att, def, dmg, false);
           if (critBuff > 0) att.timers = att.timers.filter((t) => !t.buffs.criticalHit);
@@ -1470,7 +1485,8 @@ export class Game {
         }
         const thorns = def.buff('thorns');
         if (thorns > 0 && !att.has('invincible') && att.alive) {
-          this.damage(def, att, biasedRange(Math.floor(0.5 * thorns), Math.ceil(1.5 * thorns), 2, () => R.next()), { kind: 'thorns' });
+          const td = biasedRange(Math.floor(0.5 * thorns), Math.ceil(1.5 * thorns), 2, () => R.next());
+          this.damage(def, att, td, { kind: 'thorns', big: td > thorns });
         }
       }
     }
@@ -1500,8 +1516,7 @@ export class Game {
     if (!a.alive) return false;
     if (a.has('invincible')) return true;
     a.hp -= dmg;
-    const color = a.isPlayer || a.kind === 'dog' ? '#ff6060' : opts.crit ? '#ffcf3a' : '#fff';
-    this.float(a, (opts.crit ? 'crit ' : '') + dmg, color);
+    this.damageText(src, a, dmg, opts);
     if (a.totalHp > 0) {
       this.injure(src, a, dmg, !!opts.ongoing);
       if (a.kind === 'mob' && src && !opts.ongoing && a.aware < 1) this.alert(a, src);

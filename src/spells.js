@@ -1363,6 +1363,7 @@ export function installSpells(Game) {
     a.polyDamageMax = Math.round(row.DamageMax * (1 + 0.6 * tier));
     a.polySprite = row.Sprite;
     a.polySpells = [];
+    this.events.push({ type: 'actorBurst', a }); // as applyPolymorphToType
     for (const sid of [row.Spell1, row.Spell2, row.Spell3]) {
       if (!sid || sid === 'ALLY') continue;
       const sp = this.makeSpell(sid);
@@ -1516,6 +1517,7 @@ export function installSpells(Game) {
             a.polySprite = null;
             a.polySpells = null;
             announce = true;
+            this.events.push({ type: 'actorBurst', a });
           }
           break;
         case 'flight':
@@ -1530,7 +1532,8 @@ export function installSpells(Game) {
           break;
         case 'magicMirror':
           if (!a.has('magicMirror')) {
-            this.float(a, 'Vanished', '#909090');
+            this.float(a, this.db.str('POPUP_MIRROR_EXPIRED', 'Vanished'), '#909090');
+            this.events.push({ type: 'actorBurst', a });
             gone = true;
           }
           break;

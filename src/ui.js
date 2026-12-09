@@ -1097,8 +1097,10 @@ export class UI {
     {
       if (e.type === 'msg') this.addNote(e.text);
       else if (e.type === 'injured') this.renderer.injure(e.a);
+      else if (e.type === 'actorBurst') this.renderer.actorBurst(g, e.a);
+      else if (e.type === 'sparkle') this.renderer.particles(e.x, e.y, e.n, 0.2, 'chest');
       else if (e.type === 'spellBurst') this.renderer.spellBurst(e.x, e.y, e.s);
-      else if (e.type === 'text') this.renderer.addFloat(e.x, e.y, e.text, e.color);
+      else if (e.type === 'text') this.renderer.addFloat(e.x, e.y, e.text, e.color, e.dmg);
       else if (e.type === 'hit') {
         this.renderer.flash(e.d);
         this.renderer.bump(e.a, e.d);

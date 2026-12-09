@@ -94,7 +94,15 @@ export class Renderer {
     return [Math.floor((sx - this.cssW / 2) / T + this.cam.x + 0.5), Math.floor((sy - this.cssH / 2) / T + this.cam.y + 0.5)];
   }
 
-  addFloat(x, y, text, color) {
+  addFloat(x, y, text, color, dmg) {
+    if (dmg) {
+      // as CqFloatText.InitDamageTween, in tiles of 16 original pixels
+      const big = dmg === 'big';
+      if (this.floats.length > 40) this.floats.shift();
+      this.floats.push({ x, y, text, color, t: 0, dmg, dur: big ? 2 : 1.5, size: (big ? 18 : 10) / 16,
+        y0: 0.25 - 3 / 16 - (big ? 7 : 5) / 16, rise: (big ? 18 : 10) / 16, drift: big ? 0 : (4 / 16) * (2 * Math.random() - 1) });
+      return;
+    }
     const same = Math.min(3, this.floats.filter((f) => f.x === x && f.y === y && f.t < 0.4).length);
     if (this.floats.length > 40) this.floats.shift();
     this.floats.push({ x, y, text, color, t: 0, off: same * 0.45 });
@@ -273,8 +281,24 @@ export class Renderer {
     ctx.textBaseline = 'middle';
     const fs = Math.max(11, Math.round(T * 0.42));
     ctx.font = `bold ${fs}px system-ui, sans-serif`;
-    this.floats = this.floats.filter((f) => (f.t += dt) < 1.1);
+    this.floats = this.floats.filter((f) => (f.t += dt) < (f.dur || 1.1));
+    const cubicOut = (k) => 1 - Math.pow(1 - k, 3);
     for (const f of this.floats) {
+      if (f.dmg) {
+        const e = cubicOut(Math.min(1, f.t / f.dur));
+        const px = Math.max(8, Math.round(f.size * T * 0.8));
+        ctx.font = `bold ${px}px system-ui, sans-serif`;
+        const fx = ox + (f.x + 0.5 + f.drift * e) * T;
+        const fy = oy + (f.y + f.y0 - f.rise * e) * T;
+        ctx.globalAlpha = Math.max(0, 1 - e);
+        ctx.lineWidth = Math.max(2, px / 6);
+        ctx.strokeStyle = '#000';
+        ctx.strokeText(f.text, fx, fy);
+        ctx.fillStyle = f.color;
+        ctx.fillText(f.text, fx, fy);
+        ctx.font = `bold ${fs}px system-ui, sans-serif`;
+        continue;
+      }
       const fx = ox + f.x * T + T / 2;
       const fy = oy + f.y * T - f.t * T * 0.9 - f.off * T;
       ctx.globalAlpha = Math.max(0, 1 - Math.max(0, f.t - 0.6) / 0.5);
@@ -378,6 +402,28 @@ export class Renderer {
   // Pixels of a spell's or item's icon, as the original colours balls and bursts.
   iconColors(S) {
     return this.spriteColors(S.isSpell ? 'spells' : 'items', S.sprite);
+  }
+  // A burst coloured by the actor's own sprite, as the original does when a
+  // polymorph starts or ends and when a mirror image vanishes.
+  actorBurst(game, a) {
+    let data = null;
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 16;
+      const keep = this.ctx;
+      this.ctx = c.getContext('2d');
+      this.spriteOnly = true;
+      try {
+        this.drawActor(game, a, 0, 0, 16);
+      } finally {
+        this.ctx = keep;
+        this.spriteOnly = false;
+      }
+      data = c.getContext('2d').getImageData(0, 0, 16, 16).data;
+    } catch (e) {
+      data = null;
+    }
+    this.burst(a.x, a.y, data);
   }
   spellBurst(x, y, S) {
     this.burst(x, y, this.iconColors(S));
