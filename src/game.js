@@ -211,7 +211,7 @@ export class Game {
     this.map = map;
     this.mobs = [];
     this.loot = [];
-    this.vision = Math.max(4.5, 8.2 * (row.Vision || 65) / 100);
+    this.vision = 8.2 * (row.Vision || 65) / 100;
     const p = this.player;
     p.x = map.start[0];
     p.y = map.start[1];
@@ -518,7 +518,8 @@ export class Game {
     const m = this.map;
     m.vis.fill(0);
     const p = this.player;
-    let radius = this.vision + 0.1 * p.buff('vision_boost');
+    // as the original: extra vision helps, up to 80% of full sight
+    let radius = Math.max(this.vision, Math.min(8.2 * 0.8, this.vision + 0.1 * p.buff('vision_boost')));
     if (p.has('blind')) radius = 1.5;
     const roofs = [];
     computeFov(m, p.x, p.y, radius, (x, y) => {
