@@ -100,6 +100,7 @@ export class Game {
     this.runSeed = seed ?? ((Math.random() * 2 ** 31) >>> 0);
     this.resetLootState();
     this.merchantsAngered = 0;
+    this.freshRun = true;
     this.merchantsKilled = 0;
     this.merchantDropMask = 0;
     this.vialSpawned = false;
@@ -289,11 +290,12 @@ export class Game {
     if (this.dog && this.dog.alive) this.placeAlly(this.dog);
     else {
       this.dog = null;
-      if (this.hasPet(p)) this.resurrectDog(false);
+      if (this.hasPet(p)) this.resurrectDog(!!this.freshRun); // new run: full health; died earlier: half
     }
     this.populate(row, lrng, isLast);
     this.updateFov();
     this.events.push({ type: 'newLevel', title: this.db.str(row.Intro, ''), intro: row.Intro });
+    this.freshRun = false;
     this.msg(this.levelTitle());
     this.saveCheckpoint();
   }
