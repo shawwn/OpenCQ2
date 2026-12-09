@@ -88,6 +88,7 @@ export const SHEETS = {
   items: { img: 'items_png', size: 16, cols: 16, index: indexRows(ITEM_ROWS, 16) },
   spells: { img: 'spells_png', size: 16, cols: 8, index: indexRows(SPELL_ROWS, 8) },
   player: { img: 'player_png', size: 16, cols: 16, index: null },
+  perks: { img: 'perks_png', size: 16, cols: 8, index: indexRows('f t w r p c a'.split(' ').flatMap((c) => [c + 't', c + 'g']).map((p) => [0, 1, 2, 3, 4, 5, 6].map((n) => p + n).join(' ')), 8) },
   large: { img: 'monsters_large_png', size: 32, cols: 4, index: indexRows(['large_spider_boss hidden_1 large_finalbossten1 large_finalbossten2', 'large_evil_tree large_blank_1 large_finalbossten3 large_finalbossten4'], 4) },
   dragon: { img: 'dragon_png', size: 64, cols: 5, index: indexRows(['dragon_u dragon_d dragon_l dragon_r dragon_hidden'], 5) },
   finalboss: { img: 'finalboss_png', size: 96, cols: 2, index: indexRows(['finalboss finalboss_hidden'], 2) },

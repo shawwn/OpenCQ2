@@ -74,7 +74,7 @@ export class Game {
   }
 
   // ---------- run setup ----------
-  newRun({ classId, difficulty = 1, chapter = 1, female = false, skin = 0, seed }) {
+  newRun({ classId, difficulty = 1, chapter = 1, female = false, skin = 0, seed, perks = [] }) {
     const db = this.db;
     this.diff = DIFFICULTY[difficulty] || DIFFICULTY[1];
     this.difficulty = difficulty;
@@ -115,7 +115,24 @@ export class Game {
     p.equip = {};
     p.spells = new Array(SPELL_SLOTS).fill(null);
     p.belt = new Array(BELT_SLOTS).fill(null);
-    for (let raw of cls.items) {
+    // perks: x removes a starting item, + adds and equips, plain adds
+    let startItems = cls.items.slice();
+    const perkRows = perks.map((id) => db.perks.find((r) => r.ID === id)).filter(Boolean);
+    for (const pk of perkRows) {
+      for (const raw of [pk.Item1, pk.Item2, pk.Item3].filter(Boolean)) {
+        if (raw.startsWith('x')) {
+          const id = raw.slice(1);
+          startItems = startItems.filter((s) => s.replace(/^!/, '') !== id && !(id === 'FANCY_HAT' && s.startsWith('FANCY_HAT')));
+        } else {
+          const id = raw.replace(/^\+/, '');
+          const isSpell = db.spellsById.has(id) && !db.potionsById.has(id);
+          startItems.push(isSpell ? '!' + id : id);
+        }
+      }
+      for (const [b, v] of [[pk.Buff1, pk.Buff1Val], [pk.Buff2, pk.Buff2Val], [pk.Buff3, pk.Buff3Val]]) if (b) p.intrinsic[b] = (p.intrinsic[b] || 0) + v;
+    }
+    p.perks = perkRows.map((r) => r.ID);
+    for (let raw of startItems) {
       const innate = raw.startsWith('!');
       const id = raw.replace(/^!/, '');
       let item = this.makeItem(id === 'FANCY_HAT' ? (female ? 'FANCY_HAT_F' : 'FANCY_HAT_M') : id, 1);
@@ -1927,7 +1944,7 @@ export class Game {
       shopChance: this.shopChance,
       player: {
         classId: p.classId, female: p.female, skin: p.skin, hp: p.hp, level: p.level, xp: p.xp, gold: p.gold,
-        talentPoints: p.talentPoints, talents: p.talents, talentBuffs: p.talentBuffs, intrinsic: p.intrinsic,
+        talentPoints: p.talentPoints, talents: p.talents, talentBuffs: p.talentBuffs, intrinsic: p.intrinsic, perks: p.perks,
         equip: p.equip, belt: p.belt,
         spells: p.spells.map((s) => (s ? { id: s.id, points: s.points, locked: s.locked } : null)),
       },

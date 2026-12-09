@@ -40,20 +40,26 @@ On iPhone: download the SWF in Safari, then open OpenCQ2 and pick the file from 
 - Consumables, equipment with enchantments, legendaries, chests, gold, health orbs, merchants
 - Leveling with the XP curve, class talent trees with prerequisites and exclusive choices
 - The dog companion, scaling with your level
-- Checkpoint saves at the start of each level, act unlocks
+- Class perks: a trait and a starting kit for each class
+- Music and sound effects, decoded from the SWF with Web Audio
+- Smooth movement, attack lunges, floating combat text, level title cards
+- Long-press anything to inspect it (monster stats and your odds to hit), and a level map
+- Checkpoint saves at the start of each level; all acts are selectable
 
 Some rarer effects are approximations, and some balancing details (health orb strength, merchant prices, item enchant odds) are my own guesses. Contributions welcome.
 
 ## Running locally
 
-It is plain ES modules; no build step.
+It is plain ES modules; no build step is needed to play.
 
 ```
 python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-Add `?allacts` to the URL to unlock every act.
+To host it on GitHub Pages, enable Pages for the `main` branch (root folder) in the repository settings.
+
+`npm install && npm run build` produces `dist/opencq2.html`, a single self-contained file of the whole engine.
 
 ## Layout
 

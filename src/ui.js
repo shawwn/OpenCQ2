@@ -20,6 +20,9 @@ const h = (tag, attrs = {}, ...kids) => {
 };
 
 const STEP_MS = 85;
+const put = (el, ...kids) => {
+  for (const c of kids.flat()) if (c != null && c !== false && c !== '') el.append(c);
+};
 
 export class UI {
   constructor(root, db, atlas, opts = {}) {
@@ -94,12 +97,12 @@ export class UI {
 
   showNewGame(unlocked) {
     const db = this.db;
-    const sel = { classId: db.classes[0].ID, chapter: 1, difficulty: 1, female: false, skin: 0 };
+    const sel = { classId: db.classes[0].ID, chapter: 1, difficulty: 1, female: false, skin: 0, perkSel: {} };
     const box = h('div', { class: 'panel newgame' });
     const render = () => {
       box.innerHTML = '';
       const chapters = db.chapters().filter((c) => c <= 3);
-      box.append(
+      put(box, 
         h('h2', {}, 'New adventure'),
         h('div', { class: 'row' }, ...chapters.map((c) => h('button', { class: 'chip' + (sel.chapter === c ? ' on' : '') + (c > unlocked ? ' locked' : ''), onclick: () => { sel.chapter = c; render(); } }, db.str('ACT' + c, 'Act ' + c)))),
         sel.chapter > unlocked ? h('p', { class: 'small' }, 'You have not beaten the previous act yet. It is open anyway.') : null,
@@ -110,6 +113,17 @@ export class UI {
         })),
         h('p', { class: 'desc' }, db.descriptions.get(sel.classId) || ''),
         this.classStatLine(sel.classId, sel.difficulty),
+        ...[0, 1].map((slot) => {
+          const opts = db.perks.filter((r) => r.ClassID === sel.classId && String(r.Slot) === String(slot) && r.MoraleStatus !== 1);
+          if (!opts.length) return null;
+          const key = sel.classId + ':' + slot;
+          const cur = sel.perkSel[key] || opts[0].ID;
+          const row = opts.find((r) => r.ID === cur) || opts[0];
+          return h('div', { class: 'perks' },
+            h('div', { class: 'small' }, slot === 0 ? 'Trait' : 'Starting kit'),
+            h('div', { class: 'row' }, ...opts.map((r) => h('button', { class: 'chip perk' + (r.ID === cur ? ' on' : ''), title: db.str(r.ID, r.ID), onclick: () => { sel.perkSel[key] = r.ID; render(); } }, h('img', { src: this.atlas.iconUrl('perks', r.Sprite, 28) })))),
+            h('div', { class: 'small' }, h('b', {}, db.str(row.ID, prettify(row.ID))), ' · ', db.descriptions.get(row.ID) || ''));
+        }),
         h('div', { class: 'row' },
           h('button', { class: 'chip' + (!sel.female ? ' on' : ''), onclick: () => { sel.female = false; render(); } }, 'Male'),
           h('button', { class: 'chip' + (sel.female ? ' on' : ''), onclick: () => { sel.female = true; render(); } }, 'Female'),
@@ -118,7 +132,7 @@ export class UI {
         h('div', { class: 'row' }, ...DIFFICULTY.map((d, k) => h('button', { class: 'chip' + (sel.difficulty === k ? ' on' : ''), onclick: () => { sel.difficulty = k; render(); } }, d.name))),
         h('div', { class: 'row' },
           h('button', { onclick: () => this.showTitle() }, 'Back'),
-          h('button', { class: 'big', onclick: () => this.startRun(sel) }, 'Begin'),
+          h('button', { class: 'big', onclick: () => this.startRun({ ...sel, perks: [0, 1].map((s) => sel.perkSel[sel.classId + ':' + s]).filter(Boolean) }) }, 'Begin'),
         ),
       );
     };
@@ -221,23 +235,23 @@ export class UI {
     };
     const sellPrice = Math.max(1, Math.round(g.priceOf(it) / 5));
     const box = h('div', { class: 'panel prompt' });
-    box.append(h('h3', {}, it.kind === 'spell' ? 'New spell' : it.kind === 'potion' ? 'Belt is full' : 'Found ' + this.slotName(it.slot)), this.itemCard(it, 'new'));
+    put(box, h('h3', {}, it.kind === 'spell' ? 'New spell' : it.kind === 'potion' ? 'Belt is full' : 'Found ' + this.slotName(it.slot)), this.itemCard(it, 'new'));
     if (it.kind === 'equip') {
       const old = p.equip[it.slot];
-      if (old) box.append(this.itemCard(old, 'worn'));
-      box.append(h('div', { class: 'row' },
+      if (old) put(box, this.itemCard(old, 'worn'));
+      put(box, h('div', { class: 'row' },
         h('button', { class: 'big', onclick: () => { g.resolveItem('take'); done(); } }, 'Equip'),
         h('button', { onclick: () => { g.prompt = null; done(); } }, 'Leave'),
         h('button', { onclick: () => { g.resolveItem('sell'); done(); } }, `Scrap +${sellPrice}g`)));
     } else {
       const list = it.kind === 'spell' ? p.spells : p.belt;
-      box.append(h('p', {}, 'Replace which slot?'));
-      box.append(h('div', { class: 'slots' }, ...list.map((s, k) => {
+      put(box, h('p', {}, 'Replace which slot?'));
+      put(box, h('div', { class: 'slots' }, ...list.map((s, k) => {
         const locked = s && s.locked;
         return h('button', { class: 'slot', disabled: locked ? true : null, onclick: () => { g.resolveItem('take', k); done(); } },
           s ? h('img', { src: this.atlas.iconUrl(it.kind === 'spell' ? 'spells' : 'items', s.sprite, 32) }) : '+', h('small', {}, s ? s.name : 'empty'));
       })));
-      box.append(h('div', { class: 'row' },
+      put(box, h('div', { class: 'row' },
         h('button', { onclick: () => { g.prompt = null; done(); } }, 'Leave'),
         h('button', { onclick: () => { g.resolveItem('sell'); done(); } }, `Scrap +${sellPrice}g`)));
     }
@@ -273,21 +287,21 @@ export class UI {
       h('button', { class: 'chip' + (tab === 'stats' ? ' on' : ''), onclick: () => this.showCharacter('stats') }, 'Hero'),
       h('button', { class: 'chip' + (tab === 'talents' ? ' on' : '') + (p.talentPoints ? ' glow' : ''), onclick: () => this.showCharacter('talents') }, `Talents${p.talentPoints ? ' (' + p.talentPoints + ')' : ''}`),
       h('button', { class: 'chip' + (tab === 'log' ? ' on' : ''), onclick: () => this.showCharacter('log') }, 'Log'));
-    box.append(tabs);
+    put(box, tabs);
     if (tab === 'stats') {
       const st = (k, label) => h('span', {}, h('b', {}, label), ' ', p.stat(k));
-      box.append(
+      put(box, 
         h('h3', {}, `${p.name}, level ${p.level}`),
         h('div', { class: 'statline' }, h('span', {}, h('b', {}, 'HP'), ` ${p.totalHp}/${p.totalMaxHp}`), st('attack', 'Atk'), st('defense', 'Def'), st('speed', 'Spd'), st('stealth', 'Sth'), st('intelligence', 'Int'), st('faith', 'Fth'), st('spellResist', 'Res')),
         h('p', {}, `XP ${Math.floor(p.xp)} / ${Math.floor(xpForNext(p.level))}   Gold ${p.gold}   Kills ${g.kills}`),
         h('div', { class: 'equip' }, ...EQUIP_SLOTS.map((s) => p.equip[s] ? this.itemCard(p.equip[s]) : h('div', { class: 'card empty' }, `No ${this.slotName(s)}`))),
       );
-      if (g.dog && g.dog.alive) box.append(h('p', {}, `Dog: ${g.dog.hp}/${g.dog.maxHp} HP, Atk ${g.dog.attack} Def ${g.dog.defense}`));
+      if (g.dog && g.dog.alive) put(box, h('p', {}, `Dog: ${g.dog.hp}/${g.dog.maxHp} HP, Atk ${g.dog.attack} Def ${g.dog.defense}`));
       const timers = p.timers.filter((t) => t.name);
-      if (timers.length) box.append(h('p', {}, 'Effects: ' + timers.map((t) => t.name).join(', ')));
+      if (timers.length) put(box, h('p', {}, 'Effects: ' + timers.map((t) => t.name).join(', ')));
     } else if (tab === 'talents') {
       const list = g.talentList();
-      box.append(h('p', {}, p.talentPoints ? `You have ${p.talentPoints} talent point${p.talentPoints > 1 ? 's' : ''}.` : 'Gain levels to earn talent points.'));
+      put(box, h('p', {}, p.talentPoints ? `You have ${p.talentPoints} talent point${p.talentPoints > 1 ? 's' : ''}.` : 'Gain levels to earn talent points.'));
       const cols = Math.max(...list.map((t) => t.X), 0) + 1;
       const grid = h('div', { class: 'talents', style: `grid-template-columns: repeat(${cols}, 1fr)` });
       for (const t of list.slice().sort((a, b) => a.Y - b.Y || a.X - b.X)) {
@@ -301,11 +315,11 @@ export class UI {
           h('small', {}, `${have}/${t.Tiers >= 99 ? '∞' : t.Tiers} · lvl ${t.MinLevel}`),
           h('small', {}, effect.join(', '))));
       }
-      box.append(grid);
+      put(box, grid);
     } else {
-      box.append(h('div', { class: 'loglist' }, ...g.log.slice().reverse().map((l) => h('div', {}, l))));
+      put(box, h('div', { class: 'loglist' }, ...g.log.slice().reverse().map((l) => h('div', {}, l))));
     }
-    box.append(h('button', { onclick: () => this.closeOverlay() }, 'Close'));
+    put(box, h('button', { onclick: () => this.closeOverlay() }, 'Close'));
     this.openOverlay(box);
   }
 
@@ -720,7 +734,7 @@ export class UI {
     if (a) {
       const spr = a.isPlayer ? this.atlas.iconUrl('player', playerFrame(a.sprite, a.female, a.skin, ''), 48) : this.atlas.iconUrl('monsters', a.sprite, 48);
       const st = (k, label) => h('span', {}, h('b', {}, label), ' ', a.stat(k));
-      box.append(
+      put(box, 
         h('div', { class: 'card' }, h('img', { src: spr }), h('div', {}, h('div', { class: 'name' }, a.name || 'Unknown'),
           h('div', { class: 'line' }, a.kind === 'mob' ? (a.faction === 'monster' && !a.has('charm') ? (a.aware > 0 ? 'Hunting you' : 'Has not noticed you') : a.isMerchant ? 'Merchant' : 'Friendly') : a.kind === 'dog' ? 'Your loyal dog' : 'You'))),
         h('div', { class: 'statline' }, h('span', {}, h('b', {}, 'HP'), ` ${Math.max(0, a.totalHp)}/${a.totalMaxHp}`), st('attack', 'Atk'), st('defense', 'Def'), st('speed', 'Spd'), st('spellResist', 'Res'), h('span', {}, h('b', {}, 'Dmg'), ` ${a.damageMin}-${a.damageMax}`)),
@@ -728,12 +742,12 @@ export class UI {
         a.timers.filter((t) => t.name).length ? h('p', {}, 'Effects: ' + a.timers.filter((t) => t.name).map((t) => t.name).join(', ')) : null);
       if (a.kind === 'mob' && a.faction === 'monster' && !a.isPlayer) {
         const p = g.player;
-        box.append(h('p', { class: 'small' }, `Your chance to hit: ${Math.round(Math.min(100, hitChanceUi(p.stat('attack'), a.stat('defense'))))}%. Its chance to hit you: ${Math.round(hitChanceUi(a.stat('attack'), p.stat('defense')))}%.`));
+        put(box, h('p', { class: 'small' }, `Your chance to hit: ${Math.round(Math.min(100, hitChanceUi(p.stat('attack'), a.stat('defense'))))}%. Its chance to hit you: ${Math.round(hitChanceUi(a.stat('attack'), p.stat('defense')))}%.`));
       }
-    } else if (l && l.kind === 'item') box.append(this.itemCard(l.item));
-    else if (l) box.append(h('p', {}, l.kind === 'chest' ? 'A chest. Step on it to open.' : l.kind === 'gold' ? `${l.amount} gold` : 'A health orb.'));
+    } else if (l && l.kind === 'item') put(box, this.itemCard(l.item));
+    else if (l) put(box, h('p', {}, l.kind === 'chest' ? 'A chest. Step on it to open.' : l.kind === 'gold' ? `${l.amount} gold` : 'A health orb.'));
     else return;
-    box.append(h('button', { onclick: () => this.closeOverlay() }, 'Close'));
+    put(box, h('button', { onclick: () => this.closeOverlay() }, 'Close'));
     this.openOverlay(box);
   }
 

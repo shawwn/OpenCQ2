@@ -106,3 +106,8 @@ button.subtle { background: transparent; color: var(--muted); }
 .help li { margin: 4px 0; }
 .story { white-space: pre-line; }
 .filebtn { cursor: pointer; }
+
+.perks { margin: 6px 0; }
+.perks .row { margin: 4px 0; }
+.chip.perk { flex: 0; padding: 3px 6px; }
+.chip.perk img { width: 28px; height: 28px; image-rendering: pixelated; display: block; }
