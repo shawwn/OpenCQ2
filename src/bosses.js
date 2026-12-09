@@ -13,7 +13,10 @@ export function installBosses(Game) {
     this.inCutscene = true;
     this.events.push({ type: 'pan', a, delay, dur, at: at || [a.x, a.y], name: a.isPlayer ? '' : a.name });
   };
+  // The level's music changes (CqLevel.playMusic/stopMusic); remembered so a
+  // reload resumes it, as the original's resumeMusic.
   P.music = function (name, delay = 0) {
+    this.bossMusic = name || '';
     this.events.push({ type: 'music', name, delay });
   };
 
@@ -105,6 +108,211 @@ export function installBosses(Game) {
     this.panTo(d, 1.2, 3.6);
     this.huntTo(d, p.x, p.y, p, false);
     this.music('BossTheme', 2);
+  };
+
+  // ---------- Xiatol's own ways (CqDragon) ----------
+  // Its turn: it swipes at whatever stands just beyond its body, steps
+  // toward where it last saw you, and when frustrated draws breath
+  // ("Inhale") and two turns later breathes fire around that spot.
+  P.dragonTurn = function (m) {
+    const p = this.player;
+    m.frustration = (m.frustration || 0) + 1;
+    this.extinguishFires(m);
+    m.lastSawTimer--;
+    if (m.lastSaw && m.x === m.lastSaw[0] && m.y === m.lastSaw[1]) m.lastSawTimer = 0;
+    if (this.factionOf(m) !== 'player') this.updateAwareness(m);
+    else m.aware = m.maxAware;
+    const target = this.perceive(m);
+    if (m.has('paralysis')) {
+      if (target && target.x !== m.x) m.facing = Math.sign(target.x - m.x);
+      return;
+    }
+    if (!target || m.neverSeen || m.aware < 1 || m.lastSawTimer <= 0) return this.actUnaware(m);
+    if (m.fireCharge >= 2) {
+      this.castFire(m, m.fireTarget[0], m.fireTarget[1]);
+      m.fireCharge = 0;
+    } else if (m.fireCharge > 0) {
+      m.fireCharge++;
+      return;
+    }
+    if (m.skipNextTurn) {
+      if (m.aware > 0 && target.x !== m.x) m.facing = Math.sign(target.x - m.x);
+      m.skipNextTurn = false;
+      return;
+    }
+    this.alertPackmates(m, target);
+    if (m.aware === m.maxAware && m.inSightTimer >= 2 && this.tryCastSpells(m, target)) return;
+    if (m.has('blind') || (m.has('daze') && R.next() < 0.67)) {
+      if (m.frustration >= 0) m.frustration++;
+      return this.dragonRandom(m);
+    }
+    if (m.has('fear') || m.has('paralysis')) {
+      if (m.frustration >= 0) m.frustration++;
+      return this.dragonPath(m, true);
+    }
+    if (m.has('taunt')) return this.dragonPath(m, false);
+    if (m.frustration > 7 && R.next() < 0.5) {
+      const [tx, ty] = m.lastSaw || [target.x, target.y];
+      this.float(m, this.db.str('POPUP_DRAGONFIRE_1', 'Inhale'), '#ff8040');
+      if (tx !== m.x) m.facing = Math.sign(tx - m.x);
+      m.fireTarget = [tx, ty];
+      m.fireCharge = 1;
+      m.frustration = -5;
+      return;
+    }
+    const face = m.faceDir || [m.facing || 1, 0];
+    if (this.dragonWillAttack(m, face)) return this.dragonAct(m, face[0], face[1]);
+    for (const d of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      if (!this.dragonWillAttack(m, d)) continue;
+      m.faceDir = d;
+      if (d[0]) m.facing = d[0];
+      // with someone also off to one side, it sidesteps to bring them in
+      const bx = m.x + 2 * d[0], by = m.y + 2 * d[1];
+      const a1 = this.actorAt(bx + d[1], by - d[0]), a2 = this.actorAt(bx - d[1], by + d[0]);
+      if (a1 && a1 !== m && this.canAttack(m, a1) && this.canEnter(m, m.x + d[1], m.y - d[0])) this.dragonAct(m, d[1], -d[0]);
+      else if (a2 && a2 !== m && this.canAttack(m, a2) && this.canEnter(m, m.x - d[1], m.y + d[0])) this.dragonAct(m, -d[1], d[0]);
+      m.faceDir = d;
+      return true;
+    }
+    return this.dragonPath(m, false);
+  };
+
+  // Is there something to hit in the row just beyond its body that way?
+  P.dragonWillAttack = function (m, [dx, dy]) {
+    const x = m.x + 2 * dx, y = m.y + 2 * dy;
+    for (let k = -1; k <= 1; k++) {
+      const o = this.actorAt(x + dy * k, y + dx * k);
+      if (o && o !== m && this.canAttack(m, o)) return true;
+    }
+    return false;
+  };
+
+  // A step: everything its body would cover is struck; if nothing is there
+  // it moves.
+  P.dragonAct = function (m, dx, dy) {
+    let met = false, hit = false;
+    const struck = new Set();
+    for (let j = m.y + dy - 1; j <= m.y + dy + 1; j++)
+      for (let i = m.x + dx - 1; i <= m.x + dx + 1; i++) {
+        const o = this.actorAt(i, j);
+        if (!o || o === m || struck.has(o)) continue;
+        struck.add(o);
+        met = true;
+        if (this.canAttack(m, o)) {
+          this.attack(m, o);
+          hit = true;
+        }
+      }
+    if (met) {
+      if (hit) {
+        m.faceDir = [dx, dy];
+        if (dx) m.facing = dx;
+      }
+      return hit;
+    }
+    if (!this.canEnter(m, m.x + dx, m.y + dy)) return false;
+    let door = false;
+    for (let j = m.y + dy - 1; j <= m.y + dy + 1; j++)
+      for (let i = m.x + dx - 1; i <= m.x + dx + 1; i++)
+        if (this.map.get(i, j) === 'doorClosed') {
+          this.openDoor(i, j);
+          door = true;
+        }
+    if (door) return true;
+    m.x += dx;
+    m.y += dy;
+    m.faceDir = [dx, dy];
+    if (dx) m.facing = dx;
+    return true;
+  };
+
+  // Straight toward (or away from) where it last saw you, along one axis.
+  P.dragonPath = function (m, flee) {
+    const [lx, ly] = m.lastSaw || [m.x, m.y];
+    let dx = lx - m.x, dy = ly - m.y;
+    if (!dx && !dy) return this.dragonRandom(m);
+    if (R.next() < Math.abs(dx) / (Math.abs(dx) + Math.abs(dy))) {
+      dx = dx > 0 ? 1 : -1;
+      dy = 0;
+    } else {
+      dy = dy > 0 ? 1 : -1;
+      dx = 0;
+    }
+    if (flee) {
+      dx = -dx;
+      dy = -dy;
+    }
+    if (!this.dragonAct(m, dx, dy)) {
+      if (m.frustration >= 0) m.frustration++;
+      return this.dragonRandom(m);
+    }
+    return true;
+  };
+
+  P.dragonRandom = function (m) {
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const [dx, dy] = dirs[Math.floor(R.next() * 4)];
+    return this.dragonAct(m, dx, dy);
+  };
+
+  // Fire Breath: around the spot, each walkable tile catches with a chance
+  // falling off over three and a half tiles; anyone there but the dragon
+  // and its dragonlings takes 4.
+  P.castFire = function (m, tx, ty) {
+    this.float(m, this.db.str('POPUP_DRAGONFIRE_2', 'Fire Breath'), '#ff8040');
+    this.events.push({ type: 'sfx', name: 'spellcastnegative' });
+    const map = this.map;
+    m.fireCoords = m.fireCoords || [];
+    for (let x = tx - 3; x <= tx + 3; x++)
+      for (let y = ty - 3; y <= ty + 3; y++) {
+        const chance = 1 - Math.hypot(x - tx, y - ty) / 3.5;
+        if (!map.inb(x, y) || !map.passable(x, y)) continue;
+        if (!(R.next() < chance)) continue;
+        const o = this.actorAt(x, y);
+        if (o === m) continue;
+        if (o && !o.has('invincible') && !String(o.sprite || '').startsWith('dragonling')) this.damage(m, o, 4, { spell: true });
+        if (map.get(x, y) !== 'fire') {
+          this.setOnFire(x, y);
+          m.fireCoords.push([x, y]);
+        }
+      }
+    this.updateFov();
+  };
+
+  // Each fire goes out with a 3% chance on each of the dragon's turns, leaving
+  // scorched earth.
+  P.extinguishFires = function (m) {
+    if (!m.fireCoords || !m.fireCoords.length) return;
+    let any = false;
+    for (let k = m.fireCoords.length - 1; k >= 0; k--) {
+      if (R.next() < 0.03) {
+        const [x, y] = m.fireCoords[k];
+        this.setTileType(x, y, 'dirt');
+        m.fireCoords.splice(k, 1);
+        any = true;
+      }
+    }
+    if (any) this.updateFov();
+  };
+
+  P.setOnFire = function (x, y) {
+    this.setTileType(x, y, 'fire');
+  };
+
+  // Changes a tile's kind and picture (fire blocks sight; both stay walkable),
+  // opening doors beside it as the original's dirtyArea does.
+  P.setTileType = function (x, y, type) {
+    const m = this.map, k = m.i(x, y);
+    m.set(x, y, type);
+    if (m.walkTile) m.walkTile[k] = 1;
+    if (m.fly) m.fly[k] = 1;
+    const fi = m.ts.families.findIndex((f) => f.t === type);
+    if (fi >= 0) {
+      const f = m.ts.families[fi];
+      m.fam[k] = fi;
+      m.gfx[k] = [f.x + f.s[0][1], f.y + f.s[0][2]];
+    }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (m.get(x + dx, y + dy) === 'doorClosed') this.openDoor(x + dx, y + dy);
   };
 
   // ---------- Act 3: Shiurath ----------
@@ -285,6 +493,14 @@ export function installBosses(Game) {
     return x === o.x && y === o.y;
   };
   Game.footprintHas = footprintHas;
+
+  // In sight if any tile of its body is (CqDragon.isTileVisible).
+  P.actorInSight = function (a) {
+    if (!a.big) return this.visible(a.x, a.y);
+    for (let y = a.y - 2; y <= a.y + 2; y++)
+      for (let x = a.x - 2; x <= a.x + 2; x++) if (footprintHas(a, x, y) && this.visible(x, y)) return true;
+    return false;
+  };
 
   // A free walkable tile near (x, y), searching outward.
   P.freeSpotNear = function (x, y, ok = () => true) {

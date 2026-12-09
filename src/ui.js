@@ -644,7 +644,8 @@ export class UI {
         h('button', { class: 'menu', onclick: () => this.showMenu() }, '☰'),
         h('button', { class: 'menu', onclick: () => this.showMap() }, '▦')),
     );
-    if (g.boss && g.boss.alive && g.boss.revealed && !this.cutscene && this.audio) this.audio.playMusic(g.chapter === 3 ? 'FinalBossTheme' : 'BossTheme');
+    // after a boss's entrance the level keeps its new music (resumed on reload)
+    if (g.bossMusic && !this.cutscene && this.audio && g.state !== 'dead' && !g.won) this.audio.playMusic(g.bossMusic);
     // the final boss's health bar, from its entrance on
     const fb = g.boss && g.boss.alive && g.boss.sprite === 'final_boss' ? g.boss : null;
     if (fb) this.hudTop.append(h('div', { class: 'bossbar' }, h('div', { class: 'bar hp' }, h('i', { style: `width:${Math.max(0, (100 * fb.hp) / fb.maxHp)}%` }), h('span', {}, fb.name))));

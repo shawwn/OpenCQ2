@@ -261,7 +261,7 @@ export class Renderer {
       else if (!all.includes(a)) all.push(a);
     }
     for (const a of all) if (!a.isPlayer) this.posOf(a, dt, opts.snap);
-    const actors = all.filter((a) => a.isPlayer || m.vis[m.i(a.x, a.y)]);
+    const actors = all.filter((a) => a.isPlayer || m.vis[m.i(a.x, a.y)] || (a.big && game.actorInSight(a)));
     actors.sort((a, b) => a.y - b.y);
     const now = performance.now();
     for (const a of actors) {

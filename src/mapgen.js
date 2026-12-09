@@ -4,7 +4,7 @@ import { Rng } from './rng.js';
 
 export const BLOCKING = new Set(['wall', 'roughwall', 'fence', 'pit', 'forcefield', 'stairLocked', 'building', 'specialFeature', 'bwall']);
 // tile types the original flags as blocking sight (flag 256)
-export const OPAQUE = new Set(['wall', 'roughwall', 'fence', 'doorClosed', 'forcefield', 'stairUp', 'stairLocked', 'building', 'bush', 'bwall']);
+export const OPAQUE = new Set(['fire', 'wall', 'roughwall', 'fence', 'doorClosed', 'forcefield', 'stairUp', 'stairLocked', 'building', 'bush', 'bwall']);
 
 const STYLE_BY_GENERATOR = {
   Town: 'town', TownFort: 'town', Outpost: 'town', City1: 'town', City2: 'town', MonasteryExt: 'town',

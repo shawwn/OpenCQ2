@@ -306,6 +306,7 @@ export class Game {
     this.hiddenBoss = null;
     this.bossScriptFlag = false;
     this.inCutscene = false;
+    this.bossMusic = null;
     this.vision = 8.2 * (row.Vision || 65) / 100;
     const p = this.player;
     p.x = map.start[0];
@@ -526,10 +527,6 @@ export class Game {
     if (m.behaviour === 'Trap' || m.behaviour === 'Tentacle') {
       m.aware = m.maxAware;
       m.neverSeen = false;
-    }
-    if (r.Sprite === 'dragon_boss' && !m.spells.some((s) => s.id === 'FIREBREATH')) {
-      const fb = this.makeSpell('FIREBREATH');
-      if (fb) m.spells.unshift(fb);
     }
     m.x = x;
     m.y = y;
@@ -1458,7 +1455,15 @@ export class Game {
       } else this.ongoing(a, t);
       if (!a.alive) return;
     }
+    // standing in fire burns (the terrain's fire -3), unless flying over it
+    if (this.map.get(a.x, a.y) === 'fire' && !(a.buff('flight') > 0)) this.burnOngoing(a, 3);
+    if (!a.alive) return;
     this.chargeSpells(a);
+  }
+
+  burnOngoing(a, dmg) {
+    if (a.sprite === 'dragon_boss' || String(a.sprite || '').startsWith('dragonling') || a.has('invincible')) return;
+    this.damage(null, a, dmg, { ongoing: true, kind: 'fire' });
   }
 
   // Per-turn effects of a running timer: poison, bleeding, burning.
@@ -1470,6 +1475,8 @@ export class Game {
     const scale = a.isPlayer ? 1 + a.buff('metabolic') : 1;
     for (const [stat, v0] of Object.entries(t.buffs)) {
       if (!['poison', 'fire', 'bleed', 'vampiric'].includes(stat) || a.has('invincible')) continue;
+      // the dragon and its dragonlings don't burn
+      if (stat === 'fire' && (a.sprite === 'dragon_boss' || String(a.sprite || '').startsWith('dragonling'))) continue;
       let dmg = -v0 * scale;
       let hits = true;
       let doubled = false;
@@ -2048,6 +2055,8 @@ export class Game {
     }
     let seen = this.visible(m.x, m.y);
     if (d > m.visionRadius * this.visionMult()) seen = false;
+    // the dragon and the final boss: seen when any of their body is
+    if (m.big) seen = this.actorInSight(m);
     if (seen && m.sprite === 'minotaur_boss' && !m.revealed && !this.inCutscene) this.awakenBoss();
     if (seen) {
       if (d / this.visionMult() >= 10 - stealth) chance *= 0.5;
@@ -2115,6 +2124,7 @@ export class Game {
   }
 
   mobTurnCore(m) {
+    if (m.sprite === 'dragon_boss') return this.dragonTurn(m);
     const p = this.player;
     m.lastSawTimer--;
     if (m.lastSaw && m.x === m.lastSaw[0] && m.y === m.lastSaw[1]) m.lastSawTimer = 0;
