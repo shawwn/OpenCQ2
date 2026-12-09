@@ -791,6 +791,7 @@ export class Game {
       p.gold += l.amount;
       this.float(p, '+' + l.amount + 'g', '#ffd84a');
       this.events.push({ type: 'sfx', name: 'equipment_coins' });
+      this.pickupFx(l);
       this.removeLoot(l);
     } else if (l.kind === 'health') {
       // an orb heals only you; with Dog Link your dog gets twice as much
@@ -807,6 +808,13 @@ export class Game {
     } else if (l.kind === 'item') {
       this.offerItem(l.item, l);
     }
+  }
+
+  // As the original's doPickupEffect: what you take rises and fades.
+  pickupFx(l) {
+    if (!l) return;
+    const sprite = l.kind === 'gold' ? 'gold' : l.item ? l.item.sprite : null;
+    if (sprite) this.events.push({ type: 'pickupFx', x: l.x, y: l.y, sheet: l.item && l.item.kind === 'spell' ? 'spells' : 'items', sprite });
   }
 
   bustChest(l) {
@@ -850,6 +858,7 @@ export class Game {
       if (this.addToBelt(p, item)) {
         this.float(p, item.name, '#9be7ff');
         this.events.push({ type: 'sfx', name: 'potionequipped' });
+        this.pickupFx(lootEntry);
         if (lootEntry) this.removeLoot(lootEntry);
         return;
       }
@@ -866,6 +875,7 @@ export class Game {
       this.learnSpell(p, item.spell);
       this.float(p, item.name, '#c9a2ff');
       this.events.push({ type: 'sfx', name: 'spellequipped' });
+      this.pickupFx(lootEntry);
       if (lootEntry) this.removeLoot(lootEntry);
       return;
     }
@@ -900,6 +910,7 @@ export class Game {
         p.equip[slot] = item;
         this.float(p, item.name, '#ffe08a');
         this.events.push({ type: 'sfx', name: 'itemequipped' });
+        this.pickupFx(lootEntry);
         if (lootEntry) this.removeLoot(lootEntry);
         if (!cur) this.msg(s('NOTIFY_GET_FIRST', "I've been wanting one of these."));
         else autoSell(s('NOTIFY_GET_SELLOLD1', 'I will sell my old') + ' ' + cur.name + s('NOTIFY_GET_SELLOLD2', ' now.'), cur);
@@ -1060,6 +1071,7 @@ export class Game {
       if (it.kind === 'equip') {
         const old = p.equip[it.slot];
         p.equip[it.slot] = it;
+        this.pickupFx(pr.loot);
         this.removeLoot(pr.loot);
         if (old) this.dropLoot({ x: p.x, y: p.y, kind: 'item', item: old }, true);
         this.clampHp(p);
@@ -1067,12 +1079,14 @@ export class Game {
         if (slot == null || p.spells[slot]?.locked) return;
         const old = p.spells[slot];
         p.spells[slot] = it.spell;
+        this.pickupFx(pr.loot);
         this.removeLoot(pr.loot);
         if (old) this.dropLoot({ x: p.x, y: p.y, kind: 'item', item: { kind: 'spell', id: old.id, name: old.name, sprite: old.sprite, spell: old } }, true);
       } else if (it.kind === 'potion') {
         if (slot == null) return;
         const old = p.belt[slot];
         p.belt[slot] = { ...it, count: it.count || 1 };
+        this.pickupFx(pr.loot);
         this.removeLoot(pr.loot);
         // the item you swapped out is left where the new one was
         if (old) this.dropLoot({ x: pr.loot ? pr.loot.x : p.x, y: pr.loot ? pr.loot.y : p.y, kind: 'item', item: old }, false);

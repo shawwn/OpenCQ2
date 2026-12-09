@@ -17,6 +17,7 @@ export class Renderer {
     this.fx = []; // spell burst specks
     this.shots = []; // projectiles in flight
     this.hops = new Map(); // startle hops and dodges
+    this.pickups = []; // things you took, rising and fading
     this.dying = new Map(); // actors spinning away, as the original's doDeathEffect
     this.lingering = new Map(); // actors killed by something still in flight, until it lands
     this.colorCache = new Map();
@@ -219,13 +220,10 @@ export class Renderer {
           ctx.fillStyle = `rgba(120,80,200,${0.35 * a})`;
           ctx.fillRect(dx + T * 0.1, dy + T * 0.1, T * 0.8, T * 0.8);
         }
-        if (it.legendary) {
-          ctx.fillStyle = `rgba(255,200,40,${0.3 * a})`;
-          ctx.beginPath();
-          ctx.arc(dx + T / 2, dy + T / 2, T * 0.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        this.atlas.drawNamed(ctx, sheet, it.sprite, dx + T * 0.1, dy + T * 0.1, T * 0.8, { alpha: a, glyph: it.kind === 'potion' ? '!' : it.kind === 'spell' ? '?' : '[', color: '#9cf' });
+        const drawIt = () => this.atlas.drawNamed(ctx, sheet, it.sprite, dx + T * 0.1, dy + T * 0.1, T * 0.8, { alpha: a, glyph: it.kind === 'potion' ? '!' : it.kind === 'spell' ? '?' : '[', color: '#9cf' });
+        const gc = it.kind === 'equip' ? this.itemGlowColor(it) : null;
+        if (gc) this.glow(drawIt, gc, T, it.legendary ? 4 : 8);
+        drawIt();
       }
     }
     // targeting highlights
@@ -276,6 +274,14 @@ export class Renderer {
       else this.drawActor(game, a, ox + (d.x + bx + hx) * T, oy + (d.y + by + hy) * T, T);
     }
     this.drawFx(ctx, ox, oy, T, dt);
+    // pickups: rise 48 px at 2x zoom and fade over a second, easing out
+    this.pickups = this.pickups.filter((q) => (q.t += dt) < 1);
+    for (const q of this.pickups) {
+      const e = 1 - Math.pow(1 - q.t, 3);
+      ctx.globalAlpha = 1 - e;
+      this.atlas.drawNamed(ctx, q.sheet, q.sprite, ox + q.x * T, oy + (q.y - 1.5 * e) * T, T);
+    }
+    ctx.globalAlpha = 1;
     // floating text
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -291,16 +297,16 @@ export class Renderer {
         const fx = ox + (f.x + 0.5 + f.drift * e) * T;
         const fy = oy + (f.y + f.y0 - f.rise * e) * T;
         ctx.globalAlpha = Math.max(0, 1 - e);
-        ctx.lineWidth = Math.max(2, px / 6);
+        ctx.lineWidth = Math.max(3, px / 4);
         ctx.strokeStyle = '#000';
         ctx.strokeText(f.text, fx, fy);
-        ctx.fillStyle = f.color;
+        ctx.fillStyle = f.color === '#ff2222' ? '#ff6b6b' : f.color;
         ctx.fillText(f.text, fx, fy);
         ctx.font = `bold ${fs}px system-ui, sans-serif`;
         continue;
       }
       const fx = ox + f.x * T + T / 2;
-      const fy = oy + f.y * T - f.t * T * 0.9 - f.off * T;
+      const fy = oy + f.y * T - T * 1.15 - f.t * T * 0.9 - f.off * T; // above the damage numbers
       ctx.globalAlpha = Math.max(0, 1 - Math.max(0, f.t - 0.6) / 0.5);
       ctx.lineWidth = 3;
       ctx.strokeStyle = '#000';
@@ -517,6 +523,52 @@ export class Renderer {
     ctx.restore();
   }
 
+
+  addPickup(x, y, sheet, sprite) {
+    this.pickups.push({ x, y, sheet, sprite, t: 0 });
+  }
+  // As the original's GlowFilter (blur 8 px at 2x zoom, strength 1.6): an
+  // outline of colour around a sprite, drawn behind it.
+  glow(draw, color, T, blur = 8) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = (blur / 32) * T;
+    ctx.globalAlpha *= 0.9;
+    draw();
+    draw();
+    ctx.restore();
+  }
+  // As the original's CqItem.computeGlowColor.
+  itemGlowColor(it) {
+    const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+    if (it.buffs && it.buffs.consecrate > 0) return hex(it.legendary ? 16762052 : 16777215);
+    if (it.legendary) return hex(16711680);
+    if ((it.magicBuff || 0) >= 2 || (it.mainBuff || 0) >= 2) return hex(15182104);
+    if (it.mainBuff === 1 && it.magicBuff === 1) return hex(2089175);
+    if (it.magicBuff === 1) return hex(3988005);
+    if (it.mainBuff === 1) return hex(2125023);
+    return null;
+  }
+  // As the original's CqActor.getGlowColor: grey for statuses, blue when
+  // timed buffs outweigh debuffs, red when debuffs win, yellow when even.
+  actorGlowColor(a) {
+    if (!a.timers || !a.timers.length) return null;
+    let up = 0, down = 0, status = false;
+    for (const t of a.timers)
+      for (const [k, v] of Object.entries(t.buffs || {})) {
+        if (['sleep', 'charm', 'fear', 'paralysis', 'blind', 'freeze_time', 'calm_enemy', 'daze', 'taunt'].includes(k)) status = true;
+        else if (k === 'invisible' || k === 'antivenom' || k === 'magicMirror') continue;
+        else if (v > 0) up += v;
+        else if (v < 0) down -= v;
+      }
+    if (status) return '#a0a0a0';
+    if (up > down) return '#5396ea';
+    if (down > up) return '#e34e4e';
+    if (up > 0 && down > 0) return '#eae653';
+    return null;
+  }
+
   linger(a, seconds) {
     this.lingering.set(a, performance.now() + seconds * 1000);
   }
@@ -617,6 +669,15 @@ export class Renderer {
       ctx.fill();
     }
     const flip = a.facing < 0;
+    const gcol = this.spriteOnly ? null : this.actorGlowColor(a);
+    if (gcol) {
+      ctx.save();
+      ctx.shadowColor = gcol;
+      ctx.shadowBlur = (8 / 32) * T;
+    }
+    for (let pass = gcol ? 0 : 1; pass < 2; pass++) {
+    if (pass === 0) ctx.globalAlpha = 0.9;
+    else if (gcol) ctx.restore();
     if (a.polySprite && a.has('polymorph')) {
       this.atlas.drawNamed(ctx, 'monsters', a.polySprite, dx, dy, T, { flip, alpha, color: '#f8f' });
     } else if (a.playerLook) {
@@ -634,6 +695,7 @@ export class Renderer {
       this.atlas.drawNamed(ctx, 'large', a.sprite, dx - T / 2, dy - T, T * 2, { flip, alpha, glyph: 'T', color: '#a0f' });
     } else {
       this.atlas.drawNamed(ctx, 'monsters', a.sprite, dx, dy, T, { flip, alpha, color: a.kind === 'dog' ? '#c96' : a.faction === 'player' ? '#8f8' : '#f88' });
+    }
     }
     if (this.spriteOnly) return;
     if (flashing) {
