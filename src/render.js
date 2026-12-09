@@ -20,11 +20,16 @@ export class Renderer {
 
   resize() {
     const dpr = Math.min(3, window.devicePixelRatio || 1);
-    const r = this.canvas.getBoundingClientRect();
-    this.cssW = r.width;
-    this.cssH = r.height;
-    this.canvas.width = Math.round(r.width * dpr);
-    this.canvas.height = Math.round(r.height * dpr);
+    // Size the canvas to a whole number of device pixels so the browser never
+    // rescales it (a tiny rescale shows up as seams between tiles).
+    const box = (this.canvas.parentElement || this.canvas).getBoundingClientRect();
+    const W = Math.max(1, Math.floor(box.width * dpr)), H = Math.max(1, Math.floor(box.height * dpr));
+    this.canvas.width = W;
+    this.canvas.height = H;
+    this.canvas.style.width = W / dpr + 'px';
+    this.canvas.style.height = H / dpr + 'px';
+    this.cssW = W / dpr;
+    this.cssH = H / dpr;
     this.dpr = dpr;
   }
 
@@ -93,8 +98,9 @@ export class Renderer {
       this.cam.y += (pd.y - this.cam.y) * k;
     }
     const T = this.T;
-    const ox = this.cssW / 2 - this.cam.x * T - T / 2;
-    const oy = this.cssH / 2 - this.cam.y * T - T / 2;
+    // snap the scroll to whole device pixels so tile edges never fall between pixels
+    const ox = Math.round((this.cssW / 2 - this.cam.x * T - T / 2) * dpr) / dpr;
+    const oy = Math.round((this.cssH / 2 - this.cam.y * T - T / 2) * dpr) / dpr;
     const x0 = Math.max(0, Math.floor(this.cam.x - this.cssW / 2 / T) - 2);
     const x1 = Math.min(m.w - 1, Math.ceil(this.cam.x + this.cssW / 2 / T) + 2);
     const y0 = Math.max(0, Math.floor(this.cam.y - this.cssH / 2 / T) - 2);
@@ -139,12 +145,15 @@ export class Renderer {
         }
     }
     // remembered-but-not-visible fog
+    // one path, filled once, so neighbouring fog tiles never double up at their edges
     ctx.fillStyle = 'rgba(0,0,10,0.55)';
+    ctx.beginPath();
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++) {
         const i = m.i(x, y);
-        if (m.seen[i] && !m.vis[i]) ctx.fillRect(ox + x * T, oy + y * T, T, T);
+        if (m.seen[i] && !m.vis[i]) ctx.rect(ox + x * T, oy + y * T, T, T);
       }
+    ctx.fill();
     // loot
     for (const l of game.loot) {
       const i = m.i(l.x, l.y);
