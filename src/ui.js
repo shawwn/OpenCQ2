@@ -274,7 +274,7 @@ export class UI {
     return !this.overlay.classList.contains('hidden');
   }
 
-  itemCard(it, compare) {
+  itemCard(it, compare, worn) {
     const lines = [];
     if (it.kind === 'equip') {
       if (it.dmax > 0) lines.push(`Damage ${it.dmin}-${it.dmax}`);
@@ -283,6 +283,19 @@ export class UI {
         else if (k === 'heavyWeapon') lines.push('Heavy weapon: stronger critical hits');
         else if (isFlagStat(k)) lines.push(this.statName(k));
         else lines.push(`${v > 0 ? '+' : ''}${v}${isPercentStat(k) ? '%' : ''} ${this.statName(k)}`);
+      }
+      // what changes if you swap: green for gains, red for losses
+      if (worn) {
+        const diff = [];
+        const dd = (it.dmin || 0) + (it.dmax || 0) - (worn.dmin || 0) - (worn.dmax || 0);
+        if (dd) diff.push([dd > 0, `${dd > 0 ? '+' : ''}${dd / 2} avg damage`]);
+        for (const k of new Set([...Object.keys(it.buffs), ...Object.keys(worn.buffs)])) {
+          if (isFlagStat(k) || k === 'sneakWeapon' || k === 'heavyWeapon') continue;
+          const d = (it.buffs[k] || 0) - (worn.buffs[k] || 0);
+          if (d) diff.push([d > 0, `${d > 0 ? '+' : ''}${d}${isPercentStat(k) ? '%' : ''} ${this.statName(k)}`]);
+        }
+        if (diff.length) lines.push(h('span', { class: 'diff' }, 'If swapped: ', ...diff.map(([up, t], i) => h('span', { style: `color:${up ? '#7dff7d' : '#ff7d7d'}` }, (i ? ', ' : '') + t))));
+        else lines.push('Same as what you wear');
       }
     } else if (it.kind === 'potion' || it.kind === 'spell') {
       const d = this.db.descriptions.get(it.id);
@@ -374,8 +387,16 @@ export class UI {
       const box = h('div', { class: 'panel shop' },
         h('h2', {}, 'Merchant'),
         h('p', {}, `You have ${p.gold} gold.`),
-        ...mer.stock.map((it, k) => h('div', { class: 'shoprow' }, this.itemCard(it, it.kind === 'equip' && p.equip[it.slot] ? 'vs ' + p.equip[it.slot].name : null),
-          h('button', { disabled: p.gold < it.price ? true : null, style: it.kind === 'equip' && !g.canUseItem(it) ? 'color:#e34e4e' : null, onclick: () => { g.buy(mer, k); this.closeOverlay(); this.updateHud(); if (g.prompt && g.prompt.type === 'item') this.showItemPrompt(); else this.showShop(mer); } }, `${it.price}g`))),
+        ...mer.stock.map((it, k) => {
+          const steal = p.buff('scavenger_steal') > 0;
+          const usable = it.kind !== 'equip' || g.canUseItem(it);
+          const worn = it.kind === 'equip' ? p.equip[it.slot] : null;
+          return h('div', { class: 'shoprow' },
+            h('div', { class: 'shopitem' },
+              this.itemCard(it, null, worn),
+              it.kind === 'equip' ? (worn ? h('div', { class: 'worn' }, h('div', { class: 'wornlabel' }, 'Currently equipped'), this.itemCard(worn)) : h('div', { class: 'wornlabel' }, 'Nothing equipped in this slot')) : null),
+            h('button', { disabled: !usable || (!steal && p.gold < it.price) ? true : null, style: usable ? null : 'color:#e34e4e', onclick: () => { g.buy(mer, k); this.closeOverlay(); this.updateHud(); if (g.prompt && g.prompt.type === 'item') this.showItemPrompt(); else if (mer.isMerchant) this.showShop(mer); else g.prompt = null; } }, steal ? this.db.str('UI_STEAL', 'Steal!') : `${it.price}g`));
+        }),
         mer.stock.length ? null : h('p', {}, 'Sold out.'),
         h('button', { onclick: () => { g.prompt = null; this.closeOverlay(); } }, 'Leave'),
       );

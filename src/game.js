@@ -1059,8 +1059,16 @@ export class Game {
   buy(merchant, idx) {
     const p = this.player;
     const it = merchant.stock[idx];
-    if (!it || p.gold < it.price) return false;
-    p.gold -= it.price;
+    if (!it) return false;
+    // as the original: you can't buy what you can't use
+    if (it.kind === 'equip' && !this.canUseItem(it)) return false;
+    if (p.buff('scavenger_steal') > 0) {
+      // the thief's perk: take it, and the merchant turns on you
+      this.makeHostile(merchant, false);
+    } else {
+      if (p.gold < it.price) return false;
+      p.gold -= it.price;
+    }
     merchant.stock.splice(idx, 1);
     this.prompt = null;
     this.offerItem(it, null);

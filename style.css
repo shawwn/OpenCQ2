@@ -142,3 +142,8 @@ button.subtle { background: transparent; color: var(--muted); }
 .talent.inspecting { opacity: 1; }
 .spyglass .portrait { width: 64px; height: 64px; image-rendering: pixelated; }
 .spyglass table { flex: 1; font-size: 15px; }
+
+.shopitem { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.shopitem .worn .card { opacity: 0.75; transform: scale(0.94); transform-origin: left top; }
+.wornlabel { font-size: 12px; color: #9b9b96; padding-left: 6px; }
+.diff { font-size: 14px; }
