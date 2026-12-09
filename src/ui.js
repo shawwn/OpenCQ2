@@ -644,7 +644,10 @@ export class UI {
         h('button', { class: 'menu', onclick: () => this.showMenu() }, '☰'),
         h('button', { class: 'menu', onclick: () => this.showMap() }, '▦')),
     );
-    if (g.boss && g.boss.alive && g.boss.aware > 0 && this.audio) this.audio.playMusic(g.chapter === 3 ? 'FinalBossTheme' : 'BossTheme');
+    if (g.boss && g.boss.alive && g.boss.revealed && !this.cutscene && this.audio) this.audio.playMusic(g.chapter === 3 ? 'FinalBossTheme' : 'BossTheme');
+    // the final boss's health bar, from its entrance on
+    const fb = g.boss && g.boss.alive && g.boss.sprite === 'final_boss' ? g.boss : null;
+    if (fb) this.hudTop.append(h('div', { class: 'bossbar' }, h('div', { class: 'bar hp' }, h('i', { style: `width:${Math.max(0, (100 * fb.hp) / fb.maxHp)}%` }), h('span', {}, fb.name))));
     this.hudBottom.innerHTML = '';
     const spells = h('div', { class: 'spells' }, ...p.spells.map((s, k) => {
       if (!s) return h('div', { class: 'slot empty' });
@@ -1140,7 +1143,7 @@ export class UI {
   // turns; only holding is paced at one action per MIN_ACTION_MS.
   doCmd(cmd, fromTargeting = false, fromAuto = false, tap = false) {
     const g = this.game;
-    if (!g || g.state !== 'ready' || this.overlayOpen) return;
+    if (!g || g.state !== 'ready' || this.overlayOpen || this.cutscene) return;
     if (!fromAuto) this.autoPath = null;
     const now = performance.now();
     if (tap) this.queued = null;
@@ -1222,6 +1225,9 @@ export class UI {
         if (p.totalHp / p.totalMaxHp <= 0.2) this.renderer.screenFlash = { color: '255,0,0', t: 0, dur: 0.2 };
       }
       else if (e.type === 'save') this.autosave(true);
+      else if (e.type === 'pan') this.startPan(e);
+      else if (e.type === 'music') setTimeout(() => this.audio && (e.name ? this.audio.playMusic(e.name) : this.audio.stopMusic && this.audio.stopMusic()), (e.delay || 0) * 1000);
+      else if (e.type === 'fadeOut') this.renderer.die(e.a, false, 0);
       else if (e.type === 'newLevel') {
         this.snapCam = true;
         // the original flashes half-white when a level ends
@@ -1233,6 +1239,34 @@ export class UI {
         if (e.intro) setTimeout(() => this.showIntro(e.intro), 50);
       } else if (e.type === 'levelup') this.levelUpPending = true;
     }
+  }
+
+  // A boss's entrance (the original's panToActor): input waits, the HUD
+  // hides, the camera goes to the actor with sight around it, its name shows
+  // after a second and a half, and then everything comes back.
+  startPan(e) {
+    const g = this.game;
+    this.cutscene = true;
+    this.mode = null;
+    this.autoPath = null;
+    setTimeout(() => {
+      this.renderer.camFocus = e.a;
+      g.panView = e.at;
+      g.updateFov();
+      this.hudTop.style.visibility = this.hudBottom.style.visibility = this.pad.style.visibility = 'hidden';
+      setTimeout(() => {
+        if (e.name) this.renderer.bossName = { text: e.name.toUpperCase(), t: 0, hold: Math.max(0, e.dur - 1.2) };
+      }, 1500);
+      setTimeout(() => {
+        this.renderer.camFocus = null;
+        g.panView = null;
+        g.inCutscene = false;
+        g.updateFov();
+        this.cutscene = false;
+        this.hudTop.style.visibility = this.hudBottom.style.visibility = this.pad.style.visibility = '';
+        this.updateHud();
+      }, e.dur * 1000);
+    }, e.delay * 1000);
   }
 
   afterEvents() {

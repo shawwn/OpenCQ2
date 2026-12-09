@@ -13,6 +13,7 @@ import { installLoot } from './loot.js';
 import { installSpells } from './spells.js';
 import { installMerchant } from './merchant.js';
 import { installPopulate } from './populate.js';
+import { installBosses } from './bosses.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const AP_TURN = 60;
@@ -301,6 +302,10 @@ export class Game {
     for (const m of allies) this.healPct(m, 1);
     this.mobs = [];
     this.loot = [];
+    this.boss = null;
+    this.hiddenBoss = null;
+    this.bossScriptFlag = false;
+    this.inCutscene = false;
     this.vision = 8.2 * (row.Vision || 65) / 100;
     const p = this.player;
     p.x = map.start[0];
@@ -319,10 +324,7 @@ export class Game {
     // levels from the ported scripts are populated as the original does
     if (map.script) {
       this.populateOriginal(row, lrng);
-      // the dragon and the final boss make scripted entrances in the original
-      // (a dragonling's alarm; reaching the top of the arena); until those are
-      // ported they wait in the level from the start
-      if (isLast && row.Chapter !== 1) this.spawnBoss(row, lrng);
+      // the dragon and the final boss make scripted entrances (bosses.js)
     }
     else this.populate(row, lrng, isLast);
     for (const m of allies) {
@@ -636,6 +638,8 @@ export class Game {
     if (p && p.alive && p.x === x && p.y === y) return p;
     if (this.dog && this.dog.alive && this.dog.x === x && this.dog.y === y) return this.dog;
     for (const m of this.mobs) if (m.alive && m.x === x && m.y === y) return m;
+    // the dragon and the shown final boss fill more than one tile
+    for (const m of this.mobs) if (m.alive && m.big && Game.footprintHas(m, x, y)) return m;
     return null;
   }
   lootAt(x, y) {
@@ -645,6 +649,7 @@ export class Game {
     const out = [this.player];
     if (this.dog && this.dog.alive) out.push(this.dog);
     for (const m of this.mobs) if (m.alive) out.push(m);
+    if (this.hiddenBoss && this.hiddenBoss.alive) out.push(this.hiddenBoss);
     return out;
   }
   hostile(a, b) {
@@ -704,6 +709,17 @@ export class Game {
       m.seen[k] = 1;
       if (m.type[k] === 'building') roofs.push(k);
     });
+    // during a boss's entrance the view also opens around it
+    if (this.panView) {
+      const [vx, vy] = this.panView;
+      computeFov(vx, vy, 8.2, (x, y) => m.viewFlag(x, y, false), (x, y, a) => {
+        if (!m.inb(x, y)) return;
+        const k = m.i(x, y);
+        amt[k] = Math.min(1, amt[k] + a);
+        m.vis[k] = 1;
+        m.seen[k] = 1;
+      });
+    }
 
     // a building is seen whole once any of its walls is in view
     const done = new Set();
@@ -731,7 +747,9 @@ export class Game {
     for (let k = 0; k < m.light.length; k++) {
       if (m.vis[k]) {
         const x = k % m.w, y = (k / m.w) | 0;
-        m.light[k] = tileBrightness(amt[k], Math.hypot(x - p.x, y - p.y), radius);
+        const pd = Math.hypot(x - p.x, y - p.y);
+        const vd = this.panView ? Math.hypot(x - this.panView[0], y - this.panView[1]) : Infinity;
+        m.light[k] = pd <= radius || !this.panView ? tileBrightness(amt[k], pd, radius) : tileBrightness(amt[k], vd, 8.2);
       } else m.light[k] = m.seen[k] ? 64 : 0;
     }
   }
@@ -920,6 +938,15 @@ export class Game {
     const g = openDoorGfx(m, x, y);
     m.gfx[m.i(x, y)] = g;
     if (!g) m.fam[m.i(x, y)] = -1;
+    // as CqTile.dirtyArea: a door beside it opens too (a double door), and
+    // that wakes the boss
+    let both = false;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
+      if (m.get(x + dx, y + dy) === 'doorClosed') {
+        this.openDoor(x + dx, y + dy);
+        both = true;
+      }
+    if (both && !this.inCutscene) this.awakenBoss();
   }
 
   afterPlayerStep() {
@@ -1375,6 +1402,7 @@ export class Game {
           this.startOfTurn(p);
           continue;
         }
+        this.finalBossCheck();
         this.updateFov();
         this.state = 'ready';
         this.checkShop();
@@ -1388,6 +1416,10 @@ export class Game {
         a.ap += a.speedEff();
         while (a.alive && a.ap >= AP_TURN) {
           a.ap -= AP_TURN;
+          if (a.hiddenBoss) {
+            this.hiddenBossTurn(a);
+            continue;
+          }
           this.startOfTurn(a);
           if (!a.alive) break;
           if (a.has('sleep')) continue;
@@ -1673,6 +1705,7 @@ export class Game {
         }
         this.events.push({ type: 'hit', a: att, d: def, crit, sneak, dmg });
         this.damageText(att, def, dmg, { crit, sneak });
+        if (def.bossEye) this.onBossEyeHurt(def, dmg, total <= 0);
         if (total > 0) {
           this.injure(att, def, dmg, false);
           if (critBuff > 0) att.timers = att.timers.filter((t) => !t.buffs.criticalHit);
@@ -1739,6 +1772,7 @@ export class Game {
     if (a.has('invincible')) return true;
     a.hp -= dmg;
     this.damageText(src, a, dmg, opts);
+    if (a.bossEye) this.onBossEyeHurt(a, dmg, a.totalHp <= 0);
     if (a.totalHp > 0) {
       this.injure(src, a, dmg, !!opts.ongoing);
       if (a.kind === 'mob' && src && !opts.ongoing && a.aware < 1) this.alert(a, src);
@@ -1790,6 +1824,7 @@ export class Game {
   kill(src, a) {
     a.alive = false;
     this.events.push({ type: 'death', a, loot: !!a.dropsLoot && a.kind === 'mob' });
+    if (a.kind === 'mob' && a.faction === 'monster') this.dragonTrigger(a, 'kill');
     if (a.isPlayer) {
       this.events.push({ type: 'playerInjured' });
       this.msg('You have died.');
@@ -2013,6 +2048,7 @@ export class Game {
     }
     let seen = this.visible(m.x, m.y);
     if (d > m.visionRadius * this.visionMult()) seen = false;
+    if (seen && m.sprite === 'minotaur_boss' && !m.revealed && !this.inCutscene) this.awakenBoss();
     if (seen) {
       if (d / this.visionMult() >= 10 - stealth) chance *= 0.5;
       if (hurt) chance = 0.5 * (1 + chance);
@@ -2245,8 +2281,9 @@ export class Game {
         this.float(m, this.db.str('POPUP_ALARM', 'Alarm'), '#ffffff');
         // the original's onRaiseAlarm: on the last level a dragonling's alarm
         // summons the dragon instead (not ported yet)
-        const dragonling = this.levelIndex === this.plotRows.length - 1 && String(m.mobId || '').toLowerCase().includes('dragonling');
-        if (!dragonling) this.addAlarmMobs(m);
+        const dragonling = this.levelIndex === this.plotRows.length - 1 && String(m.sprite || '').includes('dragonling');
+        if (dragonling) this.dragonTrigger(m, 'alarm');
+        else this.addAlarmMobs(m);
       }
     }
     const ai = this.diff.aiLevel;
@@ -2445,6 +2482,16 @@ export class Game {
 
 
   canEnter(a, x, y) {
+    if (a.sprite === 'dragon_boss') {
+      // as CqDragon.canMoveToTile: its whole 3x3 must be clear
+      for (let j = y - 1; j <= y + 1; j++)
+        for (let i = x - 1; i <= x + 1; i++) {
+          if (!this.map.passable(i, j) && this.map.get(i, j) !== 'doorClosed') return false;
+          const o = this.actorAt(i, j);
+          if (o && o !== a) return false;
+        }
+      return true;
+    }
     if (!this.map.passable(x, y)) return false;
     if (this.actorAt(x, y)) return false;
     if (a.kind === 'mob' && this.map.get(x, y) === 'doorClosed') return true;
@@ -3082,6 +3129,7 @@ installLoot(Game);
 installSpells(Game);
 installMerchant(Game);
 installPopulate(Game);
+installBosses(Game);
 installSave(Game, { Actor, LevelMap, Rng }, TILESETS);
 Game.prototype.diffTable = DIFFICULTY;
 // after loading a save, new actors must not reuse saved ids

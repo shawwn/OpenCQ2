@@ -660,6 +660,7 @@ export function installSpells(Game) {
             this.addTimer(target, { name: S.name, ticks: FOREVER, buffs: { charm: 1, enslave: 1, permanentAlly: 1 }, isItem: !S.isSpell });
             target.hp = target.maxHp;
             this.forceDropItem(target, true);
+            this.dragonTrigger(target, 'enslave');
           }
         }
         break;

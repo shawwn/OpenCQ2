@@ -156,3 +156,5 @@ button.subtle { background: transparent; color: var(--muted); }
 .bftext { line-height: 1.1; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 .bfname { font-size: 12px; color: #fff; }
 .bfx { font-size: 10px; }
+
+.bossbar { position: absolute; left: 25%; right: 25%; top: calc(100% + 6px); }

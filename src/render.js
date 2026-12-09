@@ -144,14 +144,17 @@ export class Renderer {
     if (!game || !game.map) return;
     const m = game.map;
     const p = game.player;
-    const k = Math.min(1, dt * 12);
+    // a boss's entrance pans the camera to it, more slowly
+    const focus = this.camFocus || p;
+    const k = Math.min(1, dt * (this.camFocus ? 5 : 12));
     const pd = this.posOf(p, dt, opts.snap);
+    const fd = focus === p ? pd : this.posOf(focus, dt, opts.snap);
     if (opts.snap) {
-      this.cam.x = p.x;
-      this.cam.y = p.y;
+      this.cam.x = focus.x;
+      this.cam.y = focus.y;
     } else {
-      this.cam.x += (pd.x - this.cam.x) * k;
-      this.cam.y += (pd.y - this.cam.y) * k;
+      this.cam.x += (fd.x - this.cam.x) * k;
+      this.cam.y += (fd.y - this.cam.y) * k;
     }
     const T = this.T;
     // snap the scroll to whole device pixels so tile edges never fall between pixels
@@ -340,6 +343,26 @@ export class Renderer {
           ctx.fillStyle = '#ddd';
           ctx.fillText(this.title.sub, this.cssW / 2, ty + 30);
         }
+        ctx.globalAlpha = 1;
+      }
+    }
+    // a boss's name as it makes its entrance (GameUI.showBossName): shown,
+    // held, then faded over half a second
+    if (this.bossName) {
+      const b = this.bossName;
+      b.t += dt;
+      const a = b.t < b.hold ? 1 : 1 - (b.t - b.hold) / 0.5;
+      if (a <= 0) this.bossName = null;
+      else {
+        ctx.globalAlpha = a;
+        ctx.font = `bold ${Math.round(Math.min(40, this.cssW / 10))}px Georgia, serif`;
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#000';
+        const ty = this.cssH * 0.28;
+        ctx.strokeText(b.text, this.cssW / 2, ty);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(b.text, this.cssW / 2, ty);
         ctx.globalAlpha = 1;
       }
     }
