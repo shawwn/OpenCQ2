@@ -410,6 +410,10 @@ export class Game {
     if (near || this.actorAt(x, y) || !this.map.passable(x, y)) {
       if (!this.placeNear(m, x, y)) return null;
     }
+    m.startX = m.x;
+    m.startY = m.y;
+    m.lastSawTimer = 0;
+    m.inSightTimer = 0;
     this.mobs.push(m);
     return m;
   }
@@ -585,6 +589,7 @@ export class Game {
         return false;
       }
       if (this.hostile(p, a)) {
+        if (!this.canAttack(p, a)) return false;
         this.attack(p, a);
         return true;
       }
@@ -602,6 +607,12 @@ export class Game {
     const t = this.map.get(nx, ny);
     if (t === 'doorClosed') {
       this.openDoor(nx, ny);
+      return true;
+    }
+    // bumping a chest breaks it open where it stands
+    const chest = this.lootAt(nx, ny);
+    if (chest && chest.kind === 'chest') {
+      this.bustChest(chest);
       return true;
     }
     if (!this.map.passable(nx, ny)) return false;
@@ -658,18 +669,18 @@ export class Game {
       this.events.push({ type: 'sfx', name: 'pickup' });
       this.removeLoot(l);
     } else if (l.kind === 'chest') {
-      this.removeLoot(l);
-      const drop = this.openChest(l);
-      this.events.push({ type: 'chest', x: l.x, y: l.y });
-      this.events.push({ type: 'sfx', name: 'chestbusted' });
-      if (drop && drop.kind === 'gold') {
-        p.gold += drop.amount;
-        this.float(p, '+' + drop.amount + 'g', '#ffd84a');
-        this.events.push({ type: 'sfx', name: 'equipment_coins' });
-      } else if (drop) this.offerItem(drop.item, null);
+      this.bustChest(l);
     } else if (l.kind === 'item') {
       this.offerItem(l.item, l);
     }
+  }
+
+  bustChest(l) {
+    this.removeLoot(l);
+    const drop = this.openChest(l);
+    this.events.push({ type: 'chest', x: l.x, y: l.y });
+    this.events.push({ type: 'sfx', name: 'chestbusted' });
+    if (drop) this.loot.push({ x: l.x, y: l.y, ...drop });
   }
 
   removeLoot(l) {
@@ -851,8 +862,9 @@ export class Game {
           a.ap -= AP_TURN;
           this.startOfTurn(a);
           if (!a.alive) break;
-          if (a.has('sleep') || a.has('paralysis')) continue;
-          if (a.kind === 'dog' || a.ally) this.allyTurn(a);
+          if (a.has('sleep')) continue;
+          if (a.kind === 'dog' && a.has('paralysis')) continue;
+          if (a.kind === 'dog') this.allyTurn(a);
           else this.mobTurn(a);
           if (!p.alive) break;
         }
@@ -988,7 +1000,7 @@ export class Game {
           if (100 * R.next() < hitChance(atk + 5, dfn)) {
             this.breakInvisible(def);
             this.float(def, 'bumped', '#bbb');
-            this.alert(att, def);
+            this.alert(att, def, false);
           }
           return false;
         }
@@ -1147,7 +1159,7 @@ export class Game {
       }
     }
     // noticing: a monster that attacks or gets attacked becomes aware
-    if (att.kind === 'mob' && this.factionOf(def) === 'player' && att.aware <= 0 && !def.has('invisible')) this.alert(att, def);
+    if (att.kind === 'mob' && this.factionOf(def) === 'player' && att.aware <= 0 && !def.has('invisible')) this.alert(att, def, false);
     if (def.kind === 'mob' && def.alive && this.factionOf(att) === 'player' && def.aware <= 0) this.alert(def, att);
     if (missed) {
       this.events.push({ type: dmg === 0 && !def.has('invincible') ? 'miss' : 'block', a: att, d: def });
@@ -1274,16 +1286,25 @@ export class Game {
     }
   }
 
-  alert(m, target) {
+  // A monster notices you. Unless forced, calming effects prevent it. A newly
+  // alerted monster spends its next turn reacting.
+  alert(m, src, forced = true) {
+    if (!m || m.kind !== 'mob' || m.aware > 0) return;
+    if (!forced && this.player.buff('calm_enemy') !== 0) return;
     m.aware = m.maxAware;
+    if (m.behaviour !== 'Trap' && m.behaviour !== 'Tentacle') m.skipNextTurn = true;
+    if (this.visible(m.x, m.y)) this.float(m, '!', '#ff4040');
+  }
+
+  // Sends a monster after a position for as long as it takes.
+  huntTo(m, x, y, src, forced = true) {
+    if (!forced && this.player.buff('calm_enemy') !== 0) return;
+    this.alert(m, src, true);
     m.neverSeen = false;
-    m.lastSaw = [target.x, target.y];
-    m.lastSawTimer = 10;
-    if (m.packId) for (const o of this.mobs) if (o.alive && o.packId === m.packId && o.aware < 1) {
-      o.aware = o.maxAware;
-      o.lastSaw = [target.x, target.y];
-      o.lastSawTimer = 10;
-    }
+    m.lastSawActor = src;
+    m.lastSaw = [x, y];
+    m.lastSawTimer = 2000;
+    m.inSightTimer = 0;
   }
 
   breakInvisible(a) {
@@ -1326,6 +1347,7 @@ export class Game {
     let best = null, bd = maxDist;
     for (const o of this.enemiesOf(a)) {
       if (o.isPlayer && o.has('invisible') && this.distance(a, o) > 1.5) continue;
+      if (o.kind === 'mob' && o.neverSeen) continue;
       const d = this.distance(a, o);
       if (d < bd && this.los(a.x, a.y, o.x, o.y)) {
         bd = d;
@@ -1335,111 +1357,319 @@ export class Game {
     return best;
   }
 
+  // Who may hit whom: nobody fights a monster the player has never seen,
+  // merchants are off limits, and blind or dazed actors lash out at anyone.
+  canAttack(a, b) {
+    if (!b || a === b || !b.alive) return false;
+    if (a.isPlayer) return true;
+    if (a.kind === 'mob' && a.neverSeen) return false;
+    if (b.kind === 'mob' && b.neverSeen) return false;
+    if (a.isMerchant || b.isMerchant) return false;
+    return this.factionOf(a) !== this.factionOf(b) || a.has('blind') || a.has('daze');
+  }
+
+  closestEnemy(m) {
+    const p = this.player;
+    let best = null, bd = this.map.w;
+    if (m.aware > 0 && this.factionOf(m) !== 'player' && p.alive) {
+      best = p;
+      bd = this.distance(m, p) - 2;
+    }
+    const smart = m.intelligence - (m.tier || 0) + (m.isBoss ? 1 : 0) >= 8;
+    const others = [];
+    if (this.dog && this.dog.alive) others.push(this.dog);
+    for (const o of this.mobs) if (o.alive) others.push(o);
+    for (const o of others) {
+      if (o === m || !this.canAttack(m, o) || o.has('invisible')) continue;
+      let d = this.distance(m, o);
+      if (smart && o.kind === 'mob' && o.behaviour === 'Ranged') d -= m.intelligence - 6;
+      if (d < bd) {
+        bd = d;
+        best = o;
+      }
+    }
+    if (best === p && !this.canAttack(m, p)) return null;
+    return best;
+  }
+
   updateAwareness(m) {
     const p = this.player;
-    if (m.behaviour === 'Trap' || m.behaviour === 'Tentacle') return;
-    if (this.factionOf(m) !== 'monster') {
-      m.aware = m.maxAware;
-      return;
-    }
+    let stealth = p.stat('stealth') - Math.floor(((m.tier || 0) + 1) / 2);
+    const d = this.distance(m, p);
+    let chance = Math.pow(0.78, stealth + 1);
     if (p.has('invisible')) {
       if (m.aware > 2) m.aware = 2;
       else if (m.aware > -1) m.aware--;
       return;
     }
-    const stealth = p.stat('stealth') - Math.floor(((m.tier || 0) + 1) / 2);
-    let chance = Math.pow(0.78, stealth + 1);
-    const d = this.distance(m, p);
-    const canSee = this.visible(m.x, m.y) && d <= m.visionRadius * this.vision / 8.2 + 1;
-    if (canSee) {
-      if (d >= 9 - stealth) chance *= 0.5;
-      if (m.neverSeen) m.neverSeen = false;
+    const hurt = m.hp < m.maxHp;
+    if (m.behaviour === 'Trap' || m.behaviour === 'Tentacle') {
+      this.alert(m, p, false);
+      m.aware = m.maxAware;
+      m.neverSeen = false;
+      return;
+    }
+    let seen = this.visible(m.x, m.y);
+    if (d > m.visionRadius * this.visionMult()) seen = false;
+    if (seen) {
+      if (d / this.visionMult() >= 9 - stealth) chance *= 0.5;
+      if (hurt) chance = 0.5 * (1 + chance);
+      m.neverSeen = false;
       if (m.aware > 0) {
         m.aware = m.maxAware;
         return;
       }
       while (R.next() < chance) {
         if (!(stealth > 0 && m.aware < 0)) {
-          this.alert(m, p);
-          this.float(m, '!', '#ff4040');
-          if (this.visible(m.x, m.y)) this.events.push({ type: 'sfx', name: 'enemy_alert', vol: 0.6 });
-          if (m.isBoss) this.events.push({ type: 'boss' });
+          this.alert(m, p, false);
+          if (m.aware > 0 && this.visible(m.x, m.y)) this.events.push({ type: 'sfx', name: 'enemy_alert', vol: 0.6 });
           return;
         }
         m.aware++;
       }
     } else if (m.aware > -1) {
       chance -= 0.05 * d;
-      if (R.next() > chance) m.aware = m.aware === 1 ? -1 : m.aware - 1;
+      if (!hurt || R.next() > chance) {
+        if (m.aware === 1) m.aware = 0;
+        else m.aware--;
+      }
     }
   }
 
+  visionMult() {
+    return (this.plotRow.Vision || 65) / 100;
+  }
+
+  // What the monster can currently see of its enemies.
   perceive(m) {
-    const target = this.nearestEnemy(m, m.visionRadius + 2);
-    if (target && (target !== this.player || this.visible(m.x, m.y))) {
-      m.lastSaw = [target.x, target.y];
+    const p = this.player;
+    const t = this.closestEnemy(m);
+    if (m.neverSeen || !t) return null;
+    if ((t !== p || this.visible(m.x, m.y)) && !t.has('invisible')) {
+      m.lastSawActor = t;
+      m.lastSaw = [t.x, t.y];
       m.lastSawTimer = 10;
       m.inSightTimer++;
-      return target;
+    } else if (t === p && m.lastSawTimer === 9 && !t.has('invisible') && R.next() < 0.5 * this.diff.aiLevel) {
+      m.lastSawActor = t;
+      m.lastSaw = [t.x, t.y];
+    } else {
+      if (this.diff.aiLevel > 1 && m.aware > 0 && t === p && (R.next() < 0.3 || m.hp < m.maxHp)) {
+        const st = p.stat('stealth');
+        const ch = Math.pow(0.85, st + 1) - 0.05 * this.distance(m, p);
+        if (R.next() < ch) {
+          m.lastSawTimer = Math.max(m.lastSawTimer, 9);
+          if (!t.has('invisible')) {
+            m.lastSawActor = t;
+            m.lastSaw = [t.x, t.y];
+          }
+          if (m.aware < m.maxAware) m.aware++;
+        }
+      }
+      m.inSightTimer = 0;
     }
-    m.inSightTimer = 0;
-    return null;
+    return t;
   }
 
   mobTurn(m) {
     if (m.isMerchant) return;
+    const p = this.player;
     m.lastSawTimer--;
     if (m.lastSaw && m.x === m.lastSaw[0] && m.y === m.lastSaw[1]) m.lastSawTimer = 0;
-    this.updateAwareness(m);
-    const target = this.perceive(m);
-    const engaged = (target || m.lastSawTimer > 0) && m.aware >= 1;
-    if (!engaged) {
+    const ally = this.factionOf(m) === 'player';
+    if (!ally) this.updateAwareness(m);
+    else {
+      m.aware = m.maxAware;
+      if (this.visible(m.x, m.y)) m.neverSeen = false;
+    }
+    if (m.has('paralysis')) {
+      const t = this.perceive(m);
+      if (t && t.x !== m.x) m.facing = Math.sign(t.x - m.x);
+      return;
+    }
+    let target = this.perceive(m);
+    if (ally && m.behaviour !== 'Trap' && m.behaviour !== 'Tentacle') {
+      const toPlayer = this.distance(m, p);
+      if (target && this.distance(m, target) > 1.7 && !this.visible(target.x, target.y)) target = null;
+      if (!this.visible(m.x, m.y) || (!target && toPlayer >= 0.5 * m.visionRadius * this.visionMult())) return this.returnToPlayer(m);
+    }
+    if (!target || m.aware < 1 || m.lastSawTimer <= 0) {
       if (m.behaviour === 'Trap') return;
-      if (this.factionOf(m) === 'player') return this.allyTurn(m);
-      if (R.chance(0.2)) this.stepRandom(m);
+      if (m.behaviour === 'Tentacle' && R.next() < 0.8) return;
+      if (ally) return this.wander(m);
+      return this.actUnaware(m);
+    }
+    if (m.skipNextTurn) {
+      m.skipNextTurn = false;
       return;
     }
+    this.alertPackmates(m, target);
+    if (m.aware === m.maxAware && m.inSightTimer >= 2 && this.tryCastSpells(m, target)) return;
     if (m.behaviour === 'Trap' || m.behaviour === 'Tentacle') {
-      if (target && this.distance(m, target) < 1.1 && m.attack > 0) this.attack(m, target);
-      else if (target && m.aware >= m.maxAware) this.tryCast(m, target);
+      if (m.attack > 0 && !m.has('blind') && !m.has('fear') && Math.abs(target.x - m.x) + Math.abs(target.y - m.y) === 1) return this.mobStep(m, target.x - m.x, target.y - m.y);
+      if (m.behaviour === 'Tentacle' && R.next() < 0.15) return this.wander(m);
       return;
     }
-    if (target && m.aware === m.maxAware && m.inSightTimer >= 2 && this.tryCast(m, target)) return;
-    if (m.has('blind') || (m.has('daze') && R.chance(0.67))) return this.stepRandom(m);
-    if (m.has('fear')) return this.stepAway(m, target || { x: m.lastSaw[0], y: m.lastSaw[1] });
-    const b = m.behaviour;
-    let approach = true;
-    if (b === 'Ranged') approach = false;
-    else if (b === 'Cautious') approach = this.confident(m);
-    if (target && this.distance(m, target) < 1.1) {
-      if (approach || b === 'Ranged') return this.attack(m, target);
+    if (m.has('blind') || (m.has('daze') && R.next() < 0.67)) return this.wander(m);
+    if (m.behaviour === 'Civilian' && !m.has('fear')) this.addTimer(m, { name: 'Afraid', ticks: 60, buffs: { fear: 1 } });
+    if (m.has('fear')) return this.pathToLastSeen(m, true);
+    if (m.has('taunt')) return this.pathToLastSeen(m, false);
+    switch (m.behaviour) {
+      case 'Cautious':
+        return this.confident(m) || m.hp < m.maxHp ? this.pathToLastSeen(m, false) : this.maintainRange(m);
+      case 'Ranged':
+        return this.maintainRange(m);
+      default:
+        return this.pathToLastSeen(m, false);
     }
-    if (approach) return this.stepToward(m, target ? [target.x, target.y] : m.lastSaw);
-    return this.maintainRange(m, target);
+  }
+
+  actUnaware(m) {
+    if (m.behaviour === 'Boss' && m.neverSeen) return;
+    if (R.next() < 0.4) return;
+    if (m.lastSawTimer > 0) return this.pathToLastSeen(m, false);
+    return this.wander(m);
+  }
+
+  returnToPlayer(m) {
+    const p = this.player;
+    const path = this.findPath(m, m.x, m.y, p.x, p.y, 2000);
+    if (!path || !path.length) return;
+    if (!this.mobStep(m, path[0][0] - m.x, path[0][1] - m.y)) this.wander(m);
+  }
+
+  // Random step, drifting back toward where the monster started.
+  wander(m) {
+    const boss = m.behaviour === 'Boss';
+    const base = boss ? 0.4 : 1, slack = boss ? 0 : 1;
+    const sx = m.startX ?? m.x, sy = m.startY ?? m.y;
+    const can = (x, y) => this.map.passable(x, y) && this.map.get(x, y) !== 'doorClosed';
+    const w = { right: 0, left: 0, up: 0, down: 0 };
+    if (can(m.x + 1, m.y)) w.right += base + (m.x < sx - slack ? 1 : 0);
+    if (can(m.x - 1, m.y)) w.left += base + (m.x > sx + slack ? 1 : 0);
+    if (can(m.x, m.y + 1)) w.down += base + (m.y < sy - slack ? 1 : 0);
+    if (can(m.x, m.y - 1)) w.up += base + (m.y > sy + slack ? 1 : 0);
+    const total = w.up + w.down + w.left + w.right;
+    if (total <= 0.01) return false;
+    let r = R.next() * total;
+    if (r < w.up) return this.mobStep(m, 0, -1);
+    r -= w.up;
+    if (r < w.down) return this.mobStep(m, 0, 1);
+    r -= w.down;
+    if (r < w.left) return this.mobStep(m, -1, 0);
+    return this.mobStep(m, 1, 0);
+  }
+
+  // Step toward (or away from) where the monster last saw its target.
+  pathToLastSeen(m, flee) {
+    const goal = m.lastSaw || [m.x, m.y];
+    const path = this.findPath(m, m.x, m.y, goal[0], goal[1], 2000);
+    let dx = 0, dy = 0;
+    if (path && path.length) {
+      dx = path[0][0] - m.x;
+      dy = path[0][1] - m.y;
+    } else {
+      dx = goal[0] - m.x;
+      dy = goal[1] - m.y;
+      if (dx || dy) {
+        if (dy === 0 || R.next() < Math.abs(dx) / (Math.abs(dx) + Math.abs(dy))) {
+          dx = Math.sign(dx);
+          dy = 0;
+        } else {
+          dx = 0;
+          dy = Math.sign(dy);
+        }
+      }
+    }
+    if (flee) {
+      dx = -dx;
+      dy = -dy;
+    }
+    if (!this.mobStep(m, dx, dy)) return this.wander(m);
+    return true;
+  }
+
+  maintainRange(m) {
+    const goal = m.lastSaw || [m.x, m.y];
+    const d = Math.abs(goal[0] - m.x) + Math.abs(goal[1] - m.y);
+    if (d >= 5 || (!this.visible(m.x, m.y) && m.lastSawTimer < 4)) return R.next() < 0.75 ? this.pathToLastSeen(m, false) : this.wander(m);
+    if (d === 1 && R.next() < 0.5) return this.pathToLastSeen(m, false);
+    if (d <= 3 && this.pathToLastSeen(m, true)) return true;
+    return this.wander(m);
   }
 
   confident(m) {
-    if (m.hp < m.maxHp) return true;
-    let good = 0, bad = 0;
-    for (const t of m.timers) for (const [k, v] of Object.entries(t.buffs)) {
-      if (k === 'invisible') return true;
-      if (v > 0) good += v;
-      else bad -= v;
+    if (m.timers.length) {
+      let good = 0, bad = 0;
+      for (const t of m.timers) for (const [k, v] of Object.entries(t.buffs)) {
+        if (k === 'invisible') return true;
+        if (['sleep', 'charm', 'fear', 'paralysis', 'magicMirror'].includes(k)) continue;
+        if (v > 0) good += v;
+        else if (v < 0) bad -= v;
+      }
+      if (good > bad) return true;
+      if (bad > good) return false;
     }
-    if (good !== bad) return good > bad;
-    let friends = 0;
-    for (const o of this.mobs) if (o !== m && o.alive && o.faction === m.faction && this.distance(o, m) < 5 && o.aware > 0) friends++;
-    return friends >= 1;
+    const goal = m.lastSaw || [m.x, m.y];
+    const mine = Math.abs(goal[0] - m.x) + Math.abs(goal[1] - m.y);
+    let n = 0;
+    for (const o of this.mobs) if (o.alive && o.faction === m.faction && Math.abs(goal[0] - o.x) + Math.abs(goal[1] - o.y) <= mine) n++;
+    return (n >= 1 && mine <= 2) || n > 2 * R.next();
   }
 
-  maintainRange(m, target) {
-    if (!target) return this.stepToward(m, m.lastSaw);
-    const d = this.distance(m, target);
-    if (d < 2.5) return this.stepAway(m, target);
-    if (d > 4.5 || !this.los(m.x, m.y, target.x, target.y)) return this.stepToward(m, [target.x, target.y]);
-    return false;
+  alertPackmates(m, target) {
+    if (!(m.lastSawTimer > 8 && m.lastSawTimer <= 10 && R.next() < 0.5)) return;
+    if (this.factionOf(target) !== 'player') return;
+    const ai = this.diff.aiLevel;
+    if (m.packId == null && ai <= 1) return;
+    for (const o of this.mobs) {
+      if (o === m || !o.alive || o.kind !== 'mob') continue;
+      let go = false;
+      if (m.packId != null && o.packId === m.packId) go = R.next() < 0.5 + 0.1 * ai;
+      else if (ai > 1) go = R.next() < 0.01 && this.distance(m, target) < 6;
+      if (go && o.behaviour === 'Boss') go = !o.neverSeen;
+      if (!go) continue;
+      if ((o.lastSawTimer || 0) < m.lastSawTimer) {
+        o.lastSawActor = m.lastSawActor;
+        o.lastSaw = m.lastSaw ? m.lastSaw.slice() : null;
+        o.lastSawTimer = m.lastSawTimer - 3;
+        o.neverSeen = false;
+      }
+      this.alert(o, target, false);
+    }
   }
 
+  // A monster moves one tile, or attacks/opens what is in the way.
+  mobStep(m, dx, dy) {
+    if (!dx && !dy) return false;
+    const x = m.x + dx, y = m.y + dy;
+    if (!this.map.inb(x, y)) return false;
+    const occ = this.actorAt(x, y);
+    if (occ && occ !== m) {
+      if (this.canAttack(m, occ)) {
+        if (dx) m.facing = dx;
+        this.attack(m, occ);
+        return true;
+      }
+      return false;
+    }
+    if (this.map.get(x, y) === 'doorClosed') {
+      if (m.aware > 0) {
+        this.openDoor(x, y);
+        return true;
+      }
+      return false;
+    }
+    if (!this.map.passable(x, y)) return false;
+    const l = this.lootAt(x, y);
+    if (l && l.kind === 'chest') return false;
+    if (dx) m.facing = dx;
+    m.x = x;
+    m.y = y;
+    return true;
+  }
+
+  // The dog: guards the player, fetches health orbs, fights nearby enemies.
   allyTurn(a) {
     const p = this.player;
     const target = this.nearestEnemy(a, a.kind === 'dog' ? 6 : 8);
@@ -1458,14 +1688,9 @@ export class Game {
     }
     if (target && !(target.kind === 'mob' && target.aware <= 0 && this.distance(a, target) > 1.5 && a.kind === 'dog' && this.distance(p, target) > 3)) {
       if (this.distance(a, target) < 1.1) return this.attack(a, target);
-      if (a.spells.length && this.tryCast(a, target)) return true;
       if (this.distance(a, p) < 9) return this.stepToward(a, [target.x, target.y]);
     }
-    if (a.kind === 'dog' || a.summoned) {
-      if (this.distance(a, p) > 2.5) return this.stepToward(a, [p.x, p.y]);
-      if (R.chance(0.3)) this.stepRandom(a);
-      return;
-    }
+    if (this.distance(a, p) > 2.5) return this.stepToward(a, [p.x, p.y]);
     if (R.chance(0.3)) this.stepRandom(a);
   }
 
@@ -1582,47 +1807,91 @@ export class Game {
     return s && s.points >= s.required;
   }
 
-  tryCast(m, target) {
+  // Monsters try their charged spells 40% of the time.
+  tryCastSpells(m, target) {
+    if (m.has('daze') || m.has('taunt')) return false;
+    if (R.next() >= 0.4) return false;
+    const poly = m.has('polymorph');
     for (const s of m.spells) {
       if (!this.spellReady(s)) continue;
-      const t = s.target;
-      const d = this.distance(m, target);
-      if (t === 0 || t === 7) {
-        if (s.row.Effect === 'summon_c1minions' || s.row.Effect === 'summon_c2spiderminions' || s.row.Effect === 'alert_pack' || s.row.Effect === 'summon') {
-          this.cast(m, s, m.x, m.y);
-          return true;
-        }
-        if (m.timers.some((x) => x.spellId === s.id)) continue;
-        if (s.row.Effect === 'heal' && m.hp >= m.maxHp) continue;
-        if (s.row.Effect === 'blink' || s.row.Effect === 'teleport') continue;
-        this.cast(m, s, m.x, m.y);
-        return true;
-      }
-      if ((t === 1 || t === 6) && d <= s.range && this.los(m.x, m.y, target.x, target.y)) {
-        if (target.timers.some((x) => x.spellId === s.id)) continue;
-        this.cast(m, s, target.x, target.y);
-        return true;
-      }
-      if (t === 4 && d < 1.1) {
-        this.cast(m, s, target.x, target.y);
-        return true;
-      }
-      if (t === 5) {
-        const ally = this.mobs.find((o) => o !== m && o.alive && o.faction === m.faction && this.distance(o, m) <= s.range && !o.timers.some((x) => x.spellId === s.id) && (s.row.Effect !== 'heal' || o.hp < o.maxHp));
-        if (ally) {
-          this.cast(m, s, ally.x, ally.y);
-          return true;
-        }
-      }
-      if (t === 2 && /FLIGHT|DASH/.test(s.id) && d > 2 && d <= s.range) {
-        const spot = this.findLootSpot(target.x, target.y);
-        if (spot && !this.actorAt(spot[0], spot[1])) {
-          this.cast(m, s, spot[0], spot[1]);
-          return true;
-        }
-      }
+      if (poly && !(s.holy || s.unholy)) continue;
+      if (this.tryCastSpell(m, target, s)) return true;
     }
     return false;
+  }
+
+  dispelValue(caster, a) {
+    let v = 0;
+    for (const t of a.timers) {
+      if (t.permanent) continue;
+      const sign = Object.values(t.buffs).reduce((s, x) => s + x, 0);
+      if (this.hostile(caster, a) ? sign > 0 : sign < 0) v++;
+    }
+    return v;
+  }
+
+  tryCastSpell(m, target, s) {
+    if (s.id === 'HEAL' && m.hp > 0.5 * m.maxHp) return false;
+    const scared = m.has('fear') || m.has('paralysis');
+    const blind = m.has('blind');
+    const t = s.target;
+    const manhattan = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+    if (s.id === 'DISPEL') {
+      let best = null, bv = 0;
+      if (manhattan(m, target) <= s.row.Range) {
+        best = target;
+        bv = this.dispelValue(m, target);
+      }
+      for (const o of this.allActors()) {
+        if (o === m || !this.visible(o.x, o.y) || manhattan(m, o) > s.row.Range || !this.los(m.x, m.y, o.x, o.y)) continue;
+        const v = this.dispelValue(m, o);
+        if (v > bv) {
+          best = o;
+          bv = v;
+        }
+      }
+      if (bv <= 0) return false;
+      this.cast(m, s, best.x, best.y);
+      return true;
+    }
+    const targetsOther = t === 1 || t === 3 || t === 5;
+    if (targetsOther && (scared || blind)) return false;
+    if (t === 5) {
+      let best = null, bd = 1000;
+      for (const o of this.allActors()) {
+        if (this.factionOf(o) !== this.factionOf(m) || !this.visible(o.x, o.y) || !this.los(m.x, m.y, o.x, o.y)) continue;
+        if (s.id === 'HEAL_ALLY' && o.hp > 0.5 * o.maxHp) continue;
+        const d = manhattan(target, o);
+        if (!best || d < bd) {
+          best = o;
+          bd = d;
+        }
+      }
+      if (!best) return false;
+      this.cast(m, s, best.x, best.y);
+    } else if (targetsOther) {
+      if (target !== this.player && !this.los(m.x, m.y, target.x, target.y)) return false;
+      if (manhattan(m, target) > s.row.Range) return false;
+      this.cast(m, s, target.x, target.y);
+    } else if (t === 2) {
+      const r = Math.min(s.row.Range, 6);
+      const opts = [];
+      for (let dy = -r; dy <= r; dy++)
+        for (let dx = -r; dx <= r; dx++) {
+          const x = m.x + dx, y = m.y + dy;
+          if ((dx || dy) && Math.hypot(dx, dy) <= r && this.map.passable(x, y) && !this.actorAt(x, y) && this.map.get(x, y) !== 'doorClosed') opts.push([x, y]);
+        }
+      if (!opts.length) return false;
+      const [x, y] = R.pick(opts);
+      if (target && m.behaviour === 'Normal' && Math.hypot(x - target.x, y - target.y) > 0.5 * this.distance(m, target) + 1.1) return false;
+      if (!this.los(m.x, m.y, x, y)) return false;
+      this.cast(m, s, x, y);
+    } else if (t === 4) {
+      if (manhattan(m, target) !== 1) return false;
+      this.cast(m, s, target.x, target.y);
+    } else this.cast(m, s, m.x, m.y);
+    if (target && target.x !== m.x) m.facing = Math.sign(target.x - m.x);
+    return true;
   }
 
   // Player-facing: what a spell would need as a target.
@@ -1844,7 +2113,7 @@ export class Game {
       }
       case 'alert_pack':
       case 'alert_all':
-        for (const o of this.mobs) if (o.alive && o.faction === user.faction && this.distance(o, user) < 12) this.alert(o, p);
+        for (const o of this.mobs) if (o.alive && o !== user && o.faction === user.faction && (name === 'alert_all' || o.packId === user.packId)) this.huntTo(o, p.x, p.y, p);
         break;
       case 'recharge':
         for (const s of (target || user).spells) if (s) s.points = v === 1 ? Math.min(s.required, s.points + s.required * 0.5) : s.required;
