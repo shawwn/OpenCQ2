@@ -18,12 +18,15 @@ spells). Written from scratch to behave the same; no original code is copied.
   particles that roll downhill and avoid the edges, turned into three tile
   types by height and hollows).
 
+- `src/levelgen/entrance.js`: entrance and exit roads, the outdoor entrance
+  path and wandering exit path, and indoor entrance and exit doors (scored by
+  height and nearness to a column).
+
 Not wired into the game yet; `src/mapgen.js` is still what runs.
 
 ## Next
 
-1. Helpers: entrance and exit paths (outdoor and
-   indoor), the outdoor helpers (clearings, carts, forest building, clear
+1. Helpers: the outdoor helpers (clearings, carts, forest building, clear
    areas, straighten edges, solid regions, flyable marking, fences, city
    buildings), BSP rooms and courtyards, cellular caves and pits, mazes,
    furniture and doors, portals.
