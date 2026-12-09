@@ -100,7 +100,7 @@ export function installSpells(Game) {
   };
 
   // ---------- spell damage ----------
-  P.spellDamageRange = function (id, user) {
+  P.spellDamageRange = function (id, user, extra = 0) {
     const rows = this.db.spellDamage.get(id);
     const out = { start: 0, end: 0 };
     if (!rows) return out;
@@ -109,6 +109,7 @@ export function installSpells(Game) {
       const stat = rows[0].Stat;
       lvl = stat && stat !== 'none' ? user.buff(stat) : 0;
     } else lvl = Math.floor(0.33 * this.levelNumber());
+    lvl += extra; // the talent card's look ahead, as getSpellDamageByLevel
     let best = -1;
     for (const r of rows) {
       if (r.Level > best && r.Level <= lvl) {

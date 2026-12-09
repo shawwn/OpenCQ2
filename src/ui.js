@@ -2,7 +2,7 @@
 import { Renderer } from './render.js';
 import { bumpActorIds, Game, Actor } from './game.js';
 import { getJson, setJson } from './store.js';
-import { xpForNext, xpForLevel, DIFFICULTY, EQUIP_SLOTS, hitChance as hitChanceUi } from './rules.js';
+import { xpForNext, xpForLevel, DIFFICULTY, EQUIP_SLOTS, hitChance as hitChanceUi, critChance, resistChance, effectiveSpeed } from './rules.js';
 import { prettify } from './tables.js';
 import { playerFrame } from './sprites.js';
 import { isFlagStat, isPercentStat } from './loot.js';
@@ -27,6 +27,10 @@ const put = (el, ...kids) => {
   for (const c of kids.flat()) if (c != null && c !== false && c !== '') el.append(c);
 };
 
+// stats with a worked-out effect on the talent card (to hit, turn time and so on)
+const EFFECT_STATS = new Set(['attack', 'defense', 'speed', 'intelligence', 'faith', 'stealth', 'spellResist']);
+// how the original prints each stat; anything not listed is a plain number
+const STAT_FORMAT = {"invisible": "SINGLE", "invincible": "SINGLE", "spellReflect": "SINGLE", "sleep": "HIDE", "charm": "HIDE", "fear": "HIDE", "paralysis": "HIDE", "blind": "HIDE", "polymorph": "HIDE", "poison": "SINGLE", "fire": "SINGLE", "bleed": "SINGLE", "freeze_time": "SINGLE", "kills_upgrade": "SINGLE", "antivenom": "SINGLE", "flight": "SINGLE", "poisonStrike": "PERCENTAGE", "calm_enemy": "SINGLE", "lifeBoost": "PERCENTAGE", "xp": "PERCENTAGE", "healthRecovery": "PERCENTAGE", "freecast": "PERCENTAGE_COMPOUND", "detectDanger": "HIDE", "frenzyResistFlag": "SINGLE", "frenzyResist": "PERCENTAGE_COMPOUND", "reduceDamage": "PERCENTAGE", "enslave": "HIDE", "permanentAlly": "HIDE", "pickpocket": "HIDE", "flurry": "HIDE", "flurry_effect": "HIDE", "dogLink": "HIDE", "shadowFaster": "PERCENTAGE", "sneak_damage": "PERCENTAGE", "discount": "PERCENTAGE_COMPOUND", "righteous": "HIDE", "criticalHit": "PERCENTAGE", "judgementPower": "PERCENTAGE", "consecrate": "HIDE", "unconsecrate": "HIDE", "orb_drop": "PERCENTAGE", "dodge_reflex": "PERCENTAGE", "uppercut_knockback": "HIDE", "fatality": "HIDE", "daze": "SINGLE", "taunt": "HIDE", "effect_duration": "PERCENTAGE", "sweep_marker": "HIDE", "jobSatisfactionActive": "SINGLE", "magicBurn": "HIDE", "sneakWeapon": "HIDE", "heavyWeapon": "HIDE", "darkRosary": "SINGLE", "vampiric": "SINGLE", "blockAutoHealing": "SINGLE", "shatterRosary": "SINGLE", "timeslip": "PERCENTAGE", "autoCharge": "SINGLE", "polyStrike": "PERCENTAGE", "lifeLeech": "PERCENTAGE", "bleedStrike": "PERCENTAGE", "preventBlock": "SINGLE", "carapace": "HIDE", "magic_cloak": "SINGLE", "windrunning": "SINGLE", "block_sparks": "SINGLE", "wrathsong": "SINGLE", "autocharm": "PERCENTAGE", "charm_protect": "SINGLE", "metabolic": "SINGLE"};
 // events that wait for a projectile to land
 const LANDING = new Set(['text', 'hit', 'miss', 'block', 'death', 'spellBurst', 'sfx', 'playerInjured']);
 
@@ -371,8 +375,7 @@ export class UI {
             this.mode = { type: 'useLoot', loot, hint: `${it.name}: tap a target` };
             this.updateHud();
           }
-        } }, 'Use') : null,
-        h('button', { onclick: () => { g.resolveItem('sell'); done(); } }, `Sell +${sellPrice}g`)));
+        } }, 'Use') : null));
     }
     this.openOverlay(box, false);
   }
@@ -716,6 +719,103 @@ export class UI {
     return h('div', { class: 'bflist' }, ...rows);
   }
 
+
+  // As the original's talent popup: what the talent gives now and at the next
+  // rank, as damage ranges for the damage talents and running totals with
+  // their effect (to hit, turn time and so on) for stat talents.
+  talentRanks(t) {
+    const g = this.game, p = g.player;
+    const have = p.talents[t.Talent] || 0;
+    const tiers = t.Tiers;
+    const shown = (b) => b && b !== 'none' && STAT_FORMAT[b] !== 'HIDE';
+    if (!shown(t.Buff1) && !shown(t.Buff2)) return [];
+    const tb = (k) => (p.talentBuffs && p.talentBuffs[k]) || 0;
+    const range = (r) => `${r.start}-${r.end} damage`;
+    const statEffect = (stat, delta) => {
+      const ref = 7 + g.levelNumber(); // story mode: tier 0
+      const v = p.stat(stat) + delta;
+      if (stat === 'attack') return [`To Hit (vs def ${ref}): ${Math.trunc(hitChanceUi(v, ref))}%`, `To Crit (vs def ${ref}): ${Math.trunc(critChance(v, ref))}%`];
+      if (stat === 'defense') return [`To Block (vs atk ${ref}): ${100 - Math.trunc(hitChanceUi(ref, v))}%`];
+      if (stat === 'speed') {
+        const secs = 60 / effectiveSpeed(v) / 6;
+        const a = Math.floor(secs), b = Math.floor(secs * 100) - a * 100;
+        return [`Turn time: ${a}.${b < 10 ? '0' : ''}${b}s`];
+      }
+      if (stat === 'intelligence') return [`Magic charge rate: ${Math.trunc(100 * Math.pow(1.15, v - 10))}%`];
+      if (stat === 'faith') return [`Holy charge rate: ${Math.trunc(100 * Math.pow(1.15, v - 10))}%`];
+      if (stat === 'stealth') {
+        const q = Math.pow(0.78, v - 0 + 1);
+        return [`Detection Chance: ${Math.trunc(Math.min(100, 100 * q * q))}-${Math.trunc(Math.min(100, 100 * q))}%`];
+      }
+      if (stat === 'spellResist') return [`To Resist: ${resistChance(v)}%`];
+      return null;
+    };
+    const statText = (extra, stat, val) => {
+      const out = [];
+      const n = val * (extra + have);
+      if (extra + have > 0) {
+        const f = STAT_FORMAT[stat] || 'NUMERICAL';
+        const num = f === 'NUMERICAL' ? `+${n} ` : f === 'PERCENTAGE' ? `+${n}% ` : f === 'PERCENTAGE_COMPOUND' ? `+${Math.trunc((100 * n) / (100 + n))}% ` : '';
+        out.push(num + this.statName(stat));
+      }
+      const fx = statEffect(stat, val * extra);
+      if (fx) out.push(...fx);
+      return out;
+    };
+    const effect = (extra) => {
+      switch (t.Talent) {
+        case 'T_DOG_TRAIN': {
+          let r = null;
+          for (const row of this.db.dogStats) if (row.ID === 'DOG' && row.Difficulty === g.difficulty && row.Level <= p.level && (!r || row.Level > r.Level)) r = row;
+          if (!r) return [];
+          const m = 1 + tb('dogDamage') + extra;
+          return [`${Math.trunc(r.DamageMin) * m}-${Math.trunc(r.DamageMax) * m} damage`];
+        }
+        case 'T_SPELL_DAMAGE': return [range(g.spellDamageRange('FIREBALL', p, extra))];
+        case 'T_LEECH': return [range(g.spellDamageRange('LEECH', p, extra))];
+        case 'T_POWDER': return [range(g.spellDamageRange('PISTOL', p, extra))];
+        case 'T_ARCHERY': {
+          const out = [range(g.spellDamageRange('BOW', p, extra))];
+          if (extra + have !== 0) out.push(`+${Math.round(Math.min(4, extra + have))} bow speed`);
+          return out;
+        }
+        case 'T_WRATH_OF_GOD': {
+          const b = p.buff('wrathPower') + extra, m = (100 + p.buff('storm_and_thunder')) / 100;
+          return [`${Math.round(4 * b * m)}-${Math.round(10 * b * m)} damage`, `self: ${2 * b}-${5 * b} damage`];
+        }
+        case 'T_UNARMED': {
+          const u = tb('unarmedDamage') + extra;
+          let lo = p.damageMin, hi = p.damageMax;
+          if (u > 3) {
+            lo = Math.round((lo + 3) * Math.pow(1.25, u - 3));
+            hi = Math.round((hi + 3 + 0.3) * Math.pow(1.25, u - 3));
+          } else {
+            lo += u;
+            hi += u;
+          }
+          return [`${lo}-${hi} damage`];
+        }
+      }
+      const out = [];
+      if (shown(t.Buff1)) out.push(...statText(extra, t.Buff1, t.Buff1Val));
+      if (shown(t.Buff2)) out.push(...statText(extra, t.Buff2, t.Buff2Val));
+      return out;
+    };
+    const lines = [];
+    const sec = (title, list) => {
+      if (title) lines.push(h('b', {}, title));
+      for (const l of list) lines.push(l);
+    };
+    if (have === 0) {
+      if (EFFECT_STATS.has(t.Buff1) || ['T_DOG_TRAIN', 'T_SPELL_DAMAGE', 'T_ARCHERY', 'T_UNARMED'].includes(t.Talent)) sec('Currently:', effect(0));
+      sec('First rank:', effect(1));
+    } else if (have < tiers) {
+      sec('', effect(0));
+      sec('Next rank:', effect(1));
+    } else sec('', effect(0));
+    return lines;
+  }
+
   // A talent's description, its effect per rank, what it needs, and any skill it teaches.
   inspectTalent(t, effect) {
     const g = this.game;
@@ -725,8 +825,7 @@ export class UI {
     const d = this.db.descriptions.get(t.Talent);
     if (d) lines.push(d);
     // stat gains per rank (a taught skill is described below instead)
-    const gains = effect.filter((x) => !x.startsWith('Learn '));
-    if (gains.length) lines.push('Each rank: ' + gains.join(', '));
+    lines.push(...this.talentRanks(t));
     // the skill it teaches: only what the description doesn't already say
     const sp = t.NewSkill ? g.makeSpell(t.NewSkill) : null;
     if (sp) {
