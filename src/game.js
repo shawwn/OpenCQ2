@@ -1647,6 +1647,7 @@ export class Game {
     m.aware = m.maxAware;
     if (m.behaviour !== 'Trap' && m.behaviour !== 'Tentacle') m.skipNextTurn = true;
     m.alertedAt = Date.now();
+    if (m.behaviour !== 'Trap' && m.behaviour !== 'Tentacle') this.events.push({ type: 'startle', a: m });
   }
 
   // Sends a monster after a position for as long as it takes.

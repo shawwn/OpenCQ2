@@ -939,9 +939,29 @@ export class UI {
         this.sound(e);
       } else if (e.type === 'miss' || e.type === 'block' || e.type === 'death' || e.type === 'cast' || e.type === 'levelup' || e.type === 'step') {
         if (e.type === 'miss' || e.type === 'block') this.renderer.bump(e.a, e.d);
+        if (e.type === 'miss' && e.d && e.a) {
+          // the original's dodge: lean away from the attacker
+          const dx = e.d.x - e.a.x, dy = e.d.y - e.a.y;
+          this.renderer.hop(e.d, Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 1 : 3) : dy > 0 ? 0 : 2);
+        }
+        if (e.type === 'cast' && e.s && e.a) {
+          const S = e.s, a = e.a, R = this.renderer;
+          const sheet = a.isPlayer ? (S.isSpell ? 'spells' : 'items') : 'monsters';
+          const colors = R.spriteColors(sheet, a.isPlayer ? S.sprite : a.sprite);
+          const victim = g.actorAt(e.x, e.y);
+          const to = { x: e.x, y: e.y }, from = { x: a.x, y: a.y };
+          const hit = () => R.burst(to.x, to.y, colors);
+          if (victim && victim !== a && (S.targetsOther || S.targetsAdjacent)) {
+            if (S.id === 'BOW' || S.id === 'BOW_POISON') R.shootItem(from, to, 'arrow', null);
+            else if (S.id === 'CHAKRAM') R.shootItem(from, to, S.sprite, null);
+            else if (S.isSpell && !S.magical && !['VENOM', 'ACID', 'FIREBREATH', 'FROSTBREATH'].includes(S.id)) hit();
+            else R.shootBall(from, to, colors, hit);
+          } else R.burst(to.x, to.y, colors);
+        }
         this.sound(e);
       }
       else if (e.type === 'sfx') this.audio && this.audio.sfx(e.name, e.vol || 1);
+      else if (e.type === 'startle') this.renderer.hop(e.a, 2);
       else if (e.type === 'playerInjured') {
         // as the original's doPlayerInjureEffect: a red flash at 20% health or less
         const p = g.player;

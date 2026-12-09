@@ -14,6 +14,10 @@ export class Renderer {
     this.disp = new WeakMap();
     this.shades = new Map();
     this.bumps = new Map();
+    this.fx = []; // spell burst specks
+    this.shots = []; // projectiles in flight
+    this.hops = new Map(); // startle hops and dodges
+    this.colorCache = new Map();
     this.shakes = 0;
     this.target = null;
     this.resize();
@@ -249,8 +253,10 @@ export class Renderer {
           by = b.dy * s;
         }
       }
-      this.drawActor(game, a, ox + (d.x + bx) * T, oy + (d.y + by) * T, T);
+      const [hx, hy] = this.hopOffset(a, dt);
+      this.drawActor(game, a, ox + (d.x + bx + hx) * T, oy + (d.y + by + hy) * T, T);
     }
+    this.drawFx(ctx, ox, oy, T, dt);
     // floating text
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -302,6 +308,132 @@ export class Renderer {
         ctx.fillRect(0, 0, this.cssW, this.cssH);
       }
     }
+  }
+
+
+  // ---------- the original's small animations ----------
+  // Pixel colours of a sprite (16x16), for colouring spell balls and bursts.
+  spriteColors(sheet, name) {
+    const key = sheet + ':' + name;
+    if (this.colorCache.has(key)) return this.colorCache.get(key);
+    let data = null;
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 16;
+      const g = c.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      this.atlas.drawNamed(g, sheet, name, 0, 0, 16);
+      data = g.getImageData(0, 0, 16, 16).data;
+    } catch (e) {
+      data = null;
+    }
+    this.colorCache.set(key, data);
+    return data;
+  }
+  // as the original's randomColorBiased: the pixel near (u, v), jittered
+  pickColor(data, u, v, jitter) {
+    if (!data) return '#fff';
+    u = Math.max(0, Math.min(1, u + jitter * (Math.random() - 0.5)));
+    v = Math.max(0, Math.min(1, v + jitter * (Math.random() - 0.5)));
+    const x = Math.min(15, Math.floor(u * 16)), y = Math.min(15, Math.floor(v * 16));
+    const k = (y * 16 + x) * 4;
+    return `rgb(${data[k]},${data[k + 1]},${data[k + 2]})`;
+  }
+  // A burst of ten specks that fly out and fade over a quarter second.
+  burst(x, y, colors) {
+    for (let k = 0; k < 10; k++) {
+      this.fx.push({ x, y, vx: (Math.random() * 2 - 1) * 50 / 16, vy: (Math.random() * 2 - 1) * 50 / 16, age: 0, life: 0.25,
+        s0: 1 + 0.5 * Math.random(), color: this.pickColor(colors, Math.random(), Math.random(), 0) });
+    }
+  }
+  // A spinning ball of dots coloured like the source sprite.
+  shootBall(from, to, colors, onHit) {
+    const dots = [];
+    const n = Math.floor(71);
+    for (let k = 1; k < n; k++) {
+      let u, v;
+      do {
+        u = 1 / 14 + Math.random() * (12 / 14);
+        v = 1 / 14 + Math.random() * (12 / 14);
+      } while (Math.hypot(u - 0.5, v - 0.5) / 0.7071 > Math.random());
+      dots.push({ u, v, r: (1 + 0.5 * Math.floor(Math.random() * 6)) / 2, color: this.pickColor(colors, u, v, 0.1) });
+    }
+    this.addShot({ kind: 'ball', from, to, dots, angle: 0, onHit });
+  }
+  shootItem(from, to, sprite, onHit) {
+    this.addShot({ kind: 'item', from, to, sprite, onHit, t0: 8 / 16 / Math.max(0.5, Math.hypot(to.x - from.x, to.y - from.y)) });
+  }
+  addShot(s) {
+    // 320 px a second at the original's 2x zoom, never longer than a quarter second
+    const d = Math.hypot(s.to.x - s.from.x, s.to.y - s.from.y);
+    s.dur = Math.min(0.25, (d * 32) / 320);
+    s.t = s.t0 || 0;
+    s.x0 = s.from.x;
+    s.y0 = s.from.y;
+    this.shots.push(s);
+  }
+  // The startle hop (dir 2: up) and dodges (0 down, 1 left, 2 up, 3 right).
+  hop(a, dir) {
+    this.hops.set(a, { dir, c: 0 });
+  }
+  hopOffset(a, dt) {
+    const h = this.hops.get(a);
+    if (!h) return [0, 0];
+    h.c += 2 * (dt / 0.033);
+    if (h.c >= 50) {
+      this.hops.delete(a);
+      return [0, 0];
+    }
+    let o = h.c <= 4 ? 2 * h.c : 8 - 0.25 * (h.c - 4);
+    if (o < 0) o = 0;
+    o /= 32; // original pixels at 2x zoom, in tiles
+    return h.dir === 0 ? [0, o] : h.dir === 1 ? [-o, 0] : h.dir === 2 ? [0, -o] : [o, 0];
+  }
+  drawFx(ctx, ox, oy, T, dt) {
+    for (const s of this.shots) {
+      s.t += dt / Math.max(0.001, s.dur);
+      const tx = s.to.x, ty = s.to.y;
+      const t = Math.min(1, s.t);
+      const x = s.x0 * (1 - t) + tx * t, y = s.y0 * (1 - t) + ty * t;
+      const cx = ox + (x + 0.5) * T, cy = oy + (y + 0.5) * T;
+      ctx.save();
+      ctx.translate(cx, cy);
+      if (s.kind === 'ball') {
+        s.angle += ((20 + 15 * Math.random()) * Math.PI) / 180;
+        ctx.rotate(s.angle);
+        const size = (13 / 16) * T;
+        for (const d of s.dots) {
+          ctx.fillStyle = d.color;
+          ctx.beginPath();
+          ctx.arc((d.u - 0.5) * size, (d.v - 0.5) * size, (d.r * T) / 16, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        ctx.rotate(Math.atan2(ty - s.y0, tx - s.x0));
+        this.atlas.drawNamed(ctx, 'items', s.sprite, -T / 2, -T / 2, T);
+      }
+      ctx.restore();
+      if (s.t >= 1 && !s.done) {
+        s.done = true;
+        if (s.onHit) s.onHit();
+      }
+    }
+    this.shots = this.shots.filter((s) => !s.done);
+    for (const p of this.fx) {
+      p.age += dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      const k = p.age / p.life;
+      if (k >= 1) continue;
+      ctx.globalAlpha = 1 - k;
+      ctx.fillStyle = p.color;
+      const r = (p.s0 * (1 - k) * T) / 16;
+      ctx.beginPath();
+      ctx.arc(ox + (p.x + 0.5) * T, oy + (p.y + 0.5) * T, Math.max(0.5, r), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    this.fx = this.fx.filter((p) => p.age < p.life);
   }
 
   drawActor(game, a, dx, dy, T) {
