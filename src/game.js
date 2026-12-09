@@ -1,5 +1,7 @@
 // Game state, turn loop, combat, AI, spells and items.
-import { generateLevel, openDoorGfx } from './mapgen.js';
+import { generateLevel, openDoorGfx, LevelMap } from './mapgen.js';
+import { TILESETS } from './tilesets.js';
+import { installSave } from './save.js';
 import { R, Rng } from './rng.js';
 import {
   hitChance, critChance, resistChance, effectiveSpeed, biasedRange, xpForNext, xpForLevel,
@@ -2191,3 +2193,9 @@ export class Game {
 
 installLoot(Game);
 installSpells(Game);
+installSave(Game, { Actor, LevelMap, Rng }, TILESETS);
+Game.prototype.diffTable = DIFFICULTY;
+// after loading a save, new actors must not reuse saved ids
+export function bumpActorIds(n) {
+  if (n >= nextId) nextId = n + 1;
+}

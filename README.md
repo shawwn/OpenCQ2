@@ -47,8 +47,8 @@ Actions are limited to one every 0.3 seconds; a tap made during the cooldown is 
 - Class perks: a trait and a starting kit for each class
 - Music and sound effects, decoded from the SWF with Web Audio
 - Smooth movement, attack lunges, floating combat text, level title cards
-- Long-press anything to inspect it (monster stats and your odds to hit), and a level map
-- Checkpoint saves at the start of each level; all acts are selectable
+- Magnifying glass inspect mode (or long-press) for monsters, items, tiles, spells and belt items, and a level map
+- Full saves after every action (map, monsters, loot, timers and random state), so you can close the page mid-fight and continue exactly where you were; all acts are selectable
 
 Some rarer effects are approximations, and some balancing details (health orb strength, merchant prices, item enchant odds) are my own guesses. Contributions welcome.
 
@@ -72,7 +72,10 @@ To host it on GitHub Pages, enable Pages for the `main` branch (root folder) in 
 - `src/sprites.js`, `src/tilesets.js` describe where each sprite and tile sits in the original sheets
 - `src/mapgen.js` level generation and autotiling
 - `src/rules.js` core formulas
-- `src/game.js` game state, turn loop, combat, AI, spells, items
+- `src/game.js` game state, turn loop, combat, AI, items
+- `src/spells.js` spell, potion and timed-effect rules
+- `src/loot.js` loot, merchants and item rules
+- `src/save.js` full game saves
 - `src/render.js`, `src/ui.js` canvas renderer, HUD, menus and input
 
 ## License

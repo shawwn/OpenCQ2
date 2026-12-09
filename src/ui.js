@@ -1,6 +1,6 @@
 // HUD, overlays and input handling.
 import { Renderer } from './render.js';
-import { Game } from './game.js';
+import { bumpActorIds, Game, Actor } from './game.js';
 import { getJson, setJson } from './store.js';
 import { xpForNext, xpForLevel, DIFFICULTY, EQUIP_SLOTS, hitChance as hitChanceUi } from './rules.js';
 import { prettify } from './tables.js';
@@ -48,6 +48,10 @@ export class UI {
     });
     this.audio = opts.audio || null;
     this.bindInput();
+    // save right away when the page is hidden or closed
+    const flush = () => this.game && this.autosave(true);
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush());
+    window.addEventListener('pagehide', flush);
     this.last = performance.now();
     requestAnimationFrame((t) => this.frame(t));
   }
@@ -210,7 +214,13 @@ export class UI {
     const g = new Game(this.db);
     this.game = g;
     try {
-      g.restore(save);
+      if (save.v === 2 && save.full) {
+        g.loadState(save.full);
+        Actor.world = g;
+        let maxId = 0;
+        for (const a of [g.player, g.dog, ...g.mobs]) if (a && a.id > maxId) maxId = a.id;
+        bumpActorIds(maxId);
+      } else g.restore(save);
     } catch (e) {
       console.error(e);
       setJson('save', undefined);
@@ -219,6 +229,23 @@ export class UI {
     }
     g.state = 'ready';
     this.afterLoad();
+  }
+
+  // The whole game is saved after every action, so closing the page or
+  // switching apps never loses progress.
+  autosave(now = false) {
+    clearTimeout(this.saveTimer);
+    const run = () => {
+      const g = this.game;
+      if (!g || !g.player || !g.player.alive || g.won || g.state === 'over' || g.state === 'dead') return;
+      try {
+        setJson('save', { v: 2, chapter: g.chapter, levelIndex: g.levelIndex, player: { classId: g.player.classId }, full: g.saveState() });
+      } catch (e) {
+        console.error('save failed', e);
+      }
+    };
+    if (now) run();
+    else this.saveTimer = setTimeout(run, 120);
   }
 
   afterLoad() {
@@ -237,6 +264,7 @@ export class UI {
     this.overlay.onclick = closable ? (e) => { if (e.target === this.overlay) this.closeOverlay(); } : null;
   }
   closeOverlay() {
+    if (this.game && this.game.state === 'ready') this.autosave();
     this.overlay.classList.add('hidden');
     this.overlay.innerHTML = '';
     if (this.game && this.game.prompt && this.game.prompt.type === 'shop') this.game.prompt = null;
@@ -764,7 +792,7 @@ export class UI {
         this.sound(e);
       }
       else if (e.type === 'sfx') this.audio && this.audio.sfx(e.name, e.vol || 1);
-      else if (e.type === 'save') setJson('save', e.data);
+      else if (e.type === 'save') this.autosave(true);
       else if (e.type === 'newLevel') {
         this.snapCam = true;
         this.renderer.title = { text: e.title || `Level ${g.levelIndex + 1}`, sub: `${g.db.str('ACT' + g.chapter, 'Act ' + g.chapter)} · ${g.levelIndex + 1} of ${g.plotRows.length}`, t: 0 };
@@ -784,6 +812,11 @@ export class UI {
       this.audio && (this.audio.stopMusic(), this.audio.sfx('win'));
       setTimeout(() => this.showVictory(g.chapter), 800);
       g.state = 'over';
+    }
+    if (g.turns !== this.savedTurn || g.levelIndex !== this.savedLevel) {
+      this.savedTurn = g.turns;
+      this.savedLevel = g.levelIndex;
+      this.autosave();
     }
     if (g.prompt && !this.overlayOpen) {
       this.autoPath = null;
