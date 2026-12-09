@@ -226,6 +226,11 @@ export class Renderer {
         drawIt();
       }
     }
+    // a targeted spell's reach, tinted green
+    if (opts.range) {
+      ctx.fillStyle = 'rgba(70,230,110,0.3)';
+      for (const [x, y] of opts.range) ctx.fillRect(ox + x * T, oy + y * T, T, T);
+    }
     // targeting highlights
     if (opts.targets) {
       for (const [x, y] of opts.targets) {

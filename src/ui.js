@@ -980,6 +980,22 @@ export class UI {
     return out;
   }
 
+  // The tiles a targeted spell can reach: in sight and within its range.
+  rangeTiles() {
+    const g = this.game;
+    if (!g || !this.mode || this.mode.type !== 'cast') return null;
+    const p = g.player, s = p.spells[this.mode.slot], m = g.map;
+    if (!s || !(s.range > 0)) return null;
+    const out = [], r = Math.ceil(s.range);
+    for (let y = p.y - r; y <= p.y + r; y++)
+      for (let x = p.x - r; x <= p.x + r; x++) {
+        if (!m.inb(x, y) || (x === p.x && y === p.y) || Math.hypot(x - p.x, y - p.y) > s.range) continue;
+        if (!g.visible(x, y) || m.opaque(x, y)) continue;
+        out.push([x, y]);
+      }
+    return out;
+  }
+
   toast(text) {
     const g = this.game;
     if (g) {
@@ -1365,7 +1381,7 @@ export class UI {
       } else if (this.held) this.doCmd({ type: 'move', dx: this.held[0], dy: this.held[1] });
       else this.autoStep();
     }
-    this.renderer.draw(this.game, dt, { snap: this.snapCam, targets: this.mode && this.mode.type !== 'inspect' ? this.validTargets() : null, pathGoal: this.autoPath ? this.autoPath.goal : null });
+    this.renderer.draw(this.game, dt, { snap: this.snapCam, targets: this.mode && this.mode.type !== 'inspect' ? this.validTargets() : null, range: this.rangeTiles(), pathGoal: this.autoPath ? this.autoPath.goal : null });
     this.snapCam = false;
     requestAnimationFrame((tt) => this.frame(tt));
   }
