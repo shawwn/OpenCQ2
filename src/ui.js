@@ -614,10 +614,31 @@ export class UI {
       this.banner.classList.remove('hidden');
       this.banner.onclick = () => this.cancelMode();
     } else this.banner.classList.add('hidden');
-    // recent log line
-    const last = g.log.slice(-2);
+    this.drawNotes();
+  }
+
+  // As the original's CqTextNotification: newest on top, each held for 1.5 s,
+  // then faded out over 0.5 s and removed. The full log stays in the menu.
+  addNote(text) {
+    if (!text) return;
+    this.notes = this.notes || [];
+    this.notes.unshift({ text, t0: performance.now() });
+    if (!this.noteTimer) this.noteTimer = setInterval(() => this.drawNotes(), 50);
+    this.drawNotes();
+  }
+  drawNotes() {
+    const now = performance.now();
+    this.notes = (this.notes || []).filter((n) => now - n.t0 < 2000);
     this.logEl.innerHTML = '';
-    for (const l of last) this.logEl.append(h('div', {}, l));
+    for (const n of this.notes) {
+      const age = (now - n.t0) / 1000;
+      const alpha = age <= 1.5 ? 1 : Math.max(0, 1 - (age - 1.5) / 0.5);
+      this.logEl.append(h('div', { style: `opacity:${alpha.toFixed(3)}` }, n.text));
+    }
+    if (!this.notes.length && this.noteTimer) {
+      clearInterval(this.noteTimer);
+      this.noteTimer = null;
+    }
   }
 
   tapSpell(k) {
@@ -884,8 +905,12 @@ export class UI {
   }
 
   toast(text) {
-    this.game && this.game.msg(text);
-    this.updateHud();
+    const g = this.game;
+    if (g) {
+      g.log.push(text);
+      if (g.log.length > 60) g.log.shift();
+    }
+    this.addNote(text);
   }
 
   descend() {
@@ -1067,7 +1092,8 @@ export class UI {
     const g = this.game;
     if (!g) return;
     {
-      if (e.type === 'spellBurst') this.renderer.spellBurst(e.x, e.y, e.s);
+      if (e.type === 'msg') this.addNote(e.text);
+      else if (e.type === 'spellBurst') this.renderer.spellBurst(e.x, e.y, e.s);
       else if (e.type === 'text') this.renderer.addFloat(e.x, e.y, e.text, e.color);
       else if (e.type === 'hit') {
         this.renderer.flash(e.d);
