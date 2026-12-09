@@ -632,6 +632,10 @@ export class UI {
         h('img', { src: this.atlas.iconUrl('player', playerFrame(p.sprite, p.female, p.skin, ''), 40) }), h('span', { class: 'lvl' }, p.level)),
       h('div', { class: 'bars' },
         h('div', { class: 'bar hp' }, h('i', { style: `width:${hpFrac * 100}%` }), h('span', {}, `${Math.max(0, p.totalHp)} / ${p.totalMaxHp}`)),
+        p.buff('classicist') > 0 ? (() => {
+          const [mp, mpMax] = g.manaShown(p);
+          return h('div', { class: 'bar mp' }, h('i', { style: `width:${mpMax ? (100 * mp) / mpMax : 0}%` }), h('span', {}, `MP ${mp} / ${mpMax}`));
+        })() : null,
         h('div', { class: 'bar xp' }, h('i', { style: `width:${xpFrac * 100}%` })),
         h('div', { class: 'where' }, `${g.db.str('ACT' + g.chapter, 'Act ' + g.chapter)} · ${g.levelIndex + 1}/${g.plotRows.length}`, h('span', { class: 'gold' }, ` ${p.gold}g`)),
         this.buffList(p)),

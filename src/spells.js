@@ -404,7 +404,20 @@ export function installSpells(Game) {
   P.exhaustSpell = function (user, s) {
     s.points = 0;
     if (user.isPlayer && (s.holy || s.unholy)) {
+      const mana = s.unholy && user.buff('classicist') > 0;
       const chance = compoundPct(user.buff('freecast'));
+      if (100 * R.next() >= chance && mana) {
+        // Classicist: Magic spells draw on the mana pool instead
+        const cost = Math.ceil(this.manaCost(user, s) / this.manaScale(user));
+        this.adjustMana(user, -cost);
+        if (s.chargeStat === 'xp') this.adjustMaxMana(user, -cost);
+        return;
+      }
+      if (mana) {
+        this.float(user, 'Inspiration!', '#ffe140');
+        this.refreshMana(user);
+        return;
+      }
       if (100 * R.next() < chance) {
         this.float(user, 'Inspiration!', '#ffe140');
         if (s.id === 'ENSLAVE' && this.mobs.some((m) => m.alive && m.has('enslave'))) return;
@@ -427,6 +440,10 @@ export function installSpells(Game) {
             if (!s) continue;
             if (s.holy && val === 1) s.points = s.required;
             if (s.unholy && val === 0) s.points = s.required;
+          }
+          if (val === 0 && user.isPlayer && user.buff('classicist') > 0) {
+            user.mana = user.manaMax = 10000;
+            this.refreshMana(user);
           }
           this.float(user, 'Charged!', '#ffff00');
           if (val === 1) this.healPercentage(user, 25);
@@ -1029,6 +1046,7 @@ export function installSpells(Game) {
         if (!t.isPlayer || R.next() < 0.5) s.points = 0;
       }
     }
+    if (t !== user && t.isPlayer && t.buff('classicist') > 0) this.adjustMana(t, -t.mana);
     if (drained || shown) this.float(t, 'Dispelled', '#6699ff');
     if (drained && t.faction !== user.faction && !t.isPlayer) this.addTimer(t, { name: S.name, ticks: S.duration, buffs: { sleep: 1 }, isItem: !S.isSpell });
   };

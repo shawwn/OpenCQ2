@@ -60,6 +60,18 @@ export class Actor {
       if (stat === 'life') v += this.lifeBuff || 0;
       else if (stat === 'defense' && Actor.world && Actor.world.player) v += Actor.world.player.buff('dog_defense');
     }
+    if (this.kind === 'player') {
+      // Spitting Blood: one less attack while at 75% health or more
+      if (stat === 'attack' && this.buff('spitting_blood') > 0) {
+        const life = this.buff('life');
+        if (this.hp + life >= 0.75 * (this.maxHp + life)) v -= 1;
+      }
+      // hp boost (the Dark Rosary, the Blood Sword) scales all of your health
+      if (stat === 'life') {
+        const boost = this.buff('lifeBoost');
+        if (boost) v = Math.ceil((v * 100 + (v + this.maxHp) * boost) / 100);
+      }
+    }
     // standing in bushes: harder to see, easier to hit
     const w = Actor.world;
     if (w && w.map && (stat === 'defense' || stat === 'stealth') && w.map.get(this.x, this.y) === 'bush') v += stat === 'defense' ? -2 : 2;
@@ -171,6 +183,9 @@ export class Game {
     }
     // a fresh hero starts with every spell ready
     for (const s of p.spells) if (s) s.points = s.required;
+    // Classicist: one mana pool for Magic spells, starting full
+    p.mana = p.manaMax = 10000;
+    if (p.buff('classicist') > 0) this.refreshMana(p);
     this.player = p;
     this.dog = null;
     this.enterLevel(0);
@@ -566,7 +581,53 @@ export class Game {
     if (slot == null) slot = p.spells.indexOf(null);
     if (slot < 0) return false;
     p.spells[slot] = spell;
+    if (p.isPlayer && p.buff('classicist') > 0) this.refreshMana(p);
     return true;
+  }
+
+  // ---------- Classicist mana (the original's CqPlayer mana pool) ----------
+  // How far mana goes: grows with intelligence and each Magic spell carried.
+  manaScale(p) {
+    const s = Math.sqrt(statFactor(p.stat('intelligence')) / 10);
+    let f = 0.67;
+    for (const sp of p.spells) if (sp && sp.unholy) f += 0.33;
+    return 0.236 * s * f;
+  }
+  // A spell's mana cost (CqSpell.getManaCost).
+  manaCost(p, s) {
+    let base = s.required * 6, k = 0.11;
+    if (s.chargeStat === 'xp') {
+      base = s.required * 3;
+      if (s.row.Effect === 'enslave') base *= 6;
+    }
+    if (s.holy) k = 2 * k * (10 / statFactor(p.stat('faith')));
+    return 600 + Math.ceil(k * base);
+  }
+  // Each Magic spell shows as charged when the pool can pay for it, partly
+  // charged in proportion otherwise.
+  refreshMana(p) {
+    if (p.mana == null) p.mana = p.manaMax = 10000;
+    const scale = this.manaScale(p), unit = 150;
+    const have = (p.mana * scale) / unit;
+    for (const s of p.spells) {
+      if (!s || !s.unholy) continue;
+      const need = Math.ceil(this.manaCost(p, s) / unit);
+      s.points = need <= have - 0.01 ? s.required : (have / need) * s.required;
+      if (s.id === 'ENSLAVE' && this.mobs && this.mobs.some((m) => m.alive && m.has('enslave'))) s.points = 0;
+    }
+  }
+  adjustMana(p, n) {
+    p.mana = Math.round(Math.max(0, Math.min(p.mana + n, p.manaMax)));
+    this.refreshMana(p);
+  }
+  adjustMaxMana(p, n) {
+    p.manaMax = Math.round(Math.max(0, Math.min(p.manaMax + n, 10000)));
+    this.refreshMana(p);
+  }
+  // The bar's numbers: what the pool holds, in spell units.
+  manaShown(p) {
+    const scale = this.manaScale(p);
+    return [Math.floor((p.mana * scale) / 150), Math.floor((p.manaMax * scale) / 150)];
   }
 
   // ---------- queries ----------
@@ -1405,6 +1466,8 @@ export class Game {
       const pts = this.chargeRate(a, s, intF, faiF);
       s.points = Math.max(0, Math.min(s.required * 2, s.points + pts));
     }
+    // the pool refills a little every turn
+    if (classicist) this.adjustMana(a, Math.round((Math.sqrt(intF / 10) * a.buff('classicist')) / this.manaScale(a)));
     a.justDidDamage = false;
   }
 
@@ -1821,9 +1884,14 @@ export class Game {
     for (const s of p.spells) {
       if (!s || s.chargeStat !== 'xp') continue;
       let pts = 3200 * amount / Math.max(1, xpForNext(p.level) - xpForLevel(p.level));
+      if (s.unholy && p.buff('classicist') > 0) continue;
       if (s.holy) pts *= Math.pow(1.15, p.stat('faith') - 10);
       else if (s.unholy) pts *= Math.pow(1.15, p.stat('intelligence') - 10);
       s.points = Math.min(s.required, s.points + pts);
+    }
+    if (p.buff('classicist') > 0) {
+      const add = (3200 * amount) / Math.max(1, xpForNext(p.level) - xpForLevel(p.level)) * Math.pow(1.15, p.stat('intelligence') - 10);
+      this.adjustMaxMana(p, Math.round(2 * add));
     }
     while (p.xp >= xpForNext(p.level)) {
       p.level++;
