@@ -432,6 +432,7 @@ export function installLoot(Game) {
     price = 5 * Math.floor(price / 5);
     const disc = this.player.buff('discount');
     if (disc > 0) price = Math.floor(price * (100 - Math.floor((100 * disc) / (100 + disc))) / 100);
+    if (this.hasSpy('', 'merchant')) price = Math.floor(price * 0.8);
     return price;
   };
 }

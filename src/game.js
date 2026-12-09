@@ -430,6 +430,7 @@ export class Game {
     m.defense = r.Defense;
     m.spellResist = r.SpellResist;
     m.speed = r.Speed;
+    if (this.player && this.hasSpy(r.SpyglassGroup || '', 'speed')) m.speed -= 3;
     m.intelligence = r.Intelligence;
     m.faith = r.Faith;
     m.maxHp = m.hp = rng.int(r.VitalityMin, Math.max(r.VitalityMin, r.VitalityMax));
@@ -638,7 +639,7 @@ export class Game {
     if (this.state !== 'ready' || this.prompt) return false;
     const p = this.player;
     let used = false;
-    if (cmd.type === 'move') used = this.playerMove(cmd.dx, cmd.dy);
+    if (cmd.type === 'move') used = this.playerMoveTracked(cmd.dx, cmd.dy);
     else if (cmd.type === 'wait') {
       used = true;
       this.pickupHere(true);
@@ -649,15 +650,40 @@ export class Game {
     return used;
   }
 
+  // The original tracks the last two tiles for windrunners and for where a
+  // pet expects you to be heading.
+  playerMoveTracked(dx, dy) {
+    const p = this.player;
+    if (!p.lastTile) p.lastTile = [p.x, p.y];
+    if (!p.lastLastTile) p.lastLastTile = [p.x, p.y];
+    const cl = (v) => Math.max(-1, Math.min(v, 1));
+    const x0 = p.x, y0 = p.y;
+    const d6 = cl(p.x - p.lastTile[0]), d7 = cl(p.y - p.lastTile[1]);
+    const d8 = cl(p.lastTile[0] - p.lastLastTile[0]), d9 = cl(p.lastTile[1] - p.lastLastTile[1]);
+    if (dx !== d6 || dy !== d7) this.breakWindrunner(p);
+    if (!this.playerMove(dx, dy)) return false;
+    const mx = p.x - x0, my = p.y - y0;
+    if (p.buff('windrunning') > 0 && mx === d6 && my === d7 && d6 === d8 && d7 === d9 && (mx || my)) this.activateWindrunner(p);
+    else this.breakWindrunner(p, false);
+    p.lastLastTile = [...p.lastTile];
+    p.lastTile = [x0, y0];
+    return true;
+  }
+
   playerMove(dx, dy) {
     const p = this.player;
     const nx = p.x + dx, ny = p.y + dy;
     if (dx) p.facing = dx;
     const a = this.actorAt(nx, ny);
     if (a) {
-      if (a.isMerchant) {
-        this.prompt = { type: 'shop', merchant: a };
-        return false;
+      if (a.isMerchant && a.faction === 'neutral') {
+        // as the original: you trade places with a friendly merchant
+        a.x = p.x;
+        a.y = p.y;
+        p.x = nx;
+        p.y = ny;
+        this.afterPlayerStep();
+        return true;
       }
       if (this.hostile(p, a)) {
         if (!this.canAttack(p, a)) return false;
@@ -871,6 +897,104 @@ export class Game {
     }
   }
 
+  // The original's mobile shop rule: standing next to a friendly merchant opens
+  // their shop, unless a monster is in sight, when they shush you instead.
+  checkShop() {
+    const p = this.player;
+    if (this.prompt) return;
+    let mer = null;
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const a = this.actorAt(p.x + dx, p.y + dy);
+      if (a && a.isMerchant) mer = a; // the last one found wins, as in the original
+    }
+    const onLoot = !!this.lootAt(p.x, p.y);
+    if (!mer || mer.faction !== 'neutral' || onLoot) {
+      this.shopNear = null;
+      return;
+    }
+    const danger = this.mobs.some((m) => m.alive && m.faction === 'monster' && this.visible(m.x, m.y));
+    if (danger) {
+      this.shopNear = null;
+      if (!(mer.refuseUntil > this.turns)) this.float(mer, this.db.str('MERCHANT_REFUSE' + (1 + Math.floor(R.next() * 3)), 'Sshh!'), '#edd012');
+      mer.refuseUntil = this.turns + 3;
+      return;
+    }
+    if (this.shopNear === mer) return; // already open for this visit
+    this.shopNear = mer;
+    this.prompt = { type: 'shop', merchant: mer };
+  }
+
+  // ---------- spyglass (the original's spyglass observations) ----------
+  // A monster's spyglass group; a polymorphed actor counts as what it looks like.
+  spyGroup(a) {
+    if (!a) return '';
+    if (a.has && a.has('polymorph') && a.polySprite) {
+      const r = this.db.mobsBySprite.get(a.polySprite);
+      return (r && r.SpyglassGroup) || '';
+    }
+    if (a.kind === 'mob' && a.mirrorOf === 'player') return ''; // no mobs.txt row for player_mirror
+    if (a.kind === 'mob' && a.row) return a.row.SpyglassGroup || '';
+    return '';
+  }
+  hasSpy(group, outcome) {
+    const list = this.player && this.player.spyglass;
+    return !!list && list.some(([g, o]) => (group === '' || g === group) && o === outcome);
+  }
+  giveChickenBuff() {
+    const p = this.player;
+    const t = p.timers.find((x) => x.buffs.chicken);
+    if (t) {
+      t.ticks = t.total;
+      return;
+    }
+    this.addTimer(p, { name: this.db.str('BUFF_CHICKEN', 'Chicken'), ticks: 250, buffs: { speed: 3, chicken: 1 }, icon: 'chicken' });
+  }
+  // What a spyglass shows, and the lasting insight it gives against that kind of monster.
+  spyglassLook(t) {
+    const p = this.player;
+    const poly = t.has('polymorph');
+    let outcome = 'none';
+    if (poly && this.spyGroup(t) === 'Chicken') outcome = 'chicken';
+    else if (t.kind === 'dog') outcome = 'dog';
+    else if (t.kind === 'mob' && t.has('magicMirror') && t.mirrorOf === 'player') outcome = 'magicMirror';
+    else if (t.kind === 'mob' && t.row) outcome = t.row.SpyglassOutcome || 'none';
+    const group = this.spyGroup(t);
+    const gname = this.db.str('SGG_' + group, group);
+    let line = this.db.str('SGO_' + outcome, '');
+    let effect = this.db.str('SGE_' + outcome, '');
+    if (['seeInvisible', 'chicken', 'asterion', 'xiatol', 'shiurath', 'dog', 'merchant', 'magicMirror'].includes(outcome)) {
+      /* their text stands alone */
+    } else if (outcome === 'dodge' || outcome === 'defense') effect += gname;
+    else if (outcome !== 'none') {
+      effect += gname;
+      line = gname + line;
+    }
+    if (poly && outcome !== 'chicken') line = this.db.str('SGO_polymorph', 'This looks all wrong!');
+    const life = t.buff('life');
+    const dmin = poly && t.polyDamageMin != null ? t.polyDamageMin : t.damageMin;
+    const dmax = poly && t.polyDamageMax != null ? t.polyDamageMax : t.damageMax;
+    let resist = resistChance(t.stat('spellResist'));
+    if (t.kind === 'mob') resist += this.diff.enemyResist;
+    const info = {
+      name: (poly ? 'Polymorphed ' : '') + t.name, sprite: t, line, effect: outcome === 'none' ? '' : effect,
+      stats: [
+        [this.db.str('STAT_HEALTH', 'Health'), `${t.hp + life}/${t.maxHp + life}`],
+        [this.db.str('STAT_DAMAGE', 'Damage'), `${dmin + t.buff('damage')} - ${dmax + t.buff('damage')}`],
+        [this.db.str('STAT_ATTACK', 'Attack'), String(t.stat('attack'))],
+        [this.db.str('STAT_DEFENSE', 'Defense'), String(t.stat('defense'))],
+        [this.db.str('STAT_SPEED', 'Speed'), String(t.stat('speed'))],
+        [this.db.str('STAT_SPELLRESIST', 'Spell resist'), resist + '%'],
+      ],
+    };
+    if (group !== '' && outcome !== 'none' && !this.hasSpy(group, outcome)) {
+      if (!p.spyglass) p.spyglass = [];
+      p.spyglass.push([group, outcome]);
+      if (outcome === 'speed') for (const m of this.mobs) if (m.alive && this.spyGroup(m) === group) m.speed -= 3;
+      if (outcome === 'chicken') this.giveChickenBuff();
+    }
+    this.prompt = { type: 'spyglass', info };
+  }
+
   // The shop marks what this hero can't use (the original's canPlayerUseItem).
   canUseItem(it) {
     const p = this.player, s = it.slot;
@@ -999,6 +1123,7 @@ export class Game {
         }
         this.updateFov();
         this.state = 'ready';
+        this.checkShop();
         return;
       }
       const frozen = p.has('freeze_time');
@@ -1124,8 +1249,11 @@ export class Game {
     if (def.x !== att.x) att.facing = Math.sign(def.x - att.x);
     const p = this.player;
     let forced = !!opts.autoHit;
-    const atk = att.stat('attack');
+    let atk = att.stat('attack');
     let dfn = def.stat('defense');
+    if (att.isPlayer && this.hasSpy(this.spyGroup(def), 'attack')) atk += 3;
+    else if (def.isPlayer && this.hasSpy(this.spyGroup(att), 'defense')) dfn += 3;
+    if (def.isPlayer && this.hasSpy('', 'asterion') && this.spyGroup(att) !== 'Minotaur') dfn += 3;
     let sneak = false;
     if (att.has('invisible')) {
       dfn = 0;
@@ -1139,9 +1267,16 @@ export class Game {
     if (def.has('invisible') || (att.kind === 'mob' && att.aware <= 0 && !forced)) {
       if (forced) this.breakInvisible(def);
       else if (!def.isPlayer) {
-        this.breakInvisible(def);
-        if (att.isPlayer) this.float(def, 'bump', '#bbb');
-        return false;
+        if (!att.isPlayer) {
+          this.breakInvisible(def);
+          return false;
+        }
+        // a spyglass insight lets you see through their invisibility
+        if (!this.hasSpy(this.spyGroup(def), 'seeInvisible')) {
+          this.breakInvisible(def);
+          this.float(def, 'bump', '#bbb');
+          return false;
+        }
       } else {
         if (def.timers.some((t) => t.buffs.invisible && t.ticks === t.total)) return false;
         if (att.kind === 'mob') {
@@ -1165,12 +1300,16 @@ export class Game {
         mult += 0.5;
         if (att.has('sneakWeapon')) mult += 1;
       }
-      const critBuff = att.buff('criticalHit');
+      let critBuff = att.buff('criticalHit');
       let spit = 0;
       if (att.isPlayer) {
+        const grp = this.spyGroup(def);
+        if (this.hasSpy(grp, 'critBoost') || this.hasSpy(grp, 'shiurath')) critBuff += 50;
+        if (def.isDragon && def.castingFire && this.hasSpy(grp, 'xiatol')) critBuff += 100;
         spit = att.buff('spitting_blood');
         if (att.totalHp > 0.5 * att.totalMaxHp) spit = 0;
       }
+      if (def.isPlayer && this.hasSpy(this.spyGroup(att), 'critImmunity')) critBuff = -1000;
       const roll = 100 * R.next();
       const cc = critChance(atk, dfn) + critBuff;
       let crit = !!opts.forceCrit || (!sneak && roll < cc);
@@ -1235,7 +1374,7 @@ export class Game {
       dmg = biasedRange(Math.floor(lo * mult), Math.floor(hi * mult), 2, () => R.next());
       if (dmg > 0 && def.isPlayer) {
         if (def.hasDodged) dmg = 0;
-        else if (100 * R.next() < def.buff('dodge_reflex')) {
+        else if (100 * R.next() < def.buff('dodge_reflex') + (this.hasSpy(this.spyGroup(att), 'dodge') ? 30 : 0)) {
           const sides = att.x === def.x ? [[def.x - 1, def.y], [def.x + 1, def.y]] : [[def.x, def.y - 1], [def.x, def.y + 1]];
           if (R.next() < 0.5) sides.reverse();
           const spot = sides.find(([x, y]) => this.map.passable(x, y) && !this.actorAt(x, y));
@@ -1637,6 +1776,7 @@ export class Game {
       return this.actUnaware(m);
     }
     if (m.skipNextTurn) {
+      if (m.aware > 0 && target.x !== m.x) m.facing = Math.sign(target.x - m.x);
       m.skipNextTurn = false;
       return;
     }
@@ -1648,7 +1788,7 @@ export class Game {
       return;
     }
     if (m.has('blind') || (m.has('daze') && R.next() < 0.67)) return this.wander(m);
-    if (m.behaviour === 'Civilian' && !m.has('fear')) this.addTimer(m, { name: 'Afraid', ticks: 60, buffs: { fear: 1 } });
+    if (m.behaviour === 'Civilian') this.forceFear(m, 60);
     if (m.has('fear')) return this.pathToLastSeen(m, true);
     if (m.has('taunt')) return this.pathToLastSeen(m, false);
     switch (m.behaviour) {
@@ -1659,6 +1799,16 @@ export class Game {
       default:
         return this.pathToLastSeen(m, false);
     }
+  }
+
+  // The original's forceFear: stretch any fear to at least this long, or add some.
+  forceFear(m, ticks) {
+    let found = false;
+    for (const t of m.timers) if ('fear' in t.buffs) {
+      found = true;
+      if (t.ticks < ticks) t.ticks = ticks;
+    }
+    if (!found) this.addTimer(m, { name: this.db.str('TIMER_FEAR', 'Fear'), ticks, buffs: { fear: 1 } });
   }
 
   actUnaware(m) {
@@ -1680,7 +1830,7 @@ export class Game {
     const boss = m.behaviour === 'Boss';
     const base = boss ? 0.4 : 1, slack = boss ? 0 : 1;
     const sx = m.startX ?? m.x, sy = m.startY ?? m.y;
-    const can = (x, y) => this.map.passable(x, y) && this.map.get(x, y) !== 'doorClosed';
+    const can = (x, y) => this.map.passable(x, y) || this.map.get(x, y) === 'doorClosed';
     const w = { right: 0, left: 0, up: 0, down: 0 };
     if (can(m.x + 1, m.y)) w.right += base + (m.x < sx - slack ? 1 : 0);
     if (can(m.x - 1, m.y)) w.left += base + (m.x > sx + slack ? 1 : 0);
@@ -1782,25 +1932,31 @@ export class Game {
     const x = m.x + dx, y = m.y + dy;
     if (!this.map.inb(x, y)) return false;
     const occ = this.actorAt(x, y);
+    const door = this.map.get(x, y) === 'doorClosed';
+    // as the original's actInDirection: a wall is a dead end unless someone to hit stands in it
+    if (!this.map.passable(x, y) && !door && !(occ && occ !== m && this.canAttack(m, occ))) return false;
+    if (dx) m.facing = dx;
     if (occ && occ !== m) {
-      if (this.canAttack(m, occ)) {
-        if (dx) m.facing = dx;
+      if (!occ.isMerchant) {
+        if (!this.canAttack(m, occ)) return false;
         this.attack(m, occ);
         return true;
       }
-      return false;
+      // monsters shoulder past merchants, trading places
+      if (occ.sprite === 'dragon_boss' || occ.isFinal) return false;
+      [occ.x, occ.y] = [m.x, m.y];
+      m.x = x;
+      m.y = y;
+      return true;
     }
-    if (this.map.get(x, y) === 'doorClosed') {
-      if (m.aware > 0) {
+    if (door) {
+      // awake monsters open doors (never in the Labyrinth, whose doors are locked)
+      if (m.aware > 0 && this.map.ts.img !== 'tilesets_labyrinth_png') {
         this.openDoor(x, y);
         return true;
       }
       return false;
     }
-    if (!this.map.passable(x, y)) return false;
-    const l = this.lootAt(x, y);
-    if (l && l.kind === 'chest') return false;
-    if (dx) m.facing = dx;
     m.x = x;
     m.y = y;
     return true;
@@ -1827,8 +1983,6 @@ export class Game {
       return false;
     }
     if (!this.map.passable(x, y)) return false;
-    const l = this.lootAt(x, y);
-    if (l && l.kind === 'chest') return false;
     if (dx) d.facing = dx;
     d.x = x;
     d.y = y;
@@ -2355,15 +2509,21 @@ export class Game {
     if (p.level < t.MinLevel) return false;
     const list = this.talentList();
     const byIdx = (i) => list.find((x) => x.Index === i);
-    for (const pre of [t.Precursor1, t.Precursor2]) {
-      if (pre < 0) continue;
-      const pt = byIdx(pre);
-      if (pt && !p.talents[pt.Talent]) return false;
+    // as the original: a rank in either prerequisite opens the talent
+    if (t.Precursor1 !== -1 || t.Precursor2 !== -1) {
+      const ok = [t.Precursor1, t.Precursor2].some((pre) => {
+        const pt = pre >= 0 ? byIdx(pre) : null;
+        return pt && p.talents[pt.Talent] > 0;
+      });
+      if (!ok) return false;
     }
     if (t.Exclusive >= 0) {
       const ex = byIdx(t.Exclusive);
       if (ex && p.talents[ex.Talent]) return false;
     }
+    // a talent that upgrades a skill needs that skill in your spell bar
+    if (!have && t.OldSkill && !p.spells.some((s) => s && s.id === t.OldSkill)) return false;
+    if ((t.Buff1 === 'consecrate' || t.Buff2 === 'consecrate') && p.buff('unconsecrate') > 0) return false;
     return true;
   }
 

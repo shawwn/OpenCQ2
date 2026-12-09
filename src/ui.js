@@ -338,6 +338,31 @@ export class UI {
     this.openOverlay(box, false);
   }
 
+  // The spyglass panel: the target's numbers, what you notice, and what you gained.
+  showSpyglass() {
+    const g = this.game;
+    const info = g.prompt.info;
+    const t = info.sprite;
+    const close = () => {
+      g.prompt = null;
+      this.closeOverlay();
+      this.updateHud();
+    };
+    let src;
+    if (t.isPlayer || t.playerLook) {
+      const l = t.playerLook || t;
+      src = this.atlas.iconUrl('player', playerFrame(l.sprite, l.female, l.skin, ''), 48);
+    } else src = this.atlas.iconUrl('monsters', t.has('polymorph') && t.polySprite ? t.polySprite : t.sprite, 48);
+    const box = h('div', { class: 'panel prompt spyglass' },
+      h('h3', {}, info.name),
+      h('div', { class: 'row' }, h('img', { src, class: 'portrait' }),
+        h('table', {}, ...info.stats.map(([k, v]) => h('tr', {}, h('td', {}, k), h('td', { style: 'text-align:right' }, v))))),
+      info.line ? h('p', {}, info.line) : '',
+      info.effect ? h('p', { style: 'color:#c2ac30' }, info.effect) : '',
+      h('div', { class: 'row' }, h('button', { class: 'big', onclick: close }, 'OK')));
+    this.openOverlay(box, false);
+  }
+
   slotName(s) {
     return { WEAPON: 'weapon', ARMOR: 'armour', HAT: 'headgear', GLOVES: 'gloves', SHOES: 'boots', JEWELRY: 'jewellery' }[s] || 'item';
   }
@@ -381,7 +406,10 @@ export class UI {
       if (timers.length) put(box, h('p', {}, 'Effects: ' + timers.map((t) => t.name).join(', ')));
     } else if (tab === 'talents') {
       const list = g.talentList();
-      put(box, h('p', {}, p.talentPoints ? `You have ${p.talentPoints} talent point${p.talentPoints > 1 ? 's' : ''}.` : 'Gain levels to earn talent points.'));
+      const insp = !!this.talentInspect;
+      put(box, h('div', { class: 'row talenthead' },
+        h('p', {}, insp ? 'Tap a talent to read about it.' : p.talentPoints ? `You have ${p.talentPoints} talent point${p.talentPoints > 1 ? 's' : ''}.` : 'Gain levels to earn talent points.'),
+        h('button', { class: 'chip lens' + (insp ? ' on' : ''), title: 'Inspect', onclick: () => { this.talentInspect = !insp; this.showCharacter('talents'); } }, '🔍')));
       const cols = Math.max(...list.map((t) => t.X), 0) + 1;
       const grid = h('div', { class: 'talents', style: `grid-template-columns: repeat(${cols}, 1fr)` });
       for (const t of list.slice().sort((a, b) => a.Y - b.Y || a.X - b.X)) {
@@ -389,7 +417,13 @@ export class UI {
         const can = g.canLearnTalent(t);
         const effect = [[t.Buff1, t.Buff1Val], [t.Buff2, t.Buff2Val]].filter(([b]) => b).map(([b, v]) => `${v > 0 ? '+' : ''}${v} ${this.statName(b)}`);
         if (t.NewSkill) effect.push('Learn ' + this.db.str(t.NewSkill, prettify(t.NewSkill)) + (t.OldSkill ? ' (replaces ' + this.db.str(t.OldSkill, prettify(t.OldSkill)) + ')' : ''));
-        grid.append(h('button', { class: 'talent' + (have ? ' have' : '') + (can ? ' can' : ''), style: `grid-column:${t.X + 1}`, disabled: can ? null : true, onclick: () => { g.learnTalent(t); this.updateHud(); this.showCharacter('talents'); } },
+        const pick = () => {
+          if (insp) return this.inspectTalent(t, effect);
+          g.learnTalent(t);
+          this.updateHud();
+          this.showCharacter('talents');
+        };
+        grid.append(h('button', { class: 'talent' + (have ? ' have' : '') + (can ? ' can' : '') + (insp ? ' inspecting' : ''), style: `grid-column:${t.X + 1}`, disabled: can || insp ? null : true, onclick: pick },
           h('img', { src: this.atlas.iconUrl('spells', t.Sprite, 32) }),
           h('div', { class: 'tname' }, this.db.str(t.Talent, prettify(t.Talent.replace(/^T_/, '')))),
           h('small', {}, `${have}/${t.Tiers >= 99 ? '∞' : t.Tiers} · lvl ${t.MinLevel}`),
@@ -596,6 +630,43 @@ export class UI {
     const box = h('div', { class: 'panel' },
       h('div', { class: 'card' }, h('img', { src: this.atlas.iconUrl('spells', s.sprite, 48) }), h('div', {}, h('div', { class: 'name' }, s.name), ...lines.map((l) => h('div', { class: 'line' }, l)))),
       h('button', { onclick: () => this.closeOverlay() }, 'Close'));
+    this.openOverlay(box);
+  }
+
+  // A talent's description, its effect per rank, what it needs, and any skill it teaches.
+  inspectTalent(t, effect) {
+    const g = this.game;
+    const p = g.player;
+    const have = p.talents[t.Talent] || 0;
+    const lines = [];
+    const d = this.db.descriptions.get(t.Talent);
+    if (d) lines.push(d);
+    if (effect.length) lines.push('Each rank: ' + effect.join(', '));
+    lines.push(`Ranks: ${have}/${t.Tiers >= 99 ? '∞' : t.Tiers}`);
+    lines.push(`Needs level ${t.MinLevel}`);
+    const list = g.talentList();
+    const pre = [t.Precursor1, t.Precursor2].filter((k) => k >= 0).map((k) => list.find((x) => x.Index === k)).filter(Boolean);
+    if (pre.length) lines.push('Needs a rank in ' + pre.map((x) => this.db.str(x.Talent, x.Talent)).join(' or '));
+    if (t.OldSkill) lines.push('Needs ' + this.db.str(t.OldSkill, t.OldSkill) + ' in your spells');
+    const ex = t.Exclusive >= 0 ? list.find((x) => x.Index === t.Exclusive) : null;
+    if (ex) lines.push('Can\'t be taken with ' + this.db.str(ex.Talent, ex.Talent));
+    const box = h('div', { class: 'panel' },
+      h('div', { class: 'card' }, h('img', { src: this.atlas.iconUrl('spells', t.Sprite, 48) }), h('div', {}, h('div', { class: 'name' }, this.db.str(t.Talent, prettify(t.Talent.replace(/^T_/, '')))), ...lines.map((l) => h('div', { class: 'line' }, l)))));
+    // the skill it teaches, as the spell inspector shows it
+    const sp = t.NewSkill ? g.makeSpell(t.NewSkill) : null;
+    if (sp) {
+      const r = sp.row;
+      const sl = [];
+      const sd = this.db.descriptions.get(sp.id);
+      if (sd) sl.push(sd);
+      for (const [b, v] of [[r.Buff1, r.Buff1Val], [r.Buff2, r.Buff2Val], [r.Buff3, r.Buff3Val]]) if (b) sl.push(`${v > 0 ? '+' : ''}${v} ${this.statName(b)}`);
+      if (r.Duration > 0) sl.push(`Lasts ${Math.round(Math.floor(r.Duration * g.diff.spellDur) / 6)} turns`);
+      const T = r.Target;
+      sl.push(T === 0 ? 'Cast on yourself' : T === 2 ? `Target an empty spot within ${r.Range}` : T === 4 ? 'Target an adjacent enemy' : T === 5 ? `Target an ally within ${r.Range}` : `Range ${r.Range}`);
+      if (sp.magical) sl.push('Magical: can be resisted and dispelled');
+      put(box, h('div', { class: 'card' }, h('img', { src: this.atlas.iconUrl('spells', sp.sprite, 48) }), h('div', {}, h('div', { class: 'name' }, sp.name), ...sl.map((l) => h('div', { class: 'line' }, l)))));
+    }
+    put(box, h('button', { onclick: () => this.showCharacter('talents') }, 'Back'));
     this.openOverlay(box);
   }
 
@@ -829,6 +900,7 @@ export class UI {
       this.autoPath = null;
       if (g.prompt.type === 'item') this.showItemPrompt();
       else if (g.prompt.type === 'shop') this.showShop(g.prompt.merchant);
+      else if (g.prompt.type === 'spyglass') this.showSpyglass();
     }
   }
 

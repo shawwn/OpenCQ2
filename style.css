@@ -135,3 +135,10 @@ button.subtle { background: transparent; color: var(--muted); }
 .targeting .pad { opacity: 0.12; pointer-events: none !important; }
 .targeting .pad * { pointer-events: none !important; }
 .panel a { color: #ffd84a; word-break: break-all; }
+
+.talenthead { align-items: center; justify-content: space-between; }
+.talenthead p { margin: 0; flex: 1; }
+.chip.lens { font-size: 22px; min-width: 48px; }
+.talent.inspecting { opacity: 1; }
+.spyglass .portrait { width: 64px; height: 64px; image-rendering: pixelated; }
+.spyglass table { flex: 1; font-size: 15px; }

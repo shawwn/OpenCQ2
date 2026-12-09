@@ -253,14 +253,18 @@ export function installSpells(Game) {
   P.rollImpact = function (user, S, victim, a, range) {
     const im = { target: a, resisted: false, damage: 0, crit: false };
     let res = a.stat('spellResist') - user.buff('antiSpellResist');
+    if (a.isPlayer && this.hasSpy(this.spyGroup(user), 'spellResist')) res += 2;
     let pct = resistChance(res);
     if (a.kind === 'mob') pct += this.diff.enemyResist;
     im.resisted = R.next() * 100 < pct;
     if (a.has('spellReflect')) im.resisted = true;
     if (!S.isSpell || !S.magical || this.factionOf(user) === this.factionOf(victim)) {
       im.resisted = false;
+      if (a.isPlayer && this.hasSpy(this.spyGroup(user), 'spellDodge')) im.resisted = true;
       if (PHYSICAL_RANGED.has(S.id)) {
-        const atk = this.weaplessAttack(user), dfn = a.stat('defense');
+        let atk = this.weaplessAttack(user), dfn = a.stat('defense');
+        if (user.isPlayer && this.hasSpy(this.spyGroup(a), 'attack')) atk += 3;
+        else if (a.isPlayer && this.hasSpy(this.spyGroup(user), 'defense')) dfn += 3;
         if (100 * R.next() > hitChance(atk + 5, dfn) + user.buff('bow_hit_bonus')) im.resisted = true;
       }
     }
@@ -268,7 +272,9 @@ export function installSpells(Game) {
     if (a.buff('reduceDamage') > 0) mult *= (100 - a.buff('reduceDamage')) / 100;
     if (a.buff('frenzyResistFlag') > 0) mult *= (100 - compoundPct(a.buff('frenzyResist'))) / 100;
     if (S.id === 'PISTOL') {
-      const atk = this.weaplessAttack(user), dfn = a.stat('defense');
+      let atk = this.weaplessAttack(user), dfn = a.stat('defense');
+      if (user.isPlayer && this.hasSpy(this.spyGroup(a), 'attack')) atk += 3;
+      else if (a.isPlayer && this.hasSpy(this.spyGroup(user), 'defense')) dfn += 3;
       if (100 * R.next() < critChance(atk, dfn)) {
         mult *= 2.5;
         im.crit = true;
@@ -656,7 +662,7 @@ export function installSpells(Game) {
         }
         break;
       case 'spyglass':
-        if (target) this.float(target, `Atk ${target.stat('attack')} Def ${target.stat('defense')} Spd ${target.stat('speed')} HP ${Math.max(0, target.totalHp)}`, '#ffffaa');
+        if (target && user.isPlayer) this.spyglassLook(target);
         break;
       case 'spellbook':
         this.spellbook(user);
@@ -687,6 +693,11 @@ export function installSpells(Game) {
 
   P.applyEffectAt = function (user, S, name, val, x, y, duration) {
     if (name === 'teleport') {
+      if (user.isPlayer && (!S.isSpell || (!S.holy && !S.unholy))) {
+        user.lastTile = [user.x, user.y];
+        user.lastLastTile = [2 * user.x - x, 2 * user.y - y];
+        if (user.buff('windrunning') > 0) this.activateWindrunner(user);
+      }
       user.x = x;
       user.y = y;
       if (user.isPlayer && user.buff('windrunning') > 0 && S.isSpell && (S.holy || S.unholy)) this.breakWindrunner(user);
@@ -1305,7 +1316,12 @@ export function installSpells(Game) {
     const lvl = 1 + Math.round((0.5 + 0.5 * R.next()) * this.levelNumber());
     const tier = Math.min(a.tier || 0, 0);
     let row = null;
-    if (R.next() < 0.1) row = this.pickMobRow(R.next() < 0.5 ? 'Chicken' : 'Horror');
+    if (R.next() < 0.1) {
+      if (R.next() < 0.5) {
+        row = this.pickMobRow('Chicken');
+        if (this.hasSpy('', 'chicken')) this.giveChickenBuff();
+      } else row = this.pickMobRow('Horror');
+    }
     else {
       for (let k = 0; k < 3; k++) {
         const pack = this.randomPackForLevel(lvl);
@@ -1433,6 +1449,7 @@ export function installSpells(Game) {
       else if (a.hp > a.maxHp) a.hp = a.maxHp;
     }
     if (a.isPlayer && changedHp) this.updateMinHp(a);
+    if (a.isPlayer && buffs.flight > 0 && timer.icon !== 'windrunners') this.updateWindrunner(a);
     return timer;
   };
 
@@ -1499,6 +1516,7 @@ export function installSpells(Game) {
           }
           break;
         case 'flight':
+          if (a.isPlayer && t.icon !== 'windrunners') this.updateWindrunner(a);
           if (!a.has('flight')) {
             if (this.map.get(a.x, a.y) === 'chasm') {
               a.hp = -1000;
@@ -1562,8 +1580,29 @@ export function installSpells(Game) {
     }
   };
 
-  P.breakWindrunner = function (_a) {};
-  P.activateWindrunner = function (_a) {};
+  // Windrunners: moving the same way three steps running gives flight, and
+  // (unless something else already gives flight) +4 speed and +2 stealth.
+  P.breakWindrunner = function (p, track = true) {
+    if (!p || !p.isPlayer) return;
+    const k = p.timers.findIndex((t) => t.icon === 'windrunners');
+    if (k >= 0) p.timers.splice(k, 1);
+    if (track) {
+      p.lastLastTile = p.lastTile ? [...p.lastTile] : [p.x, p.y];
+      p.lastTile = [p.x, p.y];
+    }
+  };
+  P.activateWindrunner = function (p) {
+    if (!p.timers.some((t) => t.icon === 'windrunners')) {
+      p.timers.push({ name: this.db.str('WINDRUNNERS', 'Windrunners'), ticks: FOREVER, total: FOREVER, buffs: {}, icon: 'windrunners', permanent: true, isItem: true, magical: false });
+    }
+    this.updateWindrunner(p);
+  };
+  P.updateWindrunner = function (p) {
+    const w = p.timers.find((t) => t.icon === 'windrunners');
+    if (!w) return;
+    const otherFlight = p.timers.some((t) => t !== w && (t.buffs.flight || 0) > 0);
+    w.buffs = otherFlight ? { flight: 1 } : { speed: 4, stealth: 2, flight: 1 };
+  };
 
   P.isPercent = isPercentStat;
   P.isFlag = isFlagStat;
