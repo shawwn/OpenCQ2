@@ -176,6 +176,22 @@ export function installLoot(Game) {
     this.nameItem(item);
   };
 
+  // The original's enchantItemStandard: one point of the slot's own stat (two of life),
+  // strengthening it if the item has it already, else as a new magic stat.
+  const STANDARD_STAT = { SHOES: 'speed', ARMOR: 'defense', JEWELRY: 'intelligence', HAT: 'life', GLOVES: 'attack', WEAPON: 'attack' };
+  P.enchantItemStandard = function (item) {
+    if (item.kind !== 'equip') return;
+    const stat = STANDARD_STAT[item.slot];
+    if (!stat) return;
+    if (item.buffs[stat]) item.mainBuff = 1;
+    else {
+      item.magicBuff = 1;
+      item.magicBuffStat = stat;
+    }
+    addBuff(item, stat, stat === 'life' ? 2 : 1);
+    this.nameItem(item);
+  };
+
   P.givePlusPoints = function (item, n) {
     if (item.kind !== 'equip') return;
     const weaponChance = n / (n + 1);

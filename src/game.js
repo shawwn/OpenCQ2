@@ -140,30 +140,31 @@ export class Game {
     p.equip = {};
     p.spells = new Array(SPELL_SLOTS).fill(null);
     p.belt = new Array(BELT_SLOTS).fill(null);
-    // perks: x removes a starting item, + adds and equips, plain adds
-    let startItems = cls.items.slice();
+    // Class items first; '!' marks a locked spell.
+    const start = cls.items.map((raw) => ({ id: raw.replace(/^!/, ''), locked: raw.startsWith('!'), enchant: '' }));
+    // Perks, as the original's applyPerk: x removes a starting item, ! and & give a locked
+    // spell, + gives an item with the standard enchantment, * one with a magic one.
     const perkRows = perks.map((id) => db.perks.find((r) => r.ID === id)).filter(Boolean);
     for (const pk of perkRows) {
+      p.gold += pk.ExtraGold || 0;
       for (const raw of [pk.Item1, pk.Item2, pk.Item3].filter(Boolean)) {
-        if (raw.startsWith('x')) {
-          const id = raw.slice(1);
-          startItems = startItems.filter((s) => s.replace(/^!/, '') !== id && !(id === 'FANCY_HAT' && s.startsWith('FANCY_HAT')));
-        } else {
-          const id = raw.replace(/^\+/, '');
-          const isSpell = db.spellsById.has(id) && !db.potionsById.has(id);
-          startItems.push(isSpell ? '!' + id : id);
-        }
+        const c = raw[0];
+        const id = '!&+*x'.includes(c) ? raw.slice(1) : raw;
+        if (c === 'x') {
+          const k = start.findIndex((e) => e.id === id || (id === 'FANCY_HAT' && e.id.startsWith('FANCY_HAT')));
+          if (k >= 0) start.splice(k, 1);
+        } else start.push({ id, locked: c === '!' || c === '&', enchant: c === '+' || c === '*' ? c : '' });
       }
       for (const [b, v] of [[pk.Buff1, pk.Buff1Val], [pk.Buff2, pk.Buff2Val], [pk.Buff3, pk.Buff3Val]]) if (b) p.intrinsic[b] = (p.intrinsic[b] || 0) + v;
     }
     p.perks = perkRows.map((r) => r.ID);
-    for (let raw of startItems) {
-      const innate = raw.startsWith('!');
-      const id = raw.replace(/^!/, '');
-      let item = this.makeItem(id === 'FANCY_HAT' ? (female ? 'FANCY_HAT_F' : 'FANCY_HAT_M') : id, 1);
+    for (const e of start) {
+      let item = this.makeItem(e.id === 'FANCY_HAT' ? (female ? 'FANCY_HAT_F' : 'FANCY_HAT_M') : e.id, 1);
       if (!item) continue;
+      if (e.enchant === '+') this.enchantItemStandard(item);
+      else if (e.enchant === '*') this.enchantItem(item, false, 1);
       if (item.kind === 'spell') {
-        item.spell.locked = innate;
+        item.spell.locked = e.locked;
         this.learnSpell(p, item.spell);
       } else if (item.kind === 'equip') p.equip[item.slot] = item;
       else this.addToBelt(p, item);
