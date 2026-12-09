@@ -889,14 +889,14 @@ export class Game {
       const o = this.actorAt(x, y);
       if (o) {
         if (px === 0 && py === 0) return false; // an adjacent one: the usual bump
-        // as the original: the leap strikes whatever it lands beside (its
-        // attackOther checks no sides), ally or merchant alike
+        // it leaps at anyone, but strikes only enemies (the original would
+        // strike allies too; kept to enemies by request)
         p.x += px;
         p.y += py;
         this.events.push({ type: 'step' });
         if (p.buff('windrunning') > 0 && this.activateWindrunner) this.activateWindrunner(p);
         this.updateFov();
-        this.attack(p, o);
+        if (this.hostile(p, o) && this.canAttack(p, o)) this.attack(p, o);
         if (p.alive && !(p.buff('flight') > 0) && m.drop && m.drop[m.i(p.x, p.y)]) this.fallToDeath(p);
         return true;
       }
