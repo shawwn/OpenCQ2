@@ -11,6 +11,7 @@ import { installLoot } from './loot.js';
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const AP_TURN = 60;
 const BASE_STATS = ['attack', 'defense', 'speed', 'stealth', 'intelligence', 'faith', 'spellResist'];
+const compoundPct = (x) => Math.floor((100 * x) / (100 + x));
 const NEG_STATUS = new Set(['sleep', 'charm', 'fear', 'paralysis', 'blind', 'daze', 'poison', 'bleed', 'polymorph']);
 
 let nextId = 1;
@@ -40,12 +41,17 @@ export class Actor {
   }
   buff(stat) {
     let v = this.intrinsic[stat] || 0;
-    for (const t of this.timers) if (t.buffs[stat]) v += t.buffs[stat];
+    let scale = 1;
+    if (this.kind === 'player' && stat !== 'metabolic') scale += this.buff('metabolic');
+    for (const t of this.timers) if (t.buffs[stat]) v += scale * t.buffs[stat];
     if (this.equip) for (const s of EQUIP_SLOTS) {
       const it = this.equip[s];
       if (it && it.buffs[stat]) v += it.buffs[stat];
     }
     if (this.talentBuffs && this.talentBuffs[stat]) v += this.talentBuffs[stat];
+    // standing in bushes: harder to see, easier to hit
+    const w = Actor.world;
+    if (w && w.map && (stat === 'defense' || stat === 'stealth') && w.map.get(this.x, this.y) === 'bush') v += stat === 'defense' ? -2 : 2;
     return v;
   }
   stat(s) {
@@ -67,6 +73,7 @@ export class Actor {
 
 export class Game {
   constructor(db) {
+    Actor.world = this;
     this.db = db;
     this.events = [];
     this.log = [];
@@ -781,14 +788,23 @@ export class Game {
   }
 
   healPct(a, pct) {
-    const amt = Math.max(1, Math.round(a.totalMaxHp * pct));
-    this.heal(a, amt);
+    this.heal(a, Math.ceil(pct * a.totalMaxHp));
   }
-  heal(a, amt) {
+  heal(a, amt, quiet) {
     const before = a.hp;
     a.hp = Math.min(a.maxHp, a.hp + amt);
     const got = a.hp - before;
-    if (got > 0) this.float(a, '+' + got, '#7dff7d');
+    if (got > 0 && !quiet) this.float(a, '+' + got, '#7dff7d');
+    if (a.isPlayer) {
+      this.updateMinHp(a);
+      if (this.dog && this.dog.alive) this.heal(this.dog, amt, quiet);
+    }
+  }
+
+  // While healthy, a hit can't take the player below a random floor (Easy/Normal).
+  updateMinHp(p) {
+    if (p.totalHp >= 0.5 * p.totalMaxHp) p.minHp = 1 + Math.floor(R.next() * Math.max(1, Math.floor(0.25 * p.totalMaxHp)));
+    else p.minHp = 0;
   }
 
   // ---------- turn loop ----------
@@ -857,27 +873,53 @@ export class Game {
 
   startOfTurn(a) {
     const dt = AP_TURN / a.speedEff();
+    if (a.isPlayer) a.hasDodged = false;
+    const frozen = this.player.has('freeze_time');
     for (let k = a.timers.length - 1; k >= 0; k--) {
       const t = a.timers[k];
-      if (t.permanent) continue;
-      t.ticks -= dt;
-      if (t.buffs.poison && !a.has('antivenom')) this.damage(null, a, Math.max(1, -t.buffs.poison), { kind: 'poison' });
-      if (t.buffs.bleed) this.damage(null, a, Math.max(1, -t.buffs.bleed), { kind: 'bleed' });
-      if (!a.alive) return;
-      if (t.ticks <= 0) {
+      if (!t) continue;
+      if (frozen && !a.isPlayer && !t.buffs.freeze_time) continue;
+      if (!t.permanent) t.ticks -= dt;
+      if (!t.permanent && t.ticks <= 0) {
         a.timers.splice(k, 1);
         if (t.onEnd) t.onEnd(a);
         if (a.isPlayer && t.name) this.float(a, t.name + ' ends', '#aaa');
-      }
+      } else this.ongoing(a, t);
+      if (!a.alive) return;
     }
     this.chargeSpells(a);
+  }
+
+  // Per-turn effects of a running timer: poison, bleeding, burning.
+  ongoing(a, t) {
+    if (t.buffs.poison && a.has('antivenom')) {
+      this.removeStat(a, 'poison');
+      return;
+    }
+    const scale = a.isPlayer ? 1 + a.buff('metabolic') : 1;
+    for (const [stat, v0] of Object.entries(t.buffs)) {
+      if (!['poison', 'fire', 'bleed', 'vampiric'].includes(stat) || a.has('invincible')) continue;
+      let dmg = -v0 * scale;
+      let hits = true;
+      if (stat === 'poison') hits = R.next() < 0.5;
+      else if (stat === 'vampiric') hits = R.next() < 0.17;
+      else if (stat === 'bleed') {
+        const r = R.next();
+        if (r < 0.33) hits = false;
+        else if (r > 0.67) dmg *= 2;
+      }
+      if (hits && dmg > 0) this.damage(t.source || null, a, dmg, { ongoing: true, kind: stat });
+      if (!a.alive) return;
+    }
   }
 
   chargeSpells(a) {
     const intF = statFactor(a.stat('intelligence'));
     const faiF = statFactor(a.stat('faith'));
+    const classicist = a.isPlayer && a.buff('classicist') > 0;
     for (const s of a.spells) {
       if (!s) continue;
+      if (classicist && s.unholy && !s.holy) continue;
       let pts = 0;
       switch (s.chargeStat) {
         case 'none': pts = AP_TURN; break;
@@ -887,18 +929,22 @@ export class Game {
         case 'speed': pts = 6 * a.speedEff(); break;
         case 'intelligence': pts = 6 * intF; break;
         case 'faith': pts = 6 * faiF; break;
-        case 'rest': pts = a.justActed ? 0 : AP_TURN; break;
-        default: pts = 0; // xp, hits, pain charge elsewhere
+        case 'hits': pts = a.justDidDamage ? 100 : 0; break;
+        default: pts = 0; // xp and pain charge elsewhere
       }
-      if (s.id === 'BOW') pts *= 7 / (7 - Math.min(4, a.buff('bowDamage')));
-      // a buff spell does not charge while its effect is still running
-      if (s.target === 0 && s.chargeStat !== 'xp' && a.timers.some((t) => t.spellId === s.id)) pts = 0;
+      // self buffs don't charge while their effect is running
+      if (s.chargeStat !== 'xp' && [0, 4, 7].includes(s.target) && a.timers.some((t) => t.spellId === s.id)) pts = 0;
+      if (s.id === 'ENSLAVE' && this.mobs.some((m) => m.alive && m.has('enslave'))) pts = 0;
+      else if (s.id === 'BOW') pts *= (7 / (7 - Math.min(4, a.buff('bowDamage')))) * ((100 + a.buff('bow_speed')) / 100);
+      else if (s.id === 'PISTOL') pts *= (100 + a.buff('gun_reload')) / 100;
+      else if (s.id === 'SHADOW_MASTERY') pts *= (100 + a.buff('shadowFaster')) / 100;
+      else if (s.id === 'BERSERK' || s.id === 'FRENZY') pts *= (100 + a.buff('berserk_speed')) / 100;
       if (s.holy && s.unholy) pts *= (faiF + intF) / 20;
       else if (s.holy) pts *= faiF / 10;
       else if (s.unholy) pts *= intF / 10;
-      s.points = Math.min(s.required, s.points + pts);
+      s.points = Math.max(0, Math.min(s.required * 2, s.points + pts));
     }
-    a.justActed = false;
+    a.justDidDamage = false;
   }
 
   chargeOnHit(a, kind, amount) {
@@ -910,115 +956,271 @@ export class Game {
   }
 
   // ---------- combat ----------
+  // Melee attack, following the original rules. opts.autoHit: cannot miss
+  // (and counts as a sneak attack on unaware monsters); opts.forceCrit.
   attack(att, def, opts = {}) {
     if (!att.alive || !def.alive) return false;
     att.justActed = true;
     if (def.x !== att.x) att.facing = Math.sign(def.x - att.x);
-    let atk = att.stat('attack');
+    const p = this.player;
+    let forced = !!opts.autoHit;
+    const atk = att.stat('attack');
     let dfn = def.stat('defense');
     let sneak = false;
     if (att.has('invisible')) {
+      dfn = 0;
       sneak = true;
       this.breakInvisible(att);
-    } else if ((att.isPlayer || att.kind === 'dog' || opts.forceSneak) && def.kind === 'mob' && def.aware <= 0) sneak = true;
-    if (sneak) dfn = 0;
-    let auto = opts.autoHit || sneak || def.has('sleep') || def.has('paralysis');
-    if (att.has('preventBlock') || def.has('preventBlock')) auto = true;
-    if (def.kind === 'mob' && def.aware < def.maxAware) this.alert(def, att);
-    const rnd = () => R.next();
-    if (def.has('invincible') || !(auto || rnd() * 100 < hitChance(atk, dfn))) {
-      this.float(def, 'miss', '#bbb');
-      this.events.push({ type: 'miss', a: att, d: def });
-      if (att.isPlayer) this.chargeOnHit(att, 'miss', 0);
-      return false;
+    } else if ((att.isPlayer || forced) && def.kind === 'mob' && def.aware <= 0) {
+      dfn = 0;
+      sneak = true;
     }
-    let mult = 1 + att.buff('damageMultiplier') / 100;
-    if (sneak) mult += 0.5 + (att.has('sneakWeapon') ? 1 : 0);
-    const crit = opts.forceCrit || (!sneak && rnd() * 100 < critChance(atk, dfn) + att.buff('criticalHit'));
-    if (crit) mult += 0.5 + (att.has('heavyWeapon') ? 0.5 : 0);
-    let lo, hi;
-    const w = att.equip && att.equip.WEAPON;
-    if (w && w.dmax > 0) {
-      lo = w.dmin;
-      hi = w.dmax;
-      if (att.equip.GLOVES && att.equip.GLOVES.dmax) {
-        lo += att.equip.GLOVES.dmin;
-        hi += att.equip.GLOVES.dmax;
-      }
-    } else {
-      lo = att.damageMin;
-      hi = att.damageMax;
-      if (att.equip) for (const s of EQUIP_SLOTS) {
-        const it = att.equip[s];
-        if (it && s !== 'WEAPON' && it.dmax) {
-          lo += it.dmin;
-          hi += it.dmax;
+    // you cannot strike what you have not noticed, or cannot see
+    if (def.has('invisible') || (att.kind === 'mob' && att.aware <= 0 && !forced)) {
+      if (forced) this.breakInvisible(def);
+      else if (!def.isPlayer) {
+        this.breakInvisible(def);
+        if (att.isPlayer) this.float(def, 'bump', '#bbb');
+        return false;
+      } else {
+        if (def.timers.some((t) => t.buffs.invisible && t.ticks === t.total)) return false;
+        if (att.kind === 'mob') {
+          if (100 * R.next() < hitChance(atk + 5, dfn)) {
+            this.breakInvisible(def);
+            this.float(def, 'bumped', '#bbb');
+            this.alert(att, def);
+          }
+          return false;
         }
       }
+    }
+    if (def.has('sleep') || def.has('paralysis')) forced = true;
+    if (att.has('preventBlock') || def.has('preventBlock')) forced = true;
+    let missed = true;
+    let dmg = 0;
+    if ((forced || sneak || 100 * R.next() < hitChance(atk, dfn)) && !def.has('invincible')) {
+      let mult = 1 + att.buff('damageMultiplier');
+      const sneakDaze = att.buff('sneak_daze');
+      if (sneak && !sneakDaze) {
+        mult += 0.5;
+        if (att.has('sneakWeapon')) mult += 1;
+      }
+      const critBuff = att.buff('criticalHit');
+      let spit = 0;
       if (att.isPlayer) {
-        const u = att.buff('unarmedDamage');
-        lo += u;
-        hi += u;
+        spit = att.buff('spitting_blood');
+        if (att.totalHp > 0.5 * att.totalMaxHp) spit = 0;
       }
-      if (att.kind === 'dog') {
-        const dd = this.player.buff('dogDamage');
-        lo += lo * dd;
-        hi += hi * dd;
+      const roll = 100 * R.next();
+      const cc = critChance(atk, dfn) + critBuff;
+      let crit = !!opts.forceCrit || (!sneak && roll < cc);
+      if (!crit && !sneak && roll < cc + spit) {
+        this.addTimer(def, { name: 'Blinded', ticks: Math.floor(25 + R.next() * 25), buffs: { blind: 1 } });
+        crit = true;
+      }
+      if (crit) {
+        mult += 0.5;
+        if (att.has('heavyWeapon')) mult += 0.5;
+      }
+      // damage range: everything equipped, plus natural damage when unarmed
+      let lo = 0, hi = 0;
+      if (att.equip) for (const sl of EQUIP_SLOTS) {
+        const it = att.equip[sl];
+        if (it) {
+          lo += it.dmin || 0;
+          hi += it.dmax || 0;
+        }
+      }
+      if (!(att.equip && att.equip.WEAPON)) {
+        let bmin = att.damageMin, bmax = att.damageMax;
+        if (att.kind === 'dog') {
+          const dd = (p.talentBuffs && p.talentBuffs.dogDamage) || 0;
+          lo += bmin * dd;
+          hi += bmax * dd;
+        }
+        if (att.isPlayer) {
+          const u = (att.talentBuffs.unarmedDamage || 0) + (att.intrinsic.unarmedDamage || 0);
+          if (u > 3) {
+            bmin = Math.round((bmin + 3) * Math.pow(1.25, u - 3));
+            bmax = Math.round((bmax + 3 + 0.3) * Math.pow(1.25, u - 3));
+          } else {
+            bmin += u;
+            bmax += u;
+          }
+        }
+        lo += bmin;
+        hi += bmax;
+      }
+      const minB = att.buff('minDamage');
+      if (minB > 0) {
+        lo += minB;
+        while (lo > hi) {
+          lo--;
+          hi++;
+        }
+      }
+      const flat = att.buff('damage');
+      if (flat > 0) {
+        lo += flat;
+        hi += flat;
+      }
+      if (opts.bonus) {
+        lo += opts.bonus;
+        hi += opts.bonus;
+      }
+      if ((sneak || crit) && att.has('flurry') && def.has('flurry_effect')) mult *= 2;
+      if (att.has('sneakWeapon')) mult *= (100 + att.buff('sneak_damage')) / 100;
+      if (def.buff('reduceDamage') > 0) mult *= (100 - def.buff('reduceDamage')) / 100;
+      if (def.has('frenzyResistFlag')) mult *= (100 - compoundPct(def.buff('frenzyResist'))) / 100;
+      dmg = biasedRange(Math.floor(lo * mult), Math.floor(hi * mult), 2, () => R.next());
+      if (dmg > 0 && def.isPlayer) {
+        if (def.hasDodged) dmg = 0;
+        else if (100 * R.next() < def.buff('dodge_reflex')) {
+          const sides = att.x === def.x ? [[def.x - 1, def.y], [def.x + 1, def.y]] : [[def.x, def.y - 1], [def.x, def.y + 1]];
+          if (R.next() < 0.5) sides.reverse();
+          const spot = sides.find(([x, y]) => this.map.passable(x, y) && !this.actorAt(x, y));
+          if (spot) {
+            [def.x, def.y] = spot;
+            def.hasDodged = true;
+            dmg = 0;
+            this.float(def, 'dodge', '#9cf');
+          }
+        }
+        if (dmg >= def.totalHp && def.buff('charm_protect') > 0) {
+          dmg = 0;
+          for (const sl of EQUIP_SLOTS) if (def.equip[sl] && def.equip[sl].buffs.charm_protect) {
+            this.float(def, def.equip[sl].name + ' shatters!', '#ff9ad5');
+            delete def.equip[sl];
+          }
+        }
+      }
+      if (dmg > 0) {
+        missed = false;
+        att.justDidDamage = true;
+        def.hp -= dmg;
+        let total = def.totalHp;
+        if (this.diff.protect && def.isPlayer) {
+          if (def.minHp && total < def.minHp) {
+            def.hp += def.minHp - total;
+            total = def.minHp;
+          }
+          if (total <= 0 && total + dmg > 1 && sneak) {
+            def.hp = 1 - def.buff('life');
+            total = 1;
+          }
+        }
+        this.events.push({ type: 'hit', a: att, d: def, crit, sneak, dmg });
+        this.float(def, (crit ? 'crit ' : '') + dmg, def.isPlayer || def.kind === 'dog' ? '#ff6060' : crit ? '#ffcf3a' : '#fff');
+        if (total > 0) {
+          this.injure(att, def, dmg, false);
+          if (critBuff > 0) att.timers = att.timers.filter((t) => !t.buffs.criticalHit);
+          if (sneak && sneakDaze > 0) this.addTimer(def, { name: 'Dazed', ticks: Math.floor((0.35 + 0.65 * R.next()) * sneakDaze), buffs: { daze: 1 } });
+          const poly = att.buff('polyStrike'), bleed = att.buff('bleedStrike'), pois = att.buff('poisonStrike');
+          if (poly > 0 && R.int(0, 99) < poly && def.kind === 'mob' && !def.isBoss) this.polymorph(def, Math.floor(30 + 40 * R.next()));
+          if (bleed > 0 && R.int(0, 99) < bleed) {
+            this.removeStat(def, 'bleed');
+            this.addTimer(def, { name: 'Bleeding', ticks: Math.floor(6 * (1 / def.speedEff() + (5 + 5 * R.next()))), buffs: { bleed: -1 }, source: att });
+          }
+          if (pois > 0 && R.int(0, 99) < pois) {
+            this.removeStat(def, 'poison');
+            this.addTimer(def, { name: 'Poisoned', ticks: Math.floor(6 * (1 / def.speedEff() + (6 + 6 * R.next()))), buffs: { poison: -1 }, source: att });
+          }
+          if ((sneak || crit) && att.has('flurry')) {
+            const ft = def.timers.find((t) => t.buffs.flurry_effect);
+            if (ft) ft.ticks = ft.total;
+            else this.addTimer(def, { name: 'Flurry', ticks: R.int(65, 85), buffs: { defense: -4, flurry_effect: 1 } });
+          }
+        } else {
+          if (att.isPlayer && att.has('wrathsong')) this.wrathsongKill(att);
+          this.kill(att, def);
+        }
+        const leech = att.buff('lifeLeech');
+        if (leech > 0) {
+          const amt = ((dmg + def.totalHp) * leech) / 100;
+          const whole = Math.floor(amt);
+          this.heal(att, whole + (R.next() < amt - whole ? 1 : 0));
+        }
+        const thorns = def.buff('thorns');
+        if (thorns > 0 && !att.has('invincible') && att.alive) {
+          this.damage(def, att, biasedRange(Math.floor(0.5 * thorns), Math.ceil(1.5 * thorns), 2, () => R.next()), { kind: 'thorns' });
+        }
       }
     }
-    const minB = att.buff('minDamage');
-    if (minB > 0) {
-      lo += minB;
-      while (lo > hi) {
-        lo--;
-        hi++;
-      }
-    }
-    const flat = att.buff('damage');
-    lo += flat;
-    hi += flat;
-    if (opts.bonus) {
-      lo += opts.bonus;
-      hi += opts.bonus;
-    }
-    let dmg = biasedRange(Math.floor(lo * mult), Math.floor(hi * mult), 2, rnd);
-    if (def.buff('reduceDamage') > 0) dmg = Math.floor(dmg * (100 - def.buff('reduceDamage')) / 100);
-    if (dmg <= 0) {
-      this.float(def, 'blocked', '#bbb');
-      this.events.push({ type: 'block', a: att, d: def });
-      return true;
-    }
-    this.events.push({ type: 'hit', a: att, d: def, crit, sneak, dmg });
-    this.chargeOnHit(att, 'hits', 0);
-    this.damage(att, def, dmg, { crit, sneak });
-    if (def.alive) {
-      const ps = att.buff('poisonStrike');
-      if (ps > 0 && R.int(0, 99) < ps) this.addTimer(def, { name: 'Poisoned', ticks: 6 * R.int(6, 12), buffs: { poison: -1 } });
-      const bs = att.buff('bleedStrike');
-      if (bs > 0 && R.int(0, 99) < bs) this.addTimer(def, { name: 'Bleeding', ticks: 6 * R.int(5, 10), buffs: { bleed: -1 } });
-      const ft = def.buff('faith_thorns') + def.buff('thorns');
-      if (ft > 0 && this.distance(att, def) < 1.5) this.damage(def, att, Math.max(1, Math.round(ft * statFactor(def.stat('faith')) / 10)), { kind: 'thorns' });
-      const leech = att.buff('lifeLeech');
-      if (leech > 0) this.heal(att, Math.max(1, Math.round(dmg * leech / 100)));
+    // noticing: a monster that attacks or gets attacked becomes aware
+    if (att.kind === 'mob' && this.factionOf(def) === 'player' && att.aware <= 0 && !def.has('invisible')) this.alert(att, def);
+    if (def.kind === 'mob' && def.alive && this.factionOf(att) === 'player' && def.aware <= 0) this.alert(def, att);
+    if (missed) {
+      this.events.push({ type: dmg === 0 && !def.has('invincible') ? 'miss' : 'block', a: att, d: def });
+      this.float(def, 'miss', '#bbb');
+      return false;
     }
     return true;
   }
 
+  wrathsongKill(p) {
+    const t = p.timers.find((x) => x.buffs.wrathsong);
+    if (t) {
+      const d = t.buffs.damage || 0;
+      t.buffs.damage = d + 1;
+      t.buffs.stealth = -((d + 1) >> 1);
+      t.ticks = Math.min(t.total, t.ticks + (t.total * 0.9) / (d + 1));
+    } else this.addTimer(p, { name: 'Wrathsong', ticks: 180, buffs: { damage: 1, wrathsong: 1 } });
+  }
+
+  // Direct damage from spells, poison, thorns and the like.
   damage(src, a, dmg, opts = {}) {
-    if (!a.alive) return;
-    if (a.has('invincible')) return;
+    if (!a.alive) return false;
+    if (a.has('invincible')) return true;
     a.hp -= dmg;
     const color = a.isPlayer || a.kind === 'dog' ? '#ff6060' : opts.crit ? '#ffcf3a' : '#fff';
     this.float(a, (opts.crit ? 'crit ' : '') + dmg, color);
-    if (a.has('sleep')) this.removeStat(a, 'sleep');
-    this.chargeOnHit(a, 'pain', dmg * 2);
-    if (a.kind === 'mob' && src && a.aware < 1) this.alert(a, src);
-    if (a.totalHp <= 0) {
-      if (a.isPlayer && this.diff.protect && opts.sneak && a.totalHp + dmg > 1) {
-        a.hp = 1 - a.buff('life');
-        return;
+    if (a.totalHp > 0) {
+      this.injure(src, a, dmg, !!opts.ongoing);
+      if (a.kind === 'mob' && src && !opts.ongoing && a.aware < 1) this.alert(a, src);
+      return true;
+    }
+    this.kill(src, a);
+    return false;
+  }
+
+  // What getting hurt does: breaks fear and paralysis, charges pain spells,
+  // feeds enrage, and shortens sleep.
+  injure(src, a, dmg, ongoing) {
+    if (src && src.isPlayer) this.breakCharm(a);
+    if (!a.alive) return;
+    if (!ongoing) {
+      this.removeStat(a, 'fear');
+      this.removeStat(a, 'paralysis');
+      this.chargeOnHit(a, 'pain', dmg);
+      const enrage = a.buff('enrage');
+      if (enrage > 0) {
+        let raging = false;
+        for (const t of a.timers) if (t.spellId === 'BERSERK' || t.spellId === 'FRENZY') {
+          raging = true;
+          t.ticks = Math.min(t.total, t.ticks + 10 * enrage);
+        }
+        for (const s of a.spells) if (s && ['BERSERK', 'FRENZY', 'CHARGE', 'INTIMIDATE'].includes(s.id)) {
+          const add = raging && (s.id === 'BERSERK' || s.id === 'FRENZY') ? 0 : 150 * enrage;
+          s.points = Math.min(s.required, s.points + add);
+        }
       }
-      this.kill(src, a);
+      const frozen = this.player.has('freeze_time') && a !== this.player;
+      for (let k = a.timers.length - 1; k >= 0; k--) {
+        const t = a.timers[k];
+        if (!t.buffs.sleep) continue;
+        t.ticks -= 8;
+        if (!frozen) {
+          if (t.ticks <= AP_TURN / a.speedEff()) a.timers.splice(k, 1);
+        } else t.ticks = Math.max(t.ticks, 1);
+      }
+    }
+  }
+
+  breakCharm(a) {
+    if (a.has('charm') && !a.has('permanentAlly')) {
+      this.removeStat(a, 'charm');
+      this.float(a, 'charm broken', '#ff9ad5');
+      if (a.kind === 'mob') this.alert(a, this.player);
     }
   }
 
@@ -1093,10 +1295,25 @@ export class Game {
   }
 
   addTimer(a, t) {
-    const timer = { name: t.name || '', ticks: t.ticks, total: t.ticks, buffs: { ...(t.buffs || {}) }, spellId: t.spellId, icon: t.icon, onEnd: t.onEnd };
+    const buffs = { ...(t.buffs || {}) };
+    if (buffs.poison && a.has('antivenom')) return null;
+    if (buffs.faith_thorns) {
+      delete buffs.faith_thorns;
+      buffs.thorns = Math.max(0, Math.floor((a.stat('faith') - 7) / 2));
+    }
+    let ticks = t.ticks;
+    if (a.isPlayer && buffs.daze) ticks = Math.floor((ticks * (100 - a.buff('daze_reduce'))) / 100);
+    const timer = { name: t.name || '', ticks, total: ticks, buffs, spellId: t.spellId, icon: t.icon, onEnd: t.onEnd, source: t.source, permanent: t.permanent };
     if (t.spellId) a.timers = a.timers.filter((x) => x.spellId !== t.spellId);
+    // a negative life buff doesn't reduce current health; keep at least 1 HP
+    if (buffs.life) {
+      if (buffs.life < 0) a.hp -= buffs.life;
+      const life = a.buff('life') + buffs.life;
+      if (a.hp <= -life) a.hp = -life + 1;
+      else if (a.hp > a.maxHp) a.hp = a.maxHp;
+    }
     a.timers.push(timer);
-    if (timer.buffs.charm && a.kind === 'mob') a.aware = a.maxAware;
+    if (buffs.charm && a.kind === 'mob') a.aware = a.maxAware;
     return timer;
   }
 
