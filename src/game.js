@@ -275,6 +275,9 @@ export class Game {
     const seed = (this.runSeed + index * 7919 + this.chapter * 104729) >>> 0;
     const map = generateLevel(row, seed, { noExit: isLast });
     this.map = map;
+    // as the original's goToNextLevel: permanent allies come along, healed in full
+    const allies = (this.mobs || []).filter((m) => m.alive && m.has('permanentAlly'));
+    for (const m of allies) this.healPct(m, 1);
     this.mobs = [];
     this.loot = [];
     this.vision = 8.2 * (row.Vision || 65) / 100;
@@ -282,7 +285,7 @@ export class Game {
     p.x = map.start[0];
     p.y = map.start[1];
     p.ap = AP_TURN;
-    p.timers = p.timers.filter((t) => t.permanent);
+    // buffs, their countdowns and spell charges all carry over, as in the original
     for (const s of p.spells) if (s) s.points = Math.max(s.points, 0);
     const lrng = new Rng(seed ^ 0x5bd1e995);
     this.lrng = lrng;
@@ -293,6 +296,10 @@ export class Game {
       if (this.hasPet(p)) this.resurrectDog(!!this.freshRun); // new run: full health; died earlier: half
     }
     this.populate(row, lrng, isLast);
+    for (const m of allies) {
+      this.placeAlly(m);
+      this.mobs.push(m);
+    }
     this.updateFov();
     this.events.push({ type: 'newLevel', title: this.db.str(row.Intro, ''), intro: row.Intro });
     this.freshRun = false;
