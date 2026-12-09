@@ -281,15 +281,24 @@ export class UI {
   // The score and how it was made (HighScoreRecord.calcScore).
   scoreTable(g, finished) {
     const s = g.scoreParts(finished);
+    const p = g.player;
     const row = (a, b) => h('tr', {}, h('td', {}, a), h('td', { class: 'num' }, b));
-    return h('table', { class: 'score' },
-      finished ? row(`Act complete (${s.areas} areas)`, s.base) : row(`${s.areas} areas cleared, ${s.explore}% of this one seen`, s.base),
-      row(`${g.killCount || 0} kills`, s.kills),
-      row(`${g.player.gold} gold`, s.gold),
-      row(`Time (${Math.floor(s.time / 6 / 60)}:${String(Math.floor(s.time / 6) % 60).padStart(2, '0')})`, -s.time),
-      row(`Difficulty${g.continueCount ? ` and ${g.continueCount} continue${g.continueCount > 1 ? 's' : ''}` : ''}`, '×' + s.mult.toFixed(2)),
-      h('tr', { class: 'total' }, h('td', {}, 'Score'), h('td', { class: 'num' }, s.total + ' pts')));
+    const diffMult = 1 + 0.5 * (g.difficulty || 0);
+    const contMult = Math.pow(0.9, g.continueCount || 0);
+    const mins = Math.floor(s.time / 6 / 60), secs = Math.floor(s.time / 6) % 60;
+    return h('div', {},
+      h('p', {}, `${p.name}, level ${p.level}, ${finished ? 'finished' : 'fell on'} ${g.levelTitle()} after ${g.turns} turns.`),
+      h('table', { class: 'score' },
+        row(`${s.areas} area${s.areas === 1 ? '' : 's'} cleared`, 5000 * s.areas),
+        finished ? row('Act complete', 10000) : row(`${s.explore}% of this area seen`, 50 * s.explore),
+        row(`${g.killCount || 0} kills`, s.kills),
+        row(`${p.gold} gold`, s.gold),
+        row(`Time (${mins}:${String(secs).padStart(2, '0')})`, -s.time),
+        row(`Difficulty: ${['Easy', 'Normal', 'Hard'][g.difficulty || 0] || ''}`, '×' + diffMult.toFixed(1)),
+        g.continueCount ? row(`${g.continueCount} continue${g.continueCount > 1 ? 's' : ''}`, '×' + contMult.toFixed(2)) : null,
+        h('tr', { class: 'total' }, h('td', {}, 'Score'), h('td', { class: 'num' }, s.total + ' pts'))));
   }
+
 
   // The whole game is saved after every action, so closing the page or
   // switching apps never loses progress.
@@ -367,7 +376,7 @@ export class UI {
     const sheet = it.kind === 'spell' ? 'spells' : 'items';
     return h('div', { class: 'card' + (it.legendary ? ' legendary' : '') },
       h('img', { src: this.atlas.iconUrl(sheet, it.sprite, 48) }),
-      h('div', {}, h('div', { class: 'name' }, it.name, compare ? h('span', { class: 'tag' }, compare) : null), ...lines.map((l) => h('div', { class: 'line' }, l))));
+      h('div', {}, h('div', { class: 'name' }, it.name + (it.count > 1 ? ` ×${it.count}` : ''), compare ? h('span', { class: 'tag' }, compare) : null), ...lines.map((l) => h('div', { class: 'line' }, l))));
   }
 
   statName(k) {
@@ -630,7 +639,6 @@ export class UI {
     const p = g.player;
     const box = h('div', { class: 'panel' },
       h('h2', {}, 'You have fallen'),
-      h('p', {}, `${p.name} reached level ${p.level} and fell on ${g.levelTitle()} after ${g.turns} turns and ${g.kills} kills.`),
       this.scoreTable(g, false),
       h('button', { class: 'big', onclick: () => this.doContinue() }, 'Continue'),
       h('p', { class: 'sub' }, 'Back at the start of this level, map forgotten. Each continue costs 10% of your score.'),

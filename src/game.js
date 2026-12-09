@@ -1706,6 +1706,7 @@ export class Game {
     if (def.has('sleep') || def.has('paralysis')) forced = true;
     if (att.has('preventBlock') || def.has('preventBlock')) forced = true;
     let missed = true;
+    const dazedTarget = def.has('sleep') || def.has('blind');
     let dmg = 0;
     if ((forced || sneak || 100 * R.next() < hitChance(atk, dfn)) && !def.has('invincible')) {
       let mult = 1 + att.buff('damageMultiplier');
@@ -1864,6 +1865,9 @@ export class Game {
     // noticing: a monster that attacks or gets attacked becomes aware
     if (att.kind === 'mob' && this.factionOf(def) === 'player' && att.aware <= 0 && !def.has('invisible')) this.alert(att, def, false);
     if (def.kind === 'mob' && def.alive && this.factionOf(att) === 'player' && def.aware <= 0) this.alert(def, att);
+    // a sneak attack, or a blow on a sleeping or blinded monster, knocks loose
+    // what it carries (a lieutenant's key, say) (CqActor.attackOther)
+    if (!missed && def.kind === 'mob' && def.alive && (sneak || dazedTarget)) this.forceDropItem(def, false);
     if (missed) {
       this.blockSparks(att, def);
       this.events.push({ type: dmg === 0 && !def.has('invincible') ? 'miss' : 'block', a: att, d: def });
