@@ -1263,7 +1263,15 @@ export class Game {
     for (const s of a.polySpells ? [...a.spells, ...a.polySpells] : a.spells) {
       if (!s) continue;
       if (classicist && s.unholy && !s.holy) continue;
-      let pts = 0;
+      const pts = this.chargeRate(a, s, intF, faiF);
+      s.points = Math.max(0, Math.min(s.required * 2, s.points + pts));
+    }
+    a.justDidDamage = false;
+  }
+
+  // Points a spell gains on one of its owner's turns (what chargeSpells adds).
+  chargeRate(a, s, intF = statFactor(a.stat('intelligence')), faiF = statFactor(a.stat('faith'))) {
+    let pts = 0;
       switch (s.chargeStat) {
         case 'none': pts = AP_TURN; break;
         case 'life': pts = 6 * Math.max(0, a.totalMaxHp); break;
@@ -1285,9 +1293,7 @@ export class Game {
       if (s.holy && s.unholy) pts *= (faiF + intF) / 20;
       else if (s.holy) pts *= faiF / 10;
       else if (s.unholy) pts *= intF / 10;
-      s.points = Math.max(0, Math.min(s.required * 2, s.points + pts));
-    }
-    a.justDidDamage = false;
+    return pts;
   }
 
   chargeOnHit(a, kind, amount) {

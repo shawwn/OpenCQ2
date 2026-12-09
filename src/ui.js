@@ -700,6 +700,16 @@ export class UI {
     lines.push(T === 0 ? 'Cast on yourself' : T === 2 ? `Target an empty spot within ${r.Range}` : T === 4 ? 'Target an adjacent enemy' : T === 5 ? `Target an ally within ${r.Range}` : `Range ${r.Range}`);
     if (s.magical) lines.push('Magical: can be resisted and dispelled');
     lines.push(`Charge: ${Math.min(100, Math.floor((100 * s.points) / s.required))}%` + (s.chargeStat && s.chargeStat !== 'none' ? ` (charges from ${this.statName(s.chargeStat)})` : ''));
+    // how many of your turns a full recharge takes at your current stats
+    if (['hits', 'pain', 'xp'].includes(s.chargeStat)) lines.push(s.chargeStat === 'hits' ? 'Recharges when you deal damage' : s.chargeStat === 'pain' ? 'Recharges as you take damage' : 'Recharges as you gain experience');
+    else if (g.player.spells.includes(s)) {
+      const rate = g.chargeRate(g.player, s);
+      if (rate > 0) {
+        const full = Math.ceil(s.required / rate);
+        const left = Math.max(0, Math.ceil((s.required - s.points) / rate));
+        lines.push(`Full recharge: ${full} turn${full === 1 ? '' : 's'}` + (left > 0 && left < full ? ` (${left} to go)` : ''));
+      } else lines.push('Not recharging right now');
+    }
     const box = h('div', { class: 'panel' },
       h('div', { class: 'card' }, h('img', { src: this.atlas.iconUrl('spells', s.sprite, 48) }), h('div', {}, h('div', { class: 'name' }, s.name), ...lines.map((l) => h('div', { class: 'line' }, l)))),
       h('button', { onclick: () => this.closeOverlay() }, 'Close'));
