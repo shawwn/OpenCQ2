@@ -91,7 +91,9 @@ export function installSpells(Game) {
     if (!this.map.inb(x, y)) return null;
     const a = this.actorAt(x, y);
     if (!this.visible(x, y)) return null;
-    if (!a && S.targetsEmptyTile && this.map.passable(x, y) && this.map.get(x, y) !== 'doorClosed') return { point: [x, y] };
+    // a flier may also blink out over open air (as GameUI's targeting)
+    const flyTo = S.effect === 'teleport' && p.buff('flight') > 0 && this.map.flyable(x, y);
+    if (!a && S.targetsEmptyTile && (this.map.passable(x, y) || flyTo) && this.map.get(x, y) !== 'doorClosed') return { point: [x, y] };
     if (a && (S.targetsOther || S.targetsArea)) {
       const seeInvis = p.buff('detectDanger') > 0 || this.hasSpy(this.spyGroup(a), 'seeInvisible');
       if ((a !== p || S.targetsArea) && (a.faction !== 'monster' || !a.has('invisible') || seeInvis)) return { victim: a };
@@ -751,17 +753,23 @@ export function installSpells(Game) {
   };
 
   // Knocks the target back; unless knockOnly, also strikes it.
+  // As the original: it flies back up to 1 + uppercut_knockback tiles, opening
+  // doors (a double door only for a minotaur), striking whatever stops it, or
+  // dropping to its death over open air; the striker steps into its place.
   P.uppercutTarget = function (user, t, forceCrit, knockOnly) {
     const tx = t.x, ty = t.y, dx = tx - user.x, dy = ty - user.y;
     let ex = tx, ey = ty;
     const n = 1 + user.buff('uppercut_knockback');
     let x = tx, y = ty;
-    for (let k = 0; k < n; k++) {
+    const m = this.map;
+    const isDoor = (i, j) => m.get(i, j) === 'doorClosed';
+    for (let k = 0; k < n && (m.passable(tx, ty) || m.get(tx, ty) === 'doorOpen'); k++) {
       x += dx;
       y += dy;
       const blocker = this.actorAt(x, y);
-      const tile = this.map.get(x, y);
-      const open = this.map.inb(x, y) && !blocker && (this.map.passable(x, y) || tile === 'doorClosed');
+      const tile = m.get(x, y);
+      const open = (this.canMoveTo(t, x, y, true) || tile === 'doorClosed') || this.lethalDropFor(t, x, y);
+      if (open && tile === 'doorClosed' && (isDoor(x - 1, y) || isDoor(x + 1, y) || isDoor(x, y - 1) || isDoor(x, y + 1)) && !String(t.mobId || t.sprite || '').toLowerCase().includes('minotaur')) break;
       if (!open) {
         if (blocker && blocker !== t) {
           const att = user;
@@ -780,6 +788,11 @@ export function installSpells(Game) {
     if (ex !== tx || ey !== ty) {
       t.x = ex;
       t.y = ey;
+      if (this.lethalDropFor(t, ex, ey)) this.fallToDeath(t);
+      if (!knockOnly) {
+        user.x = tx;
+        user.y = ty;
+      }
     }
     if (!knockOnly && t.alive) {
       t.bonusOrbRate = user.buff('orb_kill');
@@ -798,6 +811,8 @@ export function installSpells(Game) {
       // unarmed: throw the attacker over your shoulder
       [user.x, user.y, t.x, t.y] = [t.x, t.y, user.x, user.y];
       user.facing = Math.sign(t.x - user.x) || user.facing;
+      // thrown out over open air: it falls
+      if (this.lethalDropFor(t, t.x, t.y)) this.fallToDeath(t);
       this.float(user, 'Throw!', '#ed7a22');
     }
     this.attack(user, t, { autoHit: true });
@@ -1084,12 +1099,14 @@ export function installSpells(Game) {
       dx = 0;
       dy = dy > 0 ? 1 : -1;
     }
+    // the shot's recoil: a step back, even off an edge
     const nx = user.x - dx, ny = user.y - dy;
-    if (this.map.inb(nx, ny) && !this.map.isDoor(nx, ny) && this.map.passable(nx, ny) && !this.actorAt(nx, ny)) {
+    if (this.map.inb(nx, ny) && this.map.get(nx, ny) !== 'doorClosed' && (this.canMoveTo(user, nx, ny, true) || this.lethalDropFor(user, nx, ny))) {
       const l = this.lootAt(nx, ny);
       if (!l || l.kind !== 'chest') {
         user.x = nx;
         user.y = ny;
+        if (user.buff('flight') <= 0 && this.map.drop && this.map.drop[this.map.i(nx, ny)]) this.fallToDeath(user);
       }
     }
   };
@@ -1524,10 +1541,7 @@ export function installSpells(Game) {
         case 'flight':
           if (a.isPlayer && t.icon !== 'windrunners') this.updateWindrunner(a);
           if (!a.has('flight')) {
-            if (this.map.get(a.x, a.y) === 'chasm') {
-              a.hp = -1000;
-              this.kill(null, a);
-            }
+            if (this.map.noGround(a.x, a.y)) this.fallToDeath(a);
             announce = true;
           }
           break;
@@ -1593,7 +1607,7 @@ export function installSpells(Game) {
   P.breakWindrunner = function (p, track = true) {
     if (!p || !p.isPlayer) return;
     const k = p.timers.findIndex((t) => t.icon === 'windrunners');
-    if (k >= 0) p.timers.splice(k, 1);
+    if (k >= 0) this.applyTimerEffect(p, p.timers.splice(k, 1)[0], true);
     if (track) {
       p.lastLastTile = p.lastTile ? [...p.lastTile] : [p.x, p.y];
       p.lastTile = [p.x, p.y];

@@ -789,12 +789,42 @@ export class Game {
       this.bustChest(chest);
       return true;
     }
-    if (!this.map.passable(nx, ny)) return false;
+    if (!this.canMoveTo(p, nx, ny)) return false;
     p.x = nx;
     p.y = ny;
     this.events.push({ type: 'step' });
     this.afterPlayerStep();
     return true;
+  }
+
+  // The original's canMoveToTile: walkable ground, or for a flying player
+  // anything fliers can cross. With `noActor`, also no one standing there.
+  canMoveTo(a, x, y, noActor = false) {
+    const m = this.map;
+    if (!m.inb(x, y)) return false;
+    if (noActor && this.actorAt(x, y)) return false;
+    if (m.passable(x, y)) return true;
+    return !!a.isPlayer && a.buff('flight') > 0 && m.flyable(x, y);
+  }
+
+  // Lethal drops (isTileTraversableLethalDrop): open air over a pit, which
+  // knockbacks may push anyone but the dragon and the final boss into.
+  lethalDropFor(a, x, y) {
+    if (a.sprite === 'dragon_boss' || a.isFinal) return false;
+    const o = this.actorAt(x, y);
+    return this.map.lethalDrop(x, y) && (!o || o === a);
+  }
+
+  // Without flight over open air, down it goes.
+  fallCheck(a) {
+    if (!a.alive || a.buff('flight') > 0 || !this.map.noGround(a.x, a.y)) return false;
+    this.fallToDeath(a);
+    return true;
+  }
+  fallToDeath(a) {
+    a.hp = -1000;
+    a.fellToDeath = true;
+    this.kill(null, a);
   }
 
   // As the original: in the Labyrinth doors are locked. A double door (the

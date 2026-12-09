@@ -31,6 +31,22 @@ export class LevelMap {
     this.propBlocks = new Uint8Array(w * h);
     this.propView = new Uint16Array(w * h); // prop sight flags: 256 blocks, 512 partly, 32768 seen over when flying
     this.light = new Uint8Array(w * h); // the original's tile brightness, 0..255
+    this.fly = new Uint8Array(w * h); // the original's flag 32768: fliers may cross
+    this.drop = new Uint8Array(w * h); // flag 32: nothing below, a fall without flight
+  }
+  // Fliers can cross here.
+  flyable(x, y) {
+    return this.inb(x, y) && !!(this.fly && this.fly[this.i(x, y)]);
+  }
+  // No ground: the tile isn't walkable and has a drop below it.
+  noGround(x, y) {
+    if (!this.inb(x, y) || !this.drop) return false;
+    const k = this.i(x, y);
+    return !!this.drop[k] && !(this.walkTile ? this.walkTile[k] : this.passable(x, y));
+  }
+  // The original's isTileTraversableLethalDrop (without the actor test).
+  lethalDrop(x, y) {
+    return this.flyable(x, y) && !!this.drop[this.i(x, y)];
   }
   i(x, y) {
     return y * this.w + x;
