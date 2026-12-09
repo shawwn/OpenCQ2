@@ -93,7 +93,7 @@ export function installSpells(Game) {
     if (!this.visible(x, y)) return null;
     if (!a && S.targetsEmptyTile && this.map.passable(x, y) && this.map.get(x, y) !== 'doorClosed') return { point: [x, y] };
     if (a && (S.targetsOther || S.targetsArea)) {
-      const seeInvis = p.buff('detectDanger') > 0;
+      const seeInvis = p.buff('detectDanger') > 0 || this.hasSpy(this.spyGroup(a), 'seeInvisible');
       if ((a !== p || S.targetsArea) && (a.faction !== 'monster' || !a.has('invisible') || seeInvis)) return { victim: a };
     }
     return null;
@@ -655,8 +655,10 @@ export function installSpells(Game) {
       case 'calm_enemies':
         for (const o of this.mobs) {
           if (!o.alive || o.faction !== 'monster') continue;
-          if (o.isMerchant) this.makeCalm(o);
-          else if (o.aware > 0) o.aware = 0;
+          if (o.isMerchant) {
+            this.makeCalm(o);
+            if (this.merchantsAngered >= 2) this.merchantsAngered = 1;
+          } else if (o.aware > 0) o.aware = 0;
           this.removeTimer(o, 'fear');
           this.removeTimer(o, 'paralysis');
         }
@@ -938,23 +940,9 @@ export function installSpells(Game) {
     if (it) this.dropLoot({ x: t.x, y: t.y, kind: 'item', item: it }, true);
   };
 
-  P.makeHostile = function (m, quiet) {
-    this.breakCharm(m);
-    if (m.has('permanentAlly')) return;
-    if (!m.hostileMerchant && !quiet) {
-      m.aware = -1;
-      this.alert(m, this.player, true);
-    }
-    m.hostileMerchant = true;
-    m.isMerchant = false;
-    m.faction = 'monster';
-  };
 
-  P.makeCalm = function (m) {
-    if (m.has('permanentAlly')) return;
-    m.hostileMerchant = false;
-    m.faction = 'neutral';
-  };
+
+
 
   P.wrathOfGod = function (user, val) {
     const p = this.player;
@@ -1568,6 +1556,7 @@ export function installSpells(Game) {
   P.removeStat = P.removeTimer;
 
   P.breakInvisible = function (a) {
+    if (a.isMerchant && a.sneaking) a.sneaking = false;
     if (a.has('invisible')) this.removeTimer(a, 'invisible');
   };
 

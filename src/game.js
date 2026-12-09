@@ -10,6 +10,7 @@ import {
 import { computeFov, tileBrightness } from './fov.js';
 import { installLoot } from './loot.js';
 import { installSpells } from './spells.js';
+import { installMerchant } from './merchant.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const AP_TURN = 60;
@@ -43,6 +44,7 @@ export class Actor {
     return this.kind === 'player';
   }
   buff(stat) {
+    if (stat === 'invisible' && this.isMerchant && this.sneaking) return 1;
     let v = this.intrinsic[stat] || 0;
     let scale = 1;
     if (this.kind === 'player' && stat !== 'metabolic') scale += this.buff('metabolic');
@@ -97,6 +99,9 @@ export class Game {
     this.levelIndex = 0;
     this.runSeed = seed ?? ((Math.random() * 2 ** 31) >>> 0);
     this.resetLootState();
+    this.merchantsAngered = 0;
+    this.merchantsKilled = 0;
+    this.merchantDropMask = 0;
     this.turns = 0;
     this.kills = 0;
     this.shopChance = 0;
@@ -262,6 +267,8 @@ export class Game {
     this.levelIndex = index;
     const row = rows[index];
     this.plotRow = row;
+    // as the original's onNewLevel: merchants slowly forget past trouble
+    if (R.next() <= 0.025) this.merchantsAngered = (this.merchantsAngered || 0) > 1 ? 1 : 0;
     const isLast = index === rows.length - 1;
     const seed = (this.runSeed + index * 7919 + this.chapter * 104729) >>> 0;
     const map = generateLevel(row, seed, { noExit: isLast });
@@ -368,8 +375,7 @@ export class Game {
       const [x, y] = this.freeCellFar(rng, 5);
       const mer = this.spawnMob('Merchant', x, y, rng);
       if (mer) {
-        mer.faction = 'neutral';
-        mer.isMerchant = true;
+        this.initMerchant(mer);
         mer.stock = this.makeStock();
       }
     }
@@ -1066,8 +1072,10 @@ export class Game {
       // the thief's perk: take it, and the merchant turns on you
       this.makeHostile(merchant, false);
     } else {
-      if (p.gold < it.price) return false;
-      p.gold -= it.price;
+      const price = this.priceOf(it);
+      if (p.gold < price) return false;
+      p.gold -= price;
+      this.barkThanks(merchant);
     }
     merchant.stock.splice(idx, 1);
     this.prompt = null;
@@ -1494,6 +1502,8 @@ export class Game {
   // feeds enrage, and shortens sleep.
   injure(src, a, dmg, ongoing) {
     if (src && src.isPlayer) this.breakCharm(a);
+    // hurting a merchant (you or your allies) turns them against you
+    if (a.isMerchant && !ongoing && src && this.factionOf(src) === 'player' && !a.hostileMerchant) this.makeHostile(a, false);
     if (!a.alive) return;
     if (!ongoing) {
       this.removeStat(a, 'fear');
@@ -1548,6 +1558,14 @@ export class Game {
       return;
     }
     this.float(a, a.name + ' dies', '#ff9a9a');
+    if (a.isMerchant) {
+      this.merchantsKilled = (this.merchantsKilled || 0) + 1;
+      this.merchantDropLoot(a);
+      this.dropOrbsOnKill(a);
+      if (a.xpValue) this.gainXp(a.xpValue);
+      this.kills++;
+      return;
+    }
     if (a.faction === 'monster' || (src && this.factionOf(src) === 'player')) {
       this.kills++;
       if (a.xpValue) this.gainXp(a.xpValue);
@@ -1639,7 +1657,7 @@ export class Game {
     if (a.isPlayer) return true;
     if (a.kind === 'mob' && a.neverSeen) return false;
     if (b.kind === 'mob' && b.neverSeen) return false;
-    if (a.isMerchant || b.isMerchant) return false;
+    if (a.faction === 'neutral' || b.faction === 'neutral') return false;
     return this.factionOf(a) !== this.factionOf(b) || a.has('blind') || a.has('daze');
   }
 
@@ -1756,7 +1774,11 @@ export class Game {
   }
 
   mobTurn(m) {
-    if (m.isMerchant) return;
+    if (m.isMerchant) return this.merchantTurn(m);
+    return this.mobTurnCore(m);
+  }
+
+  mobTurnCore(m) {
     const p = this.player;
     m.lastSawTimer--;
     if (m.lastSaw && m.x === m.lastSaw[0] && m.y === m.lastSaw[1]) m.lastSawTimer = 0;
@@ -2633,6 +2655,7 @@ export class Game {
 
 installLoot(Game);
 installSpells(Game);
+installMerchant(Game);
 installSave(Game, { Actor, LevelMap, Rng }, TILESETS);
 Game.prototype.diffTable = DIFFICULTY;
 // after loading a save, new actors must not reuse saved ids

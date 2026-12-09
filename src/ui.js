@@ -395,7 +395,7 @@ export class UI {
             h('div', { class: 'shopitem' },
               this.itemCard(it, null, worn),
               it.kind === 'equip' ? (worn ? h('div', { class: 'worn' }, h('div', { class: 'wornlabel' }, 'Currently equipped'), this.itemCard(worn)) : h('div', { class: 'wornlabel' }, 'Nothing equipped in this slot')) : null),
-            h('button', { disabled: !usable || (!steal && p.gold < it.price) ? true : null, style: usable ? null : 'color:#e34e4e', onclick: () => { g.buy(mer, k); this.closeOverlay(); this.updateHud(); if (g.prompt && g.prompt.type === 'item') this.showItemPrompt(); else if (mer.isMerchant) this.showShop(mer); else g.prompt = null; } }, steal ? this.db.str('UI_STEAL', 'Steal!') : `${it.price}g`));
+            h('button', { disabled: !usable || (!steal && p.gold < g.priceOf(it)) ? true : null, style: usable ? null : 'color:#e34e4e', onclick: () => { g.buy(mer, k); this.closeOverlay(); this.updateHud(); if (g.prompt && g.prompt.type === 'item') this.showItemPrompt(); else if (mer.isMerchant) this.showShop(mer); else g.prompt = null; } }, steal ? this.db.str('UI_STEAL', 'Steal!') : `${g.priceOf(it)}g`));
         }),
         mer.stock.length ? null : h('p', {}, 'Sold out.'),
         h('button', { onclick: () => { g.prompt = null; this.closeOverlay(); } }, 'Leave'),

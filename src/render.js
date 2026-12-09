@@ -297,8 +297,15 @@ export class Renderer {
     const ctx = this.ctx;
     const flashAt = this.flashes.get(a);
     const flashing = flashAt && performance.now() - flashAt < 120;
+    // as the original: friends and merchants show faintly when invisible;
+    // invisible enemies stay hidden unless a spyglass insight lets you see them
     const invis = a.has('invisible');
-    const alpha = invis ? 0.45 : 1;
+    let alpha = 1;
+    if (invis && !a.isPlayer) {
+      if (a.faction !== 'monster') alpha = 0.67;
+      else if (game.hasSpy('', 'seeInvisible')) alpha = 0.4;
+      else return;
+    } else if (invis) alpha = 0.67;
     // shadow
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.beginPath();

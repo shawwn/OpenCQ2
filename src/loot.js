@@ -274,6 +274,19 @@ export function installLoot(Game) {
     return this.makeItem(id);
   };
 
+  // The original's CqSpellFactory.canDropSpell / removeSpell, on our spell pool.
+  P.canDropSpell = function (id) {
+    if (!this.spellPool || !this.spellPool.length) {
+      const it = this.randomSpellItem();
+      if (it) this.spellPool.push(it.id);
+    }
+    return !!this.spellPool && this.spellPool.includes(id);
+  };
+  P.removeSpellFromPool = function (id) {
+    if (!this.spellPool) return;
+    this.spellPool = this.spellPool.filter((s) => s !== id && !(id === 'SHADOW_MASTERY' && s === 'SHADOW_WALK'));
+  };
+
   P.goldDrop = function () {
     return 5 * Math.floor((15 + Math.floor(rand() * 40)) / 5);
   };
@@ -383,11 +396,15 @@ export function installLoot(Game) {
     const lv = Math.floor(Math.min(this.lootLevel(), 7));
     const stock = [];
     const potion = this.randomPotionOfLevel(lv + 1);
-    if (potion) stock.push(potion);
+    if (potion) {
+      potion.slotKey = 1;
+      stock.push(potion);
+    }
     const item2 = this.randomItemOfLevel(lv + 1);
     if (item2) {
       if (rand() < 0.4) this.enchantItem(item2, true, 0);
       else if (rand() < 0.7) this.enchantItem(item2, false, 1);
+      item2.slotKey = 2;
       stock.push(item2);
     }
     if (rand() < 0.5) {
@@ -398,11 +415,15 @@ export function installLoot(Game) {
         else if (rand() < 0.6) this.enchantItem(item3, false, 1);
         else if (rand() < 0.8) this.enchantItem(item3, true, 1);
         else this.enchantItem(item3, false, 2);
+        item3.slotKey = 3;
         stock.push(item3);
       }
     } else {
       const sp = this.randomSpellItem();
-      if (sp) stock.push(sp);
+      if (sp) {
+        sp.slotKey = 3;
+        stock.push(sp);
+      }
     }
     for (const it of stock) it.price = this.priceOf(it);
     return stock;
@@ -433,6 +454,8 @@ export function installLoot(Game) {
     const disc = this.player.buff('discount');
     if (disc > 0) price = Math.floor(price * (100 - Math.floor((100 * disc) / (100 + disc))) / 100);
     if (this.hasSpy('', 'merchant')) price = Math.floor(price * 0.8);
+    // word of trouble with merchants raises everyone's prices
+    if ((this.merchantsAngered || 0) > 0) price = Math.floor(price * 1.5);
     return price;
   };
 }
