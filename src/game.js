@@ -826,6 +826,7 @@ export class Game {
     const p = this.player;
     const nx = p.x + dx, ny = p.y + dy;
     if (dx) p.facing = dx;
+    if (p.buff('autoCharge') > 0 && this.autoCharge(dx, dy)) return true;
     const a = this.actorAt(nx, ny);
     if (a) {
       if (a.isMerchant && a.faction === 'neutral') {
@@ -871,6 +872,38 @@ export class Game {
     this.events.push({ type: 'step' });
     this.afterPlayerStep();
     return true;
+  }
+
+  // Auto Charge (the Dash Dagger), as the original's player move: looking up
+  // to ten tiles ahead while they stay in sight, the first creature found
+  // further off is leapt at, landing beside it and striking. The leap is
+  // blocked only by the very first tile (a door, or no floor and no air).
+  autoCharge(dx, dy) {
+    const p = this.player, m = this.map;
+    const fx = p.x + dx, fy = p.y + dy;
+    let px = 0, py = 0;
+    for (let k = 0; k < 10; k++) {
+      const ox = px + dx, oy = py + dy;
+      const x = p.x + ox, y = p.y + oy;
+      if (!m.inb(x, y) || !this.visible(x, y)) return false;
+      const o = this.actorAt(x, y);
+      if (o) {
+        if (px === 0 && py === 0) return false; // an adjacent one: the usual bump
+        if (!this.hostile(p, o) || !this.canAttack(p, o)) return false;
+        p.x += px;
+        p.y += py;
+        this.events.push({ type: 'step' });
+        if (p.buff('windrunning') > 0 && this.activateWindrunner) this.activateWindrunner(p);
+        this.updateFov();
+        this.attack(p, o);
+        if (p.alive && !(p.buff('flight') > 0) && m.drop && m.drop[m.i(p.x, p.y)]) this.fallToDeath(p);
+        return true;
+      }
+      if (m.get(fx, fy) === 'doorClosed' || m.isDoor(fx, fy) && m.get(fx, fy) === 'doorClosed' || (!m.passable(fx, fy) && !m.flyable(fx, fy))) return false;
+      px = ox;
+      py = oy;
+    }
+    return false;
   }
 
   // The original's canMoveToTile: walkable ground, or for a flying player
