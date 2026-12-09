@@ -31,6 +31,10 @@ spells). Written from scratch to behave the same; no original code is copied.
   from the first) with the Town, Forest and TownFort scripts. Tested over
   many seeds: a few restarts at most, under 65 ms each.
 
+- `src/levelgen/props.js`: every prop set (Academy, City, Default, Keep,
+  Mountain, Palace, Town1, Town2) with the original's slot layout and even
+  random pick.
+
 Not wired into the game yet; `src/mapgen.js` is still what runs.
 
 ## Next
@@ -40,7 +44,6 @@ Not wired into the game yet; `src/mapgen.js` is still what runs.
    furniture and doors, portals.
 2. The staged scripts for every level type (Act 1 first: Town, Forest,
    TownFort, Dungeon, Labyrinth), including the restart-on-failure rule.
-3. Prop tables for every propset (only Town1 exists today).
 4. Level setup from the generator output: start on the entrance tiles, exit
    on the stairs row, generator spawns, merchant, special packs, random packs,
    loot carriers, chests on room tiles with the original spacing, spells.
