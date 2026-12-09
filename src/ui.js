@@ -359,8 +359,19 @@ export class UI {
         return h('button', { class: 'slot', disabled: locked ? true : null, onclick: () => { g.resolveItem('take', k); done(); } },
           s ? h('img', { src: this.atlas.iconUrl(it.kind === 'spell' ? 'spells' : 'items', s.sprite, 32) }) : '+', h('small', {}, s ? s.name : 'empty'));
       })));
+      const usable = it.kind === 'potion' && it.row.Target !== 7;
       put(box, h('div', { class: 'row' },
         h('button', { onclick: () => { g.prompt = null; done(); } }, 'Leave'),
+        usable ? h('button', { class: 'big', onclick: () => {
+          const loot = pr.loot;
+          g.prompt = null;
+          done();
+          if (g.srcTargetKind(g.srcFromItem(it)) === 'self') this.doCmd({ type: 'useLoot', loot });
+          else {
+            this.mode = { type: 'useLoot', loot, hint: `${it.name}: tap a target` };
+            this.updateHud();
+          }
+        } }, 'Use') : null,
         h('button', { onclick: () => { g.resolveItem('sell'); done(); } }, `Sell +${sellPrice}g`)));
     }
     this.openOverlay(box, false);
@@ -853,6 +864,7 @@ export class UI {
     if (this.mode && this.mode.type === 'inspect') return this.inspect(x, y, true);
     if (this.mode) {
       if (this.mode.type === 'cast') this.doCmd({ type: 'cast', slot: this.mode.slot, x, y }, true);
+      else if (this.mode.type === 'useLoot') this.doCmd({ type: 'useLoot', loot: this.mode.loot, x, y }, true);
       else this.doCmd({ type: 'use', slot: this.mode.slot, x, y }, true);
       return;
     }

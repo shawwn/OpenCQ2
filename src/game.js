@@ -656,6 +656,7 @@ export class Game {
       this.pickupHere(true);
     } else if (cmd.type === 'cast') used = this.playerCast(cmd.slot, cmd.x, cmd.y);
     else if (cmd.type === 'use') used = this.playerUse(cmd.slot, cmd.x, cmd.y);
+    else if (cmd.type === 'useLoot') used = this.playerUseLoot(cmd.loot, cmd.x, cmd.y);
     else if (cmd.type === 'descend') used = this.tryDescend();
     if (used) this.endPlayerTurn();
     return used;
@@ -2563,6 +2564,19 @@ export class Game {
 
 
   // ---------- talents ----------
+  // As the original's found-consumable dialog: use a potion or scroll
+  // straight off the floor without taking it into the belt.
+  playerUseLoot(loot, x, y) {
+    const p = this.player;
+    if (!loot || !this.loot.includes(loot) || loot.x !== p.x || loot.y !== p.y) return false;
+    const it = loot.item;
+    if (!it || it.kind !== 'potion' || it.row.Target === 7) return false;
+    if (!this.playerActivate(this.srcFromItem(it), x, y)) return false;
+    if ((it.count || 1) > 1) it.count--;
+    else this.removeLoot(loot);
+    return true;
+  }
+
   talentList() {
     return (this.db.talents.get(this.player.classId) || []).slice().sort((a, b) => a.Index - b.Index);
   }
