@@ -14,11 +14,15 @@ spells). Written from scratch to behave the same; no original code is copied.
   flood culling of unreachable ground, border conversion, spawns, props,
   entrance marking, decorations, and the border autotiler.
 
+- `src/levelgen/rolling.js`: rolling-particle terrain (heightmap from
+  particles that roll downhill and avoid the edges, turned into three tile
+  types by height and hollows).
+
 Not wired into the game yet; `src/mapgen.js` is still what runs.
 
 ## Next
 
-1. Helpers: rolling-particle terrain, entrance and exit paths (outdoor and
+1. Helpers: entrance and exit paths (outdoor and
    indoor), the outdoor helpers (clearings, carts, forest building, clear
    areas, straighten edges, solid regions, flyable marking, fences, city
    buildings), BSP rooms and courtyards, cellular caves and pits, mazes,
