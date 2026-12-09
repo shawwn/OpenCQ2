@@ -267,6 +267,17 @@ export class UI {
     this.afterLoad();
   }
 
+  // The game over screen's Continue (the original's ContinueState.continueGame)
+  doContinue() {
+    const g = this.game;
+    g.useContinue();
+    this.afterLoad();
+    this.audio && this.audio.playMusic(g.bossMusic || g.plotRow.Music || 'MainThemeOne');
+    this.savedTurn = -1;
+    g.saveCheckpoint();
+    this.flushEvents();
+  }
+
   // The score and how it was made (HighScoreRecord.calcScore).
   scoreTable(g, finished) {
     const s = g.scoreParts(finished);
@@ -621,7 +632,8 @@ export class UI {
       h('h2', {}, 'You have fallen'),
       h('p', {}, `${p.name} reached level ${p.level} and fell on ${g.levelTitle()} after ${g.turns} turns and ${g.kills} kills.`),
       this.scoreTable(g, false),
-      getJson('save', null) ? h('button', { class: 'big', onclick: () => this.continueRun(getJson('save', null), true) }, 'Go back one move') : null,
+      h('button', { class: 'big', onclick: () => this.doContinue() }, 'Continue'),
+      h('p', { class: 'sub' }, 'Back at the start of this level, map forgotten. Each continue costs 10% of your score.'),
       h('button', { onclick: () => { setJson('save', undefined); this.showTitle(); } }, 'Give up (title screen)'));
     this.openOverlay(box, false);
   }

@@ -15,7 +15,7 @@ import { installMerchant } from './merchant.js';
 import { installPopulate } from './populate.js';
 import { installBosses } from './bosses.js';
 import { makeTowerRow, floorName, floorIntroId, installTower } from './tower.js';
-import { installEffects, installNotices, installScore } from './effects.js';
+import { installEffects, installNotices, installScore, installRespawn } from './effects.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const AP_TURN = 60;
@@ -1950,6 +1950,10 @@ export class Game {
     if (a.kind === 'mob' && a.faction !== 'player' && !a.has('magicMirror')) this.killCount = (this.killCount || 0) + 1;
     if (a.isPlayer) {
       this.events.push({ type: 'playerInjured' });
+      if (this.tryAnkh()) {
+        this.float(a, this.db.str('ANKH', 'Ankh'), '#ffe040');
+        return;
+      }
       this.msg('You have died.');
       return;
     }
@@ -3282,6 +3286,7 @@ installTower(Game);
 installEffects(Game);
 installNotices(Game);
 installScore(Game);
+installRespawn(Game);
 installSave(Game, { Actor, LevelMap, Rng }, TILESETS);
 Game.prototype.diffTable = DIFFICULTY;
 // after loading a save, new actors must not reuse saved ids

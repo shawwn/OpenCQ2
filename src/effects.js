@@ -287,3 +287,71 @@ export function installScore(Game) {
     return this.scoreParts(finished).total;
   };
 }
+
+// Continues and the Ankh, both the original's CqPlayer.respawn: back at the
+// level's start at full health, every timer gone, spells recharged, the map
+// forgotten, and a moment of invincibility.
+export function installRespawn(Game) {
+  const P = Game.prototype;
+
+  P.respawnPlayer = function (ankh) {
+    const p = this.player;
+    const m = this.map;
+    this.resurrectCount = (this.resurrectCount || 0) + 1;
+    let [x, y] = m.start;
+    if (this.actorAt(x, y)) {
+      let best = null, bd = 10000;
+      for (let r = 2; r < 20 && !best; r += 2)
+        for (let i = x - r; i <= x + r; i++)
+          for (let j = y - r; j <= y + r; j++) {
+            if (!m.inb(i, j) || !m.passable(i, j) || this.actorAt(i, j)) continue;
+            const d = (i - x) * (i - x) + (j - y) * (j - y);
+            if (d < bd) {
+              bd = d;
+              best = [i, j];
+            }
+          }
+      if (best) [x, y] = best;
+    }
+    p.x = x;
+    p.y = y;
+    p.alive = true;
+    p.hp = p.maxHp;
+    for (const t of p.timers.splice(0)) this.applyTimerEffect(p, t, true);
+    for (const s of p.spells) if (s) s.points = s.required;
+    if (p.buff('classicist') > 0) {
+      p.mana = p.manaMax = 10000;
+      this.refreshMana(p);
+    }
+    if (this.hasPet(p)) {
+      if (this.dog) this.dog.alive = false;
+      this.dog = null;
+      this.resurrectDog(true);
+    }
+    // the map is forgotten
+    m.seen.fill(0);
+    if (m.uncovered) m.uncovered.fill(0);
+    this.addTimer(p, { name: this.db.str(ankh ? 'ANKH' : 'BUFF_CONTINUE', ankh ? 'Ankh' : 'Continue'), ticks: 60, buffs: { invincible: 1 }, icon: 'ankh', isItem: true });
+    this.updateFov();
+    this.state = 'ready';
+  };
+
+  // the Continue button on the game over screen
+  P.useContinue = function () {
+    this.continueCount = (this.continueCount || 0) + 1;
+    this.respawnPlayer(false);
+  };
+
+  // dying with an Ankh on your belt uses it up and brings you back
+  P.tryAnkh = function () {
+    const p = this.player;
+    const k = p.belt.findIndex((b) => b && b.id === 'ANKH');
+    if (k < 0) return false;
+    const b = p.belt[k];
+    b.count = (b.count || 1) - 1;
+    if (b.count <= 0) p.belt[k] = null;
+    this.respawnPlayer(true);
+    this.events.push({ type: 'sfx', name: 'potionequipped' });
+    return true;
+  };
+}
