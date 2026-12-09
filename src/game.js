@@ -301,7 +301,13 @@ export class Game {
       if (this.hasPet(p)) this.resurrectDog(!!this.freshRun); // new run: full health; died earlier: half
     }
     // levels from the ported scripts are populated as the original does
-    if (map.script) this.populateOriginal(row, lrng);
+    if (map.script) {
+      this.populateOriginal(row, lrng);
+      // the dragon and the final boss make scripted entrances in the original
+      // (a dragonling's alarm; reaching the top of the arena); until those are
+      // ported they wait in the level from the start
+      if (isLast && row.Chapter !== 1) this.spawnBoss(row, lrng);
+    }
     else this.populate(row, lrng, isLast);
     for (const m of allies) {
       this.placeAlly(m);

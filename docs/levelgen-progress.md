@@ -45,8 +45,12 @@ spells). Written from scratch to behave the same; no original code is copied.
 - Scripts done: Town, Forest, TownFort, Dungeon, Labyrinth (all of Act 1).
 
 - `src/levelgen/index.js`: turns the generator's output into the game's
-  level map. **Live** for all of Act 1; other level types still use
-  `src/mapgen.js`.
+  level map. **Live** for all of Acts 1 and 2; Act 3 still uses `src/mapgen.js`.
+- `src/levelgen/cellular.js`: cellular caves and pits. `bsp.js` also has
+  courtyards and main and minor entrances. Act 2 scripts: Mountain,
+  MonasteryExt, MonasteryInt, Spiders, Cave1-3, DragonLair.
+- Not yet: the dragon's and final boss's scripted entrances (a dragonling's
+  alarm; reaching row 12 of the arena). Until then they wait from the start.
 - `src/populate.js`: the original's population for new-generator levels:
   generator spawns (gold, packs with drop items such as the lieutenants'
   keys, special packs), merchant, special packs, random packs placed by

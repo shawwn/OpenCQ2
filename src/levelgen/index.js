@@ -9,9 +9,9 @@ import { SCRIPTS, runScript } from './scripts.js';
 import { entranceAndExit } from './setup.js';
 
 // Level types played with the new generator.
-export const READY = new Set(['Town', 'Forest', 'TownFort', 'Dungeon', 'Labyrinth']);
+export const READY = new Set(['Town', 'Forest', 'TownFort', 'Dungeon', 'Labyrinth', 'Mountain', 'MonasteryExt', 'MonasteryInt', 'Spiders', 'Cave1', 'Cave2', 'Cave3', 'DragonLair']);
 
-const STYLE = { Town: 'town', TownFort: 'town', Forest: 'forest', Dungeon: 'dungeon', Labyrinth: 'maze' };
+const STYLE = { Town: 'town', TownFort: 'town', Forest: 'forest', Dungeon: 'dungeon', Labyrinth: 'maze', Mountain: 'forest', Spiders: 'forest', MonasteryExt: 'dungeon', MonasteryInt: 'dungeon', Cave1: 'cave', Cave2: 'cave', Cave3: 'cave', DragonLair: 'lair' };
 
 export function buildLevel(plotRow, seed, { lastTile = null, lastLevel = false } = {}) {
   const script = plotRow.Generator;
@@ -34,6 +34,7 @@ export function buildLevel(plotRow, seed, { lastTile = null, lastLevel = false }
   const groundFam = ts.randomFamily(groundType);
   m.roomTiles = [];
   m.roomFlag = new Uint8Array(w * h);
+  m.noPack = new Uint8Array(w * h); // the original's flag 262144: no monster pack here
   // forcefields can be walked through (they only block sight)
   m.walkOverride = new Set(['forcefield']);
   for (let y = 0; y < h; y++)
@@ -55,6 +56,7 @@ export function buildLevel(plotRow, seed, { lastTile = null, lastLevel = false }
       // doors that were never meant to open (an indoor entrance) act as wall
       if (type === 'doorClosed' && !g.has(x, y, F.DOOR)) m.type[k] = 'wall';
       if (g.has(x, y, F.ROOM)) m.roomFlag[k] = 1;
+      if (g.has(x, y, 262144)) m.noPack[k] = 1;
       if (g.has(x, y, F.ROOM) && m.passable(x, y)) m.roomTiles.push([x, y]);
     }
   m.spawns = g.spawns || [];

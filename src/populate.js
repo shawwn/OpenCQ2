@@ -173,7 +173,7 @@ export function installPopulate(Game) {
     const weights = new Int8Array(m.w * m.h);
     for (let y = 0; y < m.h; y++)
       for (let x = 0; x < m.w; x++)
-        if (m.passable(x, y)) weights[y * m.w + x] = Math.abs(x - s[0]) + Math.abs(y - s[1]) < clear ? 0 : 2;
+        if (m.passable(x, y) && !(m.noPack && m.noPack[y * m.w + x])) weights[y * m.w + x] = Math.abs(x - s[0]) + Math.abs(y - s[1]) < clear ? 0 : 2;
     for (let n = 0; n < this.specialPacksLeft; n++) {
       const pack = this.packOfType(rng, row.SpecialPack1ID);
       const at = this.choosePackLocation(rng, weights, 2, 8.5);
