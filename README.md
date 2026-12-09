@@ -20,8 +20,7 @@ On iPhone: download the SWF in Safari, then open OpenCQ2 and pick the file from 
 | --- | --- | --- |
 | Arrow pad (hold to keep walking) | Arrows / WASD / hjkl | Step or attack |
 | Tap a neighbouring tile | | Step or attack |
-| Tap a far tile | | Walk there (stops when enemies appear or you get hurt) |
-| Tap a far enemy | | Walk up to it; tap again to attack |
+| Tap a far tile (off by default; turn on in the menu) | | Walk there, or to where a tapped enemy stood |
 | Swipe | | One step in that direction |
 | Tap your hero, or the pad's centre | Space | Wait / pick up |
 | Spell slot, then target | 1 to 5 | Cast |

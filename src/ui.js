@@ -134,7 +134,7 @@ export class UI {
     const box = h('div', { class: 'panel' },
       h('h2', {}, 'How to play'),
       h('ul', { class: 'help' },
-        h('li', {}, 'Tap next to your hero to step or attack. Tap further away to walk there.'),
+        h('li', {}, 'Use the arrows, or tap right next to your hero, to step or attack. Tap your hero to wait. Walking to a tapped spot far away can be turned on in the menu.'),
         h('li', {}, 'Tap the magnifying glass, then tap anything (monsters, items, chests, tiles, your spells and belt items) to learn about it. Tap it again to stop. A long press also works.'),
         h('li', {}, 'Swipe anywhere to take a single step in that direction.'),
         h('li', {}, 'Tap your hero to wait a turn (or pick up what you stand on).'),
@@ -410,6 +410,7 @@ export class UI {
         h('button', { onclick: () => this.setZoom(-1) }, 'Zoom −'),
         h('button', { onclick: () => this.setZoom(1) }, 'Zoom +')),
       h('div', { class: 'row' }, ...['left', 'right', 'off'].map((side) => h('button', { class: 'chip' + (getJson('pad', 'right') === side ? ' on' : ''), onclick: () => { setJson('pad', side); this.applyPadSide(); this.showMenu(); } }, side === 'off' ? 'No arrows' : `Arrows ${side}`))),
+      h('div', { class: 'row' }, h('button', { class: 'chip' + (getJson('tapwalk', false) ? ' on' : ''), onclick: () => { setJson('tapwalk', !getJson('tapwalk', false)); this.showMenu(); } }, getJson('tapwalk', false) ? 'Tap far away to walk there: on' : 'Tap far away to walk there: off')),
       h('div', { class: 'row' },
         h('button', { onclick: () => { this.audio && this.audio.setMusic(!this.audio.musicOn); this.showMenu(); } }, `Music: ${this.audio && this.audio.musicOn ? 'on' : 'off'}`),
         h('button', { onclick: () => { this.audio && this.audio.setSfx(!this.audio.sfxOn); this.showMenu(); } }, `Sound: ${this.audio && this.audio.sfxOn ? 'on' : 'off'}`)),
@@ -714,6 +715,8 @@ export class UI {
       return this.doCmd({ type: 'wait' });
     }
     if (d === 1) return this.doCmd({ type: 'move', dx: x - p.x, dy: y - p.y });
+    // tapping a far tile does nothing unless tap-to-walk is turned on in the menu
+    if (!getJson('tapwalk', false)) return;
     if (!g.map.inb(x, y) || !g.map.seen[g.map.i(x, y)]) return;
     const a = g.actorAt(x, y);
     const goal = [x, y];
