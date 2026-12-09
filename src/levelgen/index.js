@@ -56,6 +56,10 @@ export function buildLevel(plotRow, seed, { lastTile = null, lastLevel = false }
       // doors that were never meant to open (an indoor entrance) act as wall
       if (type === 'doorClosed' && !g.has(x, y, F.DOOR)) m.type[k] = 'wall';
       if (g.has(x, y, F.WALK)) m.walkTile[k] = 1;
+      // wall and floor decorations: a cell of the decorations sheet (row 0
+      // walls, row 1 floors, 22 to a row)
+      const d = g.deco[k];
+      if (d && d !== -1) m.deco[k] = d.kind === 'wall' ? d.n : 22 + d.n;
       if (g.has(x, y, F.FLY)) m.fly[k] = 1;
       if (g.has(x, y, F.DROP)) m.drop[k] = 1;
       // a way out marked on another tile (the Academy's portal) acts as stairs

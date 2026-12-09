@@ -31,6 +31,7 @@ export class LevelMap {
     this.propBlocks = new Uint8Array(w * h);
     this.propView = new Uint16Array(w * h); // prop sight flags: 256 blocks, 512 partly, 32768 seen over when flying
     this.light = new Uint8Array(w * h); // the original's tile brightness, 0..255
+    this.deco = new Int16Array(w * h).fill(-1); // decoration cell, or -1
     this.fly = new Uint8Array(w * h); // the original's flag 32768: fliers may cross
     this.drop = new Uint8Array(w * h); // flag 32: nothing below, a fall without flight
   }

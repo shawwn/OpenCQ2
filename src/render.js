@@ -119,6 +119,25 @@ export class Renderer {
   }
 
   // Smoothly interpolated draw position for an actor.
+  // A decoration masked to its tile's art, cached per tile picture.
+  decoFor(img, g, dc) {
+    const sheet = this.atlas.images.tilesets_props_decorations_png;
+    if (!sheet) return null;
+    this.decoCache = this.decoCache || new Map();
+    const key = img.width + ':' + g[0] + ',' + g[1] + ':' + dc + ':' + (this.decoSheetOf || '');
+    let c = this.decoCache.get(key);
+    if (c && c.srcImg === img) return c;
+    c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const x = c.getContext('2d');
+    x.drawImage(sheet, (dc % 22) * 32, Math.floor(dc / 22) * 32, 32, 32, 0, 0, 32, 32);
+    x.globalCompositeOperation = 'destination-in';
+    x.drawImage(img, g[0] * 64, g[1] * 32, 32, 32, 0, 0, 32, 32);
+    c.srcImg = img;
+    this.decoCache.set(key, c);
+    return c;
+  }
+
   posOf(a, dt, snap) {
     let d = this.disp.get(a);
     if (!d || snap || Math.abs(d.x - a.x) + Math.abs(d.y - a.y) > 3) {
@@ -187,7 +206,16 @@ export class Renderer {
         if (!m.seen[i]) continue;
         const g = m.gfx[i];
         const dx = ox + x * T, dy = oy + y * T;
-        if (img && g) ctx.drawImage(this.shade(img, lv(i)), g[0] * 64, g[1] * 32, 32, 32, dx - T / 2, dy - T / 2, T * 2, T * 2);
+        if (img && g) {
+          ctx.drawImage(this.shade(img, lv(i)), g[0] * 64, g[1] * 32, 32, 32, dx - T / 2, dy - T / 2, T * 2, T * 2);
+          // its decoration, drawn only over the tile's own art (the original
+          // depth-tests it against the tile)
+          const dc = m.deco ? m.deco[i] : -1;
+          if (dc >= 0) {
+            const dimg = this.decoFor(img, g, dc);
+            if (dimg) ctx.drawImage(this.shade(dimg, lv(i)), 0, 0, 32, 32, dx - T / 2, dy - T / 2, T * 2, T * 2);
+          }
+        }
         else if (!img) {
           const t = m.type[i];
           if (t !== 'floor' && t !== 'dirt') standIn(ctx, t === 'stairs' ? '>' : t === 'doorClosed' ? '+' : '#', t === 'stairs' ? '#ff0' : '#777', dx, dy, T);

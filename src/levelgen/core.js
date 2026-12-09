@@ -177,7 +177,7 @@ export class Gen {
     this.gfx = new Int32Array(n);
     this.flags = new Uint32Array(n);
     this.prop = new Int32Array(n).fill(-1);
-    this.deco = new Int32Array(n).fill(-1);
+    this.deco = new Array(n).fill(-1);
     this.rooms = [];
     this.corridors = [];
     this.spawns = null;
