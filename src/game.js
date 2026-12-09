@@ -429,7 +429,8 @@ export class Game {
       name: this.db.str(id, id),
       sprite: row.Sprite,
       required: Math.max(1, row.StatPoints),
-      points: 0,
+      // as in the original, a spell comes into the world fully charged
+      points: Math.max(1, row.StatPoints),
       locked: false,
       target: row.Target,
       range: row.Range + 0.5,
@@ -456,7 +457,6 @@ export class Game {
   learnSpell(p, spell, slot) {
     if (slot == null) slot = p.spells.indexOf(null);
     if (slot < 0) return false;
-    spell.points = 0;
     p.spells[slot] = spell;
     return true;
   }
@@ -767,7 +767,6 @@ export class Game {
         if (slot == null || p.spells[slot]?.locked) return;
         const old = p.spells[slot];
         p.spells[slot] = it.spell;
-        it.spell.points = 0;
         this.removeLoot(pr.loot);
         if (old) this.dropLoot({ x: p.x, y: p.y, kind: 'item', item: { kind: 'spell', id: old.id, name: old.name, sprite: old.sprite, spell: old } }, true);
       } else if (it.kind === 'potion') {
