@@ -7,7 +7,7 @@ Things that differ from the original, found in the audits. Remove an entry once 
 - Morale points and unlocks (MoraleUnlocks.as): classes and perks bought with morale; perks with MoraleStatus 1 (morale_* perks) are filtered out today.
 - Alchemist unlock: blood samples from bosses with the sample vial (NOTIFY_BLOODSAMPLE, NOTIFY_BLOODSAMPLE_LAST); the vial use does nothing yet.
 - Tower challenge ranks (ChallengeRanks.as) and their chest rewards (CqLevel 4405).
-- High scores (HighScoreSystem.as) and the act complete score screen (ChapterCompleteState).
+- High score list (HighScoreSystem.as, HighScoreState). The score itself, HUD counter and end screens are done (our own layout, not ChapterCompleteState's).
 - Act unlocking rules (ChapterSelectAct) vs our simple "unlocked" counter.
 
 ## Text that is ours, not the original's

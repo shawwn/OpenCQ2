@@ -15,7 +15,7 @@ import { installMerchant } from './merchant.js';
 import { installPopulate } from './populate.js';
 import { installBosses } from './bosses.js';
 import { makeTowerRow, floorName, floorIntroId, installTower } from './tower.js';
-import { installEffects, installNotices } from './effects.js';
+import { installEffects, installNotices, installScore } from './effects.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const AP_TURN = 60;
@@ -1475,6 +1475,8 @@ export class Game {
     const p = this.player;
     p.ap -= AP_TURN;
     this.turns++;
+    // the score's clock (GameState.passTurn): ticks until your next turn
+    if (!p.has('freeze_time')) this.tickCount = (this.tickCount || 0) + Math.ceil((AP_TURN - p.ap) / p.speedEff());
     this.startOfTurn(p);
     if (p.alive) this.playerTurnComplete();
     this.state = 'running';
@@ -1944,6 +1946,8 @@ export class Game {
     if (a.buff && a.buff('shatterRosary') > 0) this.shatterDarkRosary(a);
     if (src && src.isPlayer && a !== src) this.onPlayerKill(a);
     if (a.kind === 'mob') this.checkLevelClear(a);
+    // the score's kill count: anything not on your side, save mirror images
+    if (a.kind === 'mob' && a.faction !== 'player' && !a.has('magicMirror')) this.killCount = (this.killCount || 0) + 1;
     if (a.isPlayer) {
       this.events.push({ type: 'playerInjured' });
       this.msg('You have died.');
@@ -3277,6 +3281,7 @@ installBosses(Game);
 installTower(Game);
 installEffects(Game);
 installNotices(Game);
+installScore(Game);
 installSave(Game, { Actor, LevelMap, Rng }, TILESETS);
 Game.prototype.diffTable = DIFFICULTY;
 // after loading a save, new actors must not reuse saved ids

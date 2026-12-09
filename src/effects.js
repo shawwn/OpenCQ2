@@ -248,3 +248,42 @@ export function installNotices(Game) {
     this.events.push({ type: 'msg', text, delay: 1.8 });
   };
 }
+
+// Score, as the original's HighScoreRecord.calcScore: areas reached, how much
+// of this area you have seen, kills and gold, less the time taken, scaled up
+// by difficulty and down by continues.
+export function installScore(Game) {
+  const P = Game.prototype;
+
+  // CqPlayer.calculateExplorePercentage: seen share of every tile that is not
+  // walled in on all four sides
+  P.explorePercent = function () {
+    const m = this.map;
+    if (!m) return 0;
+    const block = (x, y) => !m.inb(x, y) || !m.passable(x, y);
+    let seen = 0, unseen = 0;
+    for (let y = 0; y < m.h; y++)
+      for (let x = 0; x < m.w; x++) {
+        if (block(x - 1, y) && block(x + 1, y) && block(x, y + 1) && block(x, y - 1)) continue;
+        const k = m.i(x, y);
+        if ((m.uncovered && m.uncovered[k]) || m.vis[k]) seen++;
+        else unseen++;
+      }
+    return seen + unseen ? Math.floor((100 * seen) / (seen + unseen)) : 0;
+  };
+
+  P.scoreParts = function (finished = false) {
+    const area = this.levelIndex + 1;
+    const areas = finished ? area : area - 1;
+    const explore = finished ? 0 : this.explorePercent();
+    const base = finished ? areas * 5000 + 10000 : areas * 5000 + 50 * explore;
+    const kills = 100 * (this.killCount || 0);
+    const gold = 10 * (this.player ? this.player.gold : 0);
+    const time = this.tickCount || 0;
+    const mult = (1 + 0.5 * (this.difficulty || 0)) * Math.pow(0.9, this.continueCount || 0);
+    return { areas, explore, base, kills, gold, time, mult, total: Math.floor((base + kills + gold - time) * mult) };
+  };
+  P.score = function (finished = false) {
+    return this.scoreParts(finished).total;
+  };
+}

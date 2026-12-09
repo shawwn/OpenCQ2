@@ -243,7 +243,7 @@ export class UI {
     this.afterLoad();
   }
 
-  continueRun(save) {
+  continueRun(save, continued = false) {
     const g = new Game(this.db);
     this.game = g;
     try {
@@ -262,7 +262,22 @@ export class UI {
       return;
     }
     g.state = 'ready';
+    // going back after a death counts as a continue, which costs score
+    if (continued) g.continueCount = (g.continueCount || 0) + 1;
     this.afterLoad();
+  }
+
+  // The score and how it was made (HighScoreRecord.calcScore).
+  scoreTable(g, finished) {
+    const s = g.scoreParts(finished);
+    const row = (a, b) => h('tr', {}, h('td', {}, a), h('td', { class: 'num' }, b));
+    return h('table', { class: 'score' },
+      finished ? row(`Act complete (${s.areas} areas)`, s.base) : row(`${s.areas} areas cleared, ${s.explore}% of this one seen`, s.base),
+      row(`${g.killCount || 0} kills`, s.kills),
+      row(`${g.player.gold} gold`, s.gold),
+      row(`Time (${Math.floor(s.time / 6 / 60)}:${String(Math.floor(s.time / 6) % 60).padStart(2, '0')})`, -s.time),
+      row(`Difficulty${g.continueCount ? ` and ${g.continueCount} continue${g.continueCount > 1 ? 's' : ''}` : ''}`, '×' + s.mult.toFixed(2)),
+      h('tr', { class: 'total' }, h('td', {}, 'Score'), h('td', { class: 'num' }, s.total + ' pts')));
   }
 
   // The whole game is saved after every action, so closing the page or
@@ -605,7 +620,8 @@ export class UI {
     const box = h('div', { class: 'panel' },
       h('h2', {}, 'You have fallen'),
       h('p', {}, `${p.name} reached level ${p.level} and fell on ${g.levelTitle()} after ${g.turns} turns and ${g.kills} kills.`),
-      getJson('save', null) ? h('button', { class: 'big', onclick: () => this.continueRun(getJson('save', null)) }, 'Go back one move') : null,
+      this.scoreTable(g, false),
+      getJson('save', null) ? h('button', { class: 'big', onclick: () => this.continueRun(getJson('save', null), true) }, 'Go back one move') : null,
       h('button', { onclick: () => { setJson('save', undefined); this.showTitle(); } }, 'Give up (title screen)'));
     this.openOverlay(box, false);
   }
@@ -619,6 +635,7 @@ export class UI {
     const box = h('div', { class: 'panel' },
       h('h2', {}, 'Victory!'),
       h('p', { class: 'story' }, text),
+      this.game ? this.scoreTable(this.game, true) : null,
       chapter < 3 ? h('p', {}, `Act ${chapter + 1} is now unlocked.`) : null,
       h('button', { class: 'big', onclick: () => this.showTitle() }, 'Title screen'));
     this.openOverlay(box, false);
@@ -651,7 +668,7 @@ export class UI {
           return h('div', { class: 'bar mp' }, h('i', { style: `width:${mpMax ? (100 * mp) / mpMax : 0}%` }), h('span', {}, `MP ${mp} / ${mpMax}`));
         })() : null,
         h('div', { class: 'bar xp' }, h('i', { style: `width:${xpFrac * 100}%` })),
-        h('div', { class: 'where' }, g.isTower ? `Tower · floor ${g.levelIndex + 1}` : `${g.db.str('ACT' + g.chapter, 'Act ' + g.chapter)} · ${g.levelIndex + 1}/${g.plotRows.length}`, h('span', { class: 'gold' }, ` ${p.gold}g`)),
+        h('div', { class: 'where' }, g.isTower ? `Tower · floor ${g.levelIndex + 1}` : `${g.db.str('ACT' + g.chapter, 'Act ' + g.chapter)} · ${g.levelIndex + 1}/${g.plotRows.length}`, h('span', { class: 'gold' }, ` ${p.gold}g`), h('span', { class: 'score' }, ` ${g.score()} pts`)),
         this.buffList(p)),
       h('div', { class: 'topbtns' },
         h('button', { class: 'menu' + (this.mode && this.mode.type === 'inspect' ? ' on' : ''), 'aria-label': 'Inspect', onclick: () => this.toggleInspect() }, '🔍'),

@@ -158,3 +158,8 @@ button.subtle { background: transparent; color: var(--muted); }
 .bfx { font-size: 10px; }
 
 .bossbar { position: absolute; left: 25%; right: 25%; top: calc(100% + 6px); }
+.where .score { color: #9be7ff; }
+table.score { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+table.score td { padding: 3px 4px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+table.score td.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.score tr.total td { font-weight: bold; color: var(--gold); border-bottom: none; }
