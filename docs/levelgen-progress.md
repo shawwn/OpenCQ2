@@ -53,8 +53,12 @@ spells). Written from scratch to behave the same; no original code is copied.
 - `portal.js`, maze patches, city buildings and doors, fences; Act 3
   scripts: Outpost, City1, City2, Academy1, Academy2, Wasteland, Palace1,
   Palace2, FinalBoss.
-- Not yet: the dragon's and final boss's scripted entrances (a dragonling's
-  alarm; reaching row 12 of the arena). Until then they wait from the start.
+- `src/bosses.js`: the bosses' scripted entrances and fights: awakenBoss
+  (Asterion, on sight or at the double door), spawnDragon (a dragonling
+  killed, enslaved or raising the alarm) with CqDragon's AI, fire breath and
+  burning ground, spawnFinalBoss (row 12) with CqFinalBoss's hidden phase
+  (eyes, tentacles, harassers, aggravation) and its shown phase; camera pans,
+  boss names, music cues, the final boss's health bar.
 - `src/populate.js`: the original's population for new-generator levels:
   generator spawns (gold, packs with drop items such as the lieutenants'
   keys, special packs), merchant, special packs, random packs placed by
@@ -65,10 +69,7 @@ spells). Written from scratch to behave the same; no original code is copied.
 
 ## Next
 
-1. The dragon's and final boss's scripted entrances (GameState.spawnDragon on
-   a dragonling's alarm; spawnFinalBoss at (12, 2) when the player reaches
-   row 12), with their intro effects.
-2. Draw wall and floor decorations (the scripts already place them), and the
+1. Draw wall and floor decorations (the scripts already place them), and the
    entrance and exit path sprites at the map edges.
-3. Endless tower mode (chapter 4): the tower variants of the scripts, the
+2. Endless tower mode (chapter 4): the tower variants of the scripts, the
    Tower helper (placeTowerEntranceExit), tower packs and boss levels.
