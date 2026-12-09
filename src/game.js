@@ -7,6 +7,7 @@ import {
 } from './rules.js';
 import { computeFov } from './fov.js';
 import { installLoot } from './loot.js';
+import { installSpells } from './spells.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const AP_TURN = 60;
@@ -373,7 +374,7 @@ export class Game {
     m.attack = r.Attack;
     m.defense = r.Defense;
     m.spellResist = r.SpellResist;
-    m.speed = r.Speed - 1; // the mobile build ran monsters one point slower
+    m.speed = r.Speed;
     m.intelligence = r.Intelligence;
     m.faith = r.Faith;
     m.maxHp = m.hp = rng.int(r.VitalityMin, Math.max(r.VitalityMin, r.VitalityMax));
@@ -484,7 +485,6 @@ export class Game {
     return fa !== fb;
   }
   factionOf(a) {
-    if (a.has && a.has('charm')) return a.faction === 'monster' ? 'player' : 'monster';
     return a.faction;
   }
   visible(x, y) {
@@ -894,8 +894,7 @@ export class Game {
       if (!t.permanent) t.ticks -= dt;
       if (!t.permanent && t.ticks <= 0) {
         a.timers.splice(k, 1);
-        if (t.onEnd) t.onEnd(a);
-        if (a.isPlayer && t.name) this.float(a, t.name + ' ends', '#aaa');
+        this.applyTimerEffect(a, t, false);
       } else this.ongoing(a, t);
       if (!a.alive) return;
     }
@@ -929,7 +928,7 @@ export class Game {
     const intF = statFactor(a.stat('intelligence'));
     const faiF = statFactor(a.stat('faith'));
     const classicist = a.isPlayer && a.buff('classicist') > 0;
-    for (const s of a.spells) {
+    for (const s of a.polySpells ? [...a.spells, ...a.polySpells] : a.spells) {
       if (!s) continue;
       if (classicist && s.unholy && !s.holy) continue;
       let pts = 0;
@@ -1050,6 +1049,10 @@ export class Game {
           lo += bmin * dd;
           hi += bmax * dd;
         }
+        if (att.has('polymorph') && att.polyDamageMin != null) {
+          bmin = att.polyDamageMin;
+          bmax = att.polyDamageMax;
+        }
         if (att.isPlayer) {
           const u = (att.talentBuffs.unarmedDamage || 0) + (att.intrinsic.unarmedDamage || 0);
           if (u > 3) {
@@ -1076,10 +1079,6 @@ export class Game {
         lo += flat;
         hi += flat;
       }
-      if (opts.bonus) {
-        lo += opts.bonus;
-        hi += opts.bonus;
-      }
       if ((sneak || crit) && att.has('flurry') && def.has('flurry_effect')) mult *= 2;
       if (att.has('sneakWeapon')) mult *= (100 + att.buff('sneak_damage')) / 100;
       if (def.buff('reduceDamage') > 0) mult *= (100 - def.buff('reduceDamage')) / 100;
@@ -1100,10 +1099,7 @@ export class Game {
         }
         if (dmg >= def.totalHp && def.buff('charm_protect') > 0) {
           dmg = 0;
-          for (const sl of EQUIP_SLOTS) if (def.equip[sl] && def.equip[sl].buffs.charm_protect) {
-            this.float(def, def.equip[sl].name + ' shatters!', '#ff9ad5');
-            delete def.equip[sl];
-          }
+          this.shatterLoversNecklace(def, att);
         }
       }
       if (dmg > 0) {
@@ -1128,7 +1124,10 @@ export class Game {
           if (critBuff > 0) att.timers = att.timers.filter((t) => !t.buffs.criticalHit);
           if (sneak && sneakDaze > 0) this.addTimer(def, { name: 'Dazed', ticks: Math.floor((0.35 + 0.65 * R.next()) * sneakDaze), buffs: { daze: 1 } });
           const poly = att.buff('polyStrike'), bleed = att.buff('bleedStrike'), pois = att.buff('poisonStrike');
-          if (poly > 0 && R.int(0, 99) < poly && def.kind === 'mob' && !def.isBoss) this.polymorph(def, Math.floor(30 + 40 * R.next()));
+          if (poly > 0 && R.int(0, 99) < poly) {
+            this.events.push({ type: 'sfx', name: 'spellcast' });
+            this.applyPolymorph(def, Math.floor(30 + 40 * R.next()));
+          }
           if (bleed > 0 && R.int(0, 99) < bleed) {
             this.removeStat(def, 'bleed');
             this.addTimer(def, { name: 'Bleeding', ticks: Math.floor(6 * (1 / def.speedEff() + (5 + 5 * R.next()))), buffs: { bleed: -1 }, source: att });
@@ -1228,13 +1227,7 @@ export class Game {
     }
   }
 
-  breakCharm(a) {
-    if (a.has('charm') && !a.has('permanentAlly')) {
-      this.removeStat(a, 'charm');
-      this.float(a, 'charm broken', '#ff9ad5');
-      if (a.kind === 'mob') this.alert(a, this.player);
-    }
-  }
+
 
   kill(src, a) {
     a.alive = false;
@@ -1307,36 +1300,11 @@ export class Game {
     m.inSightTimer = 0;
   }
 
-  breakInvisible(a) {
-    a.timers = a.timers.filter((t) => !t.buffs.invisible);
-  }
 
-  removeStat(a, stat) {
-    a.timers = a.timers.filter((t) => !t.buffs[stat]);
-  }
 
-  addTimer(a, t) {
-    const buffs = { ...(t.buffs || {}) };
-    if (buffs.poison && a.has('antivenom')) return null;
-    if (buffs.faith_thorns) {
-      delete buffs.faith_thorns;
-      buffs.thorns = Math.max(0, Math.floor((a.stat('faith') - 7) / 2));
-    }
-    let ticks = t.ticks;
-    if (a.isPlayer && buffs.daze) ticks = Math.floor((ticks * (100 - a.buff('daze_reduce'))) / 100);
-    const timer = { name: t.name || '', ticks, total: ticks, buffs, spellId: t.spellId, icon: t.icon, onEnd: t.onEnd, source: t.source, permanent: t.permanent };
-    if (t.spellId) a.timers = a.timers.filter((x) => x.spellId !== t.spellId);
-    // a negative life buff doesn't reduce current health; keep at least 1 HP
-    if (buffs.life) {
-      if (buffs.life < 0) a.hp -= buffs.life;
-      const life = a.buff('life') + buffs.life;
-      if (a.hp <= -life) a.hp = -life + 1;
-      else if (a.hp > a.maxHp) a.hp = a.maxHp;
-    }
-    a.timers.push(timer);
-    if (buffs.charm && a.kind === 'mob') a.aware = a.maxAware;
-    return timer;
-  }
+
+
+
 
   // ---------- AI ----------
   enemiesOf(a) {
@@ -1412,7 +1380,7 @@ export class Game {
     let seen = this.visible(m.x, m.y);
     if (d > m.visionRadius * this.visionMult()) seen = false;
     if (seen) {
-      if (d / this.visionMult() >= 9 - stealth) chance *= 0.5;
+      if (d / this.visionMult() >= 10 - stealth) chance *= 0.5;
       if (hurt) chance = 0.5 * (1 + chance);
       m.neverSeen = false;
       if (m.aware > 0) {
@@ -1672,6 +1640,17 @@ export class Game {
   // The dog: guards the player, fetches health orbs, fights nearby enemies.
   allyTurn(a) {
     const p = this.player;
+    // an order from the player takes priority until it is done
+    if (a.orderTarget && (!a.orderTarget.alive || !this.hostile(a, a.orderTarget))) a.orderTarget = null;
+    if (a.orderTarget) {
+      const t = a.orderTarget;
+      if (Math.abs(t.x - a.x) + Math.abs(t.y - a.y) === 1) return this.attack(a, t);
+      return this.stepToward(a, [t.x, t.y]);
+    }
+    if (a.orderPoint) {
+      if (a.x === a.orderPoint[0] && a.y === a.orderPoint[1]) a.orderPoint = null;
+      else return this.stepToward(a, a.orderPoint);
+    }
     const target = this.nearestEnemy(a, a.kind === 'dog' ? 6 : 8);
     // a hurt dog with nothing biting it goes for a visible health orb
     if (a.kind === 'dog' && a.hp < a.maxHp * 0.7 && !(target && this.distance(a, target) < 1.1)) {
@@ -1817,7 +1796,24 @@ export class Game {
       if (poly && !(s.holy || s.unholy)) continue;
       if (this.tryCastSpell(m, target, s)) return true;
     }
+    if (poly && m.polySpells) for (const s of m.polySpells) {
+      if (!this.spellReady(s) || s.holy || s.unholy) continue;
+      if (this.tryCastSpell(m, target, s)) return true;
+    }
     return false;
+  }
+
+  // A monster casting: victim for targeted spells, a point for tile spells.
+  cast(m, s, x, y) {
+    const S = this.srcFromSpell(s, m);
+    if (S.targetsOther || S.targetsAdjacent || S.targetsArea) {
+      const v = this.actorAt(x, y);
+      if (v) return this.activate(m, S, v);
+      if (S.targetsEmptyTile) return this.activate(m, S, null, [x, y]);
+      return false;
+    }
+    if (S.targetsEmptyTile) return this.activate(m, S, null, [x, y]);
+    return this.activate(m, S);
   }
 
   dispelValue(caster, a) {
@@ -1896,409 +1892,81 @@ export class Game {
 
   // Player-facing: what a spell would need as a target.
   spellTargetKind(s) {
-    switch (s.target) {
-      case 0: case 7: return 'self';
-      case 1: return 'enemy';
-      case 2: return 'tile';
-      case 3: return 'enemyOrTile';
-      case 4: return 'adjacent';
-      case 5: return 'ally';
-      case 6: return 'area';
-      default: return 'self';
-    }
+    const S = this.srcFromSpell(s, this.player);
+    const k = this.srcTargetKind(S);
+    return k === 'pick' ? (S.targetsEmptyTile && !S.targetsOther ? 'tile' : 'enemy') : k;
   }
 
   validTarget(caster, s, x, y) {
-    const kind = this.spellTargetKind(s);
-    if (kind === 'self') return true;
-    const d = Math.hypot(x - caster.x, y - caster.y);
-    if (!this.visible(x, y)) return false;
-    const a = this.actorAt(x, y);
-    if (kind === 'adjacent') return d < 1.1 && a && this.hostile(caster, a);
-    if (d > s.range) return false;
-    if (!this.los(caster.x, caster.y, x, y)) return false;
-    if (kind === 'enemy') return !!a && this.hostile(caster, a);
-    if (kind === 'ally') return !!a && !this.hostile(caster, a);
-    if (kind === 'tile') return !a && this.map.passable(x, y);
-    if (kind === 'enemyOrTile') return (a && this.hostile(caster, a)) || (!a && this.map.passable(x, y));
-    return true;
+    const S = s.row && s.required !== undefined && !s.count ? this.srcFromSpell(s, caster) : s;
+    if (this.srcTargetKind(S) === 'self') return true;
+    return !!this.resolvePlayerTarget(S, x, y, false);
   }
+
 
   playerCast(slot, x, y) {
     const p = this.player;
     const s = p.spells[slot];
     if (!this.spellReady(s)) return false;
-    if (x == null) {
-      x = p.x;
-      y = p.y;
-    }
-    if (!this.validTarget(p, s, x, y)) return false;
-    this.cast(p, s, x, y);
-    if (p.buff('freecast') > 0 && R.int(0, 99) < p.buff('freecast')) {
-      this.float(p, 'Free cast!', '#c9a2ff');
+    if (p.classId === 'CLERIC' && s.unholy && p.totalHp <= 2) {
+      this.msg('Too weak to cast unholy magic.');
       return false;
+    }
+    if (s.id === 'SHADOW_WALK' && !this.canShadowWalk(p)) {
+      this.msg('You cannot vanish while being watched.');
+      return false;
+    }
+    return this.playerActivate(this.srcFromSpell(s, p), x, y);
+  }
+
+  playerActivate(S, x, y) {
+    const p = this.player;
+    if (S.effect === 'enchant_weapon' && !(p.equip && p.equip.WEAPON)) {
+      this.msg('You have no weapon to sharpen.');
+      return false;
+    }
+    if (S.effect === 'enchant_armour' && !(p.equip && p.equip.ARMOR)) {
+      this.msg('You have no armour to patch.');
+      return false;
+    }
+    const kind = this.srcTargetKind(S);
+    if (kind === 'self') return this.activate(p, S);
+    if (x == null) return false;
+    const t = this.resolvePlayerTarget(S, x, y);
+    if (!t) return false;
+    return this.activate(p, S, t.victim || null, t.point || null);
+  }
+
+  // Shadow walk needs no enemy to be watching you.
+  canShadowWalk(p) {
+    if (p.has('invisible')) return true;
+    for (const m of this.mobs) {
+      if (!m.alive || m.faction !== 'monster') continue;
+      if (m.aware >= 1 && !m.has('blind') && !m.has('sleep') && m.behaviour !== 'Tentacle' && this.visible(m.x, m.y)) return false;
     }
     return true;
   }
 
-  cast(caster, s, x, y) {
-    s.points = 0;
-    caster.justActed = true;
-    if (caster.has('invisible') && s.target !== 0) this.breakInvisible(caster);
-    if (caster !== this.player && this.visible(caster.x, caster.y)) this.float(caster, s.name, '#d7b8ff');
-    else if (caster === this.player) this.float(caster, s.name, '#d7b8ff');
-    this.events.push({ type: 'cast', a: caster, s, x, y });
-    const row = s.row;
-    const targets = [];
-    const kind = this.spellTargetKind(s);
-    if (kind === 'self') targets.push(caster);
-    else {
-      const t = this.actorAt(x, y);
-      if (s.aoe > 0) {
-        for (const o of this.allActors()) if (Math.hypot(o.x - x, o.y - y) <= s.aoe + 0.01 && (o !== caster || kind === 'area')) targets.push(o);
-      } else if (t) targets.push(t);
-    }
-    const dur = Math.round((row.Duration || 0) * (caster.isPlayer || caster.kind === 'dog' ? this.diff.spellDur : 1));
-    const buffs = {};
-    for (const [b, v] of [[row.Buff1, row.Buff1Val], [row.Buff2, row.Buff2Val], [row.Buff3, row.Buff3Val]]) if (b) buffs[b] = (buffs[b] || 0) + v;
-    // spells with a damage table
-    const dmgRows = this.db.spellDamage.get(s.id);
-    for (const t of targets) {
-      const enemy = this.hostile(caster, t);
-      if (enemy) {
-        if (s.magical) {
-          let res = t.stat('spellResist') - caster.buff('antiSpellResist');
-          let pct = resistChance(res) + (t.kind === 'mob' ? this.diff.enemyResist : 0);
-          if (t.has('spellReflect') || R.next() * 100 < pct) {
-            this.float(t, 'resisted', '#9ad');
-            if (t.kind === 'mob') this.alert(t, caster);
-            continue;
-          }
-        } else if (/^(BOW|BOW_POISON|FIREBREATH|CHAKRAM|THROW)$/.test(s.id)) {
-          const atk = caster.stat('attack') + caster.buff('bow_hit_bonus');
-          if (!(t.kind === 'mob' && t.aware <= 0) && R.next() * 100 >= hitChance(atk, t.stat('defense'))) {
-            this.float(t, 'miss', '#bbb');
-            if (t.kind === 'mob') this.alert(t, caster);
-            continue;
-          }
-        }
-      }
-      if (dmgRows && enemy) {
-        const lvlStat = dmgRows[0].Stat;
-        const lvl = caster.isPlayer ? (lvlStat && lvlStat !== 'none' ? Math.max(0, caster.buff(lvlStat)) : 0) : Math.floor(0.33 * (this.levelIndex + 1));
-        const r = dmgRows.find((q) => q.Level === lvl) || dmgRows[dmgRows.length - 1];
-        const dmg = biasedRange(r.DamageMin, r.DamageMax, 2, () => R.next());
-        if (s.id === 'LEECH') this.heal(caster, dmg);
-        this.damage(caster, t, Math.max(1, dmg), {});
-        if (!t.alive) continue;
-      }
-      if (Object.keys(buffs).length && dur > 0 && t.alive) {
-        this.addTimer(t, { name: s.name, ticks: dur, buffs, spellId: s.id, icon: s.sprite });
-        if (buffs.sleep && t.kind === 'mob') t.aware = Math.min(t.aware, 0);
-        if (t.kind === 'mob' && enemy) this.alert(t, caster);
-      }
-      if (row.Effect) this.effect(caster, t, row.Effect, row.EffectVal, s, x, y);
-    }
-    if (!targets.length && row.Effect) this.effect(caster, null, row.Effect, row.EffectVal, s, x, y);
-  }
 
-  // Special effects shared by spells and consumables.
-  effect(user, target, name, val, src, x, y) {
-    const p = this.player;
-    const v = parseInt(val, 10) || 0;
-    switch (name) {
-      case 'heal':
-        if (target) this.healPct(target, v / 100);
-        break;
-      case 'blink': {
-        const opts = [];
-        for (let dy = -8; dy <= 8; dy++)
-          for (let dx = -8; dx <= 8; dx++) {
-            const nx = user.x + dx, ny = user.y + dy;
-            const d = Math.hypot(dx, dy);
-            if (d >= 3 && d <= 8 && this.map.passable(nx, ny) && !this.actorAt(nx, ny)) opts.push([nx, ny]);
-          }
-        if (opts.length) [user.x, user.y] = R.pick(opts);
-        break;
-      }
-      case 'teleport':
-        if (this.map.passable(x, y) && !this.actorAt(x, y)) {
-          user.x = x;
-          user.y = y;
-        }
-        break;
-      case 'teleport_away':
-        if (target && target !== user) {
-          const opts = [];
-          for (let dy = -v; dy <= v; dy++)
-            for (let dx = -v; dx <= v; dx++) {
-              const nx = target.x + dx, ny = target.y + dy;
-              if (Math.hypot(dx, dy) >= v * 0.5 && this.map.passable(nx, ny) && !this.actorAt(nx, ny)) opts.push([nx, ny]);
-            }
-          if (opts.length) [target.x, target.y] = R.pick(opts);
-        }
-        break;
-      case 'charge':
-        if (target) {
-          const path = this.findPath(user, user.x, user.y, target.x, target.y, 200);
-          if (path && path.length) {
-            for (let k = 0; k < path.length - 1; k++) {
-              if (this.actorAt(path[k][0], path[k][1])) break;
-              [user.x, user.y] = path[k];
-            }
-          }
-          if (this.distance(user, target) < 1.1) this.attack(user, target, { autoHit: true, bonus: 1 });
-        }
-        break;
-      case 'sweep':
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-          const a = this.actorAt(user.x + dx, user.y + dy);
-          if (a && this.hostile(user, a)) this.attack(user, a);
-        }
-        break;
-      case 'uppercut':
-      case 'headbutt':
-        if (target && this.hostile(user, target)) {
-          const hit = this.attack(user, target, { autoHit: true, forceCrit: name === 'uppercut' });
-          if (hit && target.alive) {
-            if (name === 'uppercut') {
-              const dx = Math.sign(target.x - user.x), dy = Math.sign(target.y - user.y);
-              for (let k = 0; k < 2; k++) if (this.canEnter(target, target.x + dx, target.y + dy)) {
-                target.x += dx;
-                target.y += dy;
-              }
-            }
-            this.addTimer(target, { name: 'Dazed', ticks: v * 2, buffs: { daze: 1 } });
-          }
-        }
-        break;
-      case 'leech':
-        break;
-      case 'reveal_map':
-      case 'reveal_walls':
-        this.map.seen.fill(1);
-        break;
-      case 'reveal_loot':
-        this.revealLoot = true;
-        for (const l of this.loot) this.map.seen[this.map.i(l.x, l.y)] = 1;
-        break;
-      case 'summon':
-      case 'elemental_pact': {
-        const els = this.db.mobsById.get('Elemental');
-        if (!els) break;
-        const ally = this.spawnMob('Elemental', user.x, user.y, R, true);
-        if (ally) {
-          ally.faction = this.factionOf(user) === 'player' ? 'player' : 'monster';
-          ally.summoned = this.factionOf(user) === 'player';
-          ally.ally = ally.summoned;
-          ally.aware = ally.maxAware;
-          ally.xpValue = 0;
-          this.addTimer(ally, { name: 'Summoned', ticks: v || 200, buffs: {}, onEnd: (a) => this.kill(null, a) });
-        }
-        break;
-      }
-      case 'summon_c1minions':
-      case 'summon_c2spiderminions': {
-        const id = name === 'summon_c1minions' ? 'Minotaur' : 'SpiderBaby';
-        for (let k = 0; k < 2; k++) {
-          const mm = this.spawnMob(id, user.x, user.y, R, true);
-          if (mm) {
-            mm.aware = mm.maxAware;
-            mm.lastSaw = [p.x, p.y];
-            mm.lastSawTimer = 10;
-            mm.xpValue = Math.floor(mm.xpValue / 2);
-          }
-        }
-        break;
-      }
-      case 'alert_pack':
-      case 'alert_all':
-        for (const o of this.mobs) if (o.alive && o !== user && o.faction === user.faction && (name === 'alert_all' || o.packId === user.packId)) this.huntTo(o, p.x, p.y, p);
-        break;
-      case 'recharge':
-        for (const s of (target || user).spells) if (s) s.points = v === 1 ? Math.min(s.required, s.points + s.required * 0.5) : s.required;
-        break;
-      case 'enchant_weapon': {
-        const w = user.equip && user.equip.WEAPON;
-        if (w) {
-          w.buffs.damage = (w.buffs.damage || 0) + 1;
-          this.float(user, w.name + ' sharpened', '#ffe08a');
-        } else user.intrinsic.unarmedDamage = (user.intrinsic.unarmedDamage || 0) + 1;
-        break;
-      }
-      case 'enchant_armour': {
-        const a = user.equip && user.equip.ARMOR;
-        if (a) {
-          a.buffs.defense = (a.buffs.defense || 0) + 1;
-          this.float(user, a.name + ' reinforced', '#ffe08a');
-        } else user.intrinsic.defense = (user.intrinsic.defense || 0) + 1;
-        break;
-      }
-      case 'calm_enemies':
-        for (const o of this.mobs) if (o.alive && o.faction === 'monster' && this.visible(o.x, o.y)) o.aware = -1;
-        break;
-      case 'aoe_blind':
-        for (const o of this.enemiesOf(user)) if (this.visible(o.x, o.y) && this.distance(o, user) < 5) this.addTimer(o, { name: 'Blind', ticks: v, buffs: { blind: 1 } });
-        break;
-      case 'wrath_of_god':
-        for (const o of this.enemiesOf(user)) if (this.visible(o.x, o.y)) {
-          const dmg = Math.max(1, Math.round(R.int(3, 8) * statFactor(user.stat('faith')) / 10));
-          this.damage(user, o, dmg, {});
-        }
-        break;
-      case 'judgement':
-        if (target && this.hostile(user, target)) {
-          this.addTimer(target, { name: 'Judgement', ticks: 90, buffs: { defense: -3, attack: -2 } });
-          this.damage(user, target, Math.max(1, Math.round(R.int(2, 6) * statFactor(user.stat('faith')) / 10)), {});
-        }
-        break;
-      case 'polymorph':
-        if (target && target.kind === 'mob' && !target.isBoss) this.polymorph(target, v);
-        break;
-      case 'enslave':
-        if (target && target.kind === 'mob' && !target.isBoss) {
-          target.faction = 'player';
-          target.ally = true;
-          target.summoned = true;
-          target.xpValue = 0;
-          this.float(target, 'enslaved', '#c9a2ff');
-        }
-        break;
-      case 'poison_arrow':
-        if (target && target.alive) this.addTimer(target, { name: 'Poisoned', ticks: 90, buffs: { poison: -1, speed: -2 } });
-        break;
-      case 'intimidateNear':
-        for (const o of this.enemiesOf(user)) if (this.distance(o, user) <= v && o.alive) this.addTimer(o, { name: 'Afraid', ticks: 40, buffs: { fear: 1 } });
-        break;
-      case 'dispel':
-        if (target) target.timers = target.timers.filter((t) => t.permanent);
-        break;
-      case 'order_pet':
-        if (this.dog && this.dog.alive) {
-          this.addTimer(this.dog, { name: 'Ordered', ticks: 45, buffs: { attack: 3, speed: 3 } });
-          if (target && this.hostile(user, target)) this.dog.orderTarget = target;
-        }
-        break;
-      case 'resurrect_pet':
-        if (this.dog && !this.dog.alive) {
-          this.dog.alive = true;
-          this.dog.hp = this.dog.maxHp;
-          this.placeNear(this.dog, user.x, user.y);
-        }
-        break;
-      case 'craft_item':
-      case 'combine_item': {
-        const tier = v + 1;
-        const opts = this.db.potions.filter((r) => r.Craftable > 0 && r.CraftTier <= tier + 1);
-        const r = R.weighted(opts, (q) => q.CraftTier === tier ? 3 : 1);
-        if (r) {
-          const it = this.makeItem(r.ID);
-          if (it && !this.addToBelt(p, it)) this.dropLoot({ x: p.x, y: p.y, kind: 'item', item: it }, true);
-          if (it) this.float(p, 'Crafted ' + it.name, '#9be7ff');
-        }
-        break;
-      }
-      case 'tome': {
-        const sp = this.randomSpellItem();
-        if (sp) this.offerItem(sp, null);
-        break;
-      }
-      case 'spyglass':
-        if (target) this.float(target, `Atk ${target.stat('attack')} Def ${target.stat('defense')} HP ${target.hp}`, '#ffffaa');
-        break;
-      case 'form_wisp':
-        this.addTimer(user, { name: 'Wisp form', ticks: 60, buffs: { invisible: 1, speed: 4, flight: 1 } });
-        break;
-      case 'lifeswap':
-        if (target && target !== user) {
-          const a = user.hp / user.totalMaxHp, b = target.hp / target.totalMaxHp;
-          user.hp = Math.max(1, Math.round(b * user.totalMaxHp));
-          target.hp = Math.max(1, Math.round(a * target.totalMaxHp));
-        }
-        break;
-      case 'magic_mirror': {
-        const ally = this.spawnMob('Wisp', x, y, R, true);
-        if (ally) {
-          ally.faction = 'player';
-          ally.ally = ally.summoned = true;
-          ally.xpValue = 0;
-          ally.name = 'Mirror image';
-          this.addTimer(ally, { name: 'Mirror', ticks: 90, buffs: {}, onEnd: (a) => this.kill(null, a) });
-        }
-        break;
-      }
-      case 'recruit':
-        if (target && target.kind === 'mob' && !target.isBoss && target.loyalty > 0) {
-          const cost = target.loyalty * 10;
-          if (p.gold >= cost) {
-            p.gold -= cost;
-            target.faction = 'player';
-            target.ally = target.summoned = true;
-            target.xpValue = 0;
-            this.float(target, 'recruited', '#ffd84a');
-          } else this.float(p, 'Need ' + cost + 'g', '#ffd84a');
-        }
-        break;
-      case 'strikeAdjacent':
-      case 'riposte':
-      case 'intimidate':
-        break;
-      default:
-        break;
-    }
-  }
 
-  polymorph(t, dur) {
-    const chicken = this.db.mobsById.get('Chicken');
-    if (!chicken) return;
-    const c = chicken[0];
-    const saved = { sprite: t.sprite, attack: t.attack, defense: t.defense, damageMin: t.damageMin, damageMax: t.damageMax, spells: t.spells, name: t.name };
-    t.sprite = c.Sprite;
-    t.attack = c.Attack;
-    t.defense = c.Defense;
-    t.damageMin = c.DamageMin;
-    t.damageMax = c.DamageMax;
-    t.spells = [];
-    t.name = this.db.str(c.NameID, 'Chicken');
-    this.addTimer(t, { name: 'Polymorphed', ticks: dur || 100, buffs: { polymorph: 1 }, onEnd: (a) => Object.assign(a, saved) });
-  }
+
+
+
+
 
   // ---------- consumables ----------
   playerUse(slot, x, y) {
     const p = this.player;
     const it = p.belt[slot];
-    if (!it) return false;
-    const row = it.row;
-    if (row.Target === 1) {
-      if (x == null) return false;
-      const t = this.actorAt(x, y);
-      if (!t || !this.hostile(p, t) || !this.visible(x, y) || Math.hypot(t.x - p.x, t.y - p.y) > 6.5) return false;
-      this.applyConsumable(p, t, it);
-    } else this.applyConsumable(p, p, it);
+    if (!it || it.row.Target === 7) return false;
+    const ok = this.playerActivate(this.srcFromItem(it), x, y);
+    if (!ok) return false;
     it.count--;
-    if (it.count <= 0) p.belt[slot] = null;
+    if (it.count <= 0 && p.belt[slot] === it) p.belt[slot] = null;
     return true;
   }
 
-  applyConsumable(user, target, it) {
-    const row = it.row;
-    this.events.push({ type: 'sfx', name: row.Target === 1 ? 'combat_bow_fire' : 'potionquaffed' });
-    this.float(user, it.name, '#9be7ff');
-    const buffs = {};
-    for (const [b, v] of [[row.Buff1, row.Buff1Val], [row.Buff2, row.Buff2Val]]) if (b) buffs[b] = (buffs[b] || 0) + v;
-    if (Object.keys(buffs).length && row.Duration > 0) {
-      this.addTimer(target, { name: it.name, ticks: Math.floor(row.Duration * (this.diff.itemDur || 1)), buffs, icon: it.sprite, spellId: 'item:' + it.id });
-      if (target.kind === 'mob') {
-        if (buffs.sleep) target.aware = Math.min(target.aware, 0);
-        else this.alert(target, user);
-      }
-    }
-    if (row.Effect) this.effect(user, target, row.Effect, row.EffectVal, null, target.x, target.y);
-    if (it.id === 'POWDER_BOMB' || it.id === 'TOME_THROW' || it.id === 'CHAKRAM') {
-      const dr = this.db.spellDamage.get(it.id);
-      if (dr) this.damage(user, target, biasedRange(dr[0].DamageMin, dr[0].DamageMax, 2, () => R.next()), {});
-    }
-  }
+
 
   // ---------- talents ----------
   talentList() {
@@ -2425,3 +2093,4 @@ export class Game {
 }
 
 installLoot(Game);
+installSpells(Game);

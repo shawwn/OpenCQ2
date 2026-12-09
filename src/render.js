@@ -246,7 +246,12 @@ export class Renderer {
     ctx.ellipse(dx + T / 2, dy + T * 0.88, T * 0.32, T * 0.1, 0, 0, Math.PI * 2);
     ctx.fill();
     const flip = a.facing < 0;
-    if (a.isPlayer) {
+    if (a.polySprite && a.has('polymorph')) {
+      this.atlas.drawNamed(ctx, 'monsters', a.polySprite, dx, dy, T, { flip, alpha, color: '#f8f' });
+    } else if (a.playerLook) {
+      const f = playerFrame(a.playerLook.sprite, a.playerLook.female, a.playerLook.skin, '');
+      this.atlas.drawFrame(ctx, 'player', f, dx, dy, T, { flip, alpha: alpha * 0.7, glyph: '@', color: '#9cf' });
+    } else if (a.isPlayer) {
       const w = a.equip && a.equip.WEAPON;
       const f = playerFrame(a.sprite, a.female, a.skin, w ? weaponKindFor(w.sprite) : '');
       this.atlas.drawFrame(ctx, 'player', f, dx, dy, T, { flip, alpha, glyph: '@', color: '#fff' });

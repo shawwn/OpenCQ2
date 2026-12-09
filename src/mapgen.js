@@ -40,6 +40,10 @@ export class LevelMap {
   passable(x, y) {
     return this.inb(x, y) && !BLOCKING.has(this.type[this.i(x, y)]);
   }
+  isDoor(x, y) {
+    const t = this.get(x, y);
+    return t === 'doorClosed' || t === 'doorOpen';
+  }
   opaque(x, y) {
     return !this.inb(x, y) || OPAQUE.has(this.type[this.i(x, y)]);
   }

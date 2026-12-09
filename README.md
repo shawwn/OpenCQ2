@@ -29,7 +29,7 @@ On iPhone: download the SWF in Safari, then open OpenCQ2 and pick the file from 
 | Descend button | Enter | Take the stairs |
 | Portrait | C | Hero, equipment and talents |
 
-Actions are limited to one every 0.3 seconds; a tap made during the cooldown is queued. The arrow pad can be moved to the left or hidden from the menu.
+Actions are limited to one every 0.3 seconds; a tap made during the cooldown is queued. The arrow pad can be moved to the left or hidden from the menu. The magnifying glass at the top switches to inspect mode: tap anything on the map, or any spell or belt item, to see what it is.
 
 ## What is implemented
 

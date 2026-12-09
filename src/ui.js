@@ -128,6 +128,7 @@ export class UI {
       h('h2', {}, 'How to play'),
       h('ul', { class: 'help' },
         h('li', {}, 'Tap next to your hero to step or attack. Tap further away to walk there.'),
+        h('li', {}, 'Tap the magnifying glass, then tap anything (monsters, items, chests, tiles, your spells and belt items) to learn about it. Tap it again to stop. A long press also works.'),
         h('li', {}, 'Swipe anywhere to take a single step in that direction.'),
         h('li', {}, 'Tap your hero to wait a turn (or pick up what you stand on).'),
         h('li', {}, 'Spells recharge as you act. Tap a glowing spell, then tap its target.'),
@@ -455,6 +456,7 @@ export class UI {
         h('div', { class: 'where' }, `${g.db.str('ACT' + g.chapter, 'Act ' + g.chapter)} · ${g.levelIndex + 1}/${g.plotRows.length}`, h('span', { class: 'gold' }, ` ${p.gold}g`)),
         h('div', { class: 'buffs' }, ...p.timers.filter((t) => t.name).map((t) => h('span', { class: 'buff' + (Object.values(t.buffs).some((v) => v < 0) ? ' bad' : '') }, t.name)))),
       h('div', { class: 'topbtns' },
+        h('button', { class: 'menu' + (this.mode && this.mode.type === 'inspect' ? ' on' : ''), 'aria-label': 'Inspect', onclick: () => this.toggleInspect() }, '🔍'),
         h('button', { class: 'menu', onclick: () => this.showMenu() }, '☰'),
         h('button', { class: 'menu', onclick: () => this.showMap() }, '▦')),
     );
@@ -485,6 +487,8 @@ export class UI {
     this.pad.classList.remove('hidden');
     this.padCenter.textContent = onStairs ? 'Down' : 'Wait';
     this.padCenter.classList.toggle('descend', onStairs);
+    // while choosing a target the arrows step aside so the map can be tapped
+    this.root.classList.toggle('targeting', !!this.mode);
     if (this.mode) {
       this.banner.textContent = this.mode.hint + '  (tap here to cancel)';
       this.banner.classList.remove('hidden');
@@ -500,6 +504,7 @@ export class UI {
     const g = this.game;
     const s = g.player.spells[k];
     if (!s) return;
+    if (this.mode && this.mode.type === 'inspect') return this.inspectSpell(s);
     if (!g.spellReady(s)) {
       const d = this.db.descriptions.get(s.id);
       this.toast(`${s.name}: ${Math.floor((100 * s.points) / s.required)}% charged.${d ? ' ' + d : ''}`);
@@ -520,9 +525,10 @@ export class UI {
     const g = this.game;
     const it = g.player.belt[k];
     if (!it) return;
-    if (it.row.Target === 1) {
+    if (this.mode && this.mode.type === 'inspect') return this.inspectItem(it);
+    if (g.srcTargetKind(g.srcFromItem(it)) !== 'self') {
       if (this.mode && this.mode.type === 'use' && this.mode.slot === k) return this.cancelMode();
-      this.mode = { type: 'use', slot: k, hint: `${it.name}: tap an enemy` };
+      this.mode = { type: 'use', slot: k, hint: `${it.name}: tap a target` };
       this.updateHud();
       return;
     }
@@ -532,6 +538,37 @@ export class UI {
   cancelMode() {
     this.mode = null;
     this.updateHud();
+  }
+
+  toggleInspect() {
+    if (this.mode && this.mode.type === 'inspect') return this.cancelMode();
+    this.autoPath = null;
+    this.mode = { type: 'inspect', hint: '🔍 Tap anything to learn about it' };
+    this.updateHud();
+  }
+
+  inspectSpell(s) {
+    const g = this.game;
+    const r = s.row;
+    const lines = [];
+    const d = this.db.descriptions.get(s.id);
+    if (d) lines.push(d);
+    for (const [b, v] of [[r.Buff1, r.Buff1Val], [r.Buff2, r.Buff2Val], [r.Buff3, r.Buff3Val]]) if (b) lines.push(`${v > 0 ? '+' : ''}${v} ${this.statName(b)}`);
+    if (r.Duration > 0) lines.push(`Lasts ${Math.round(Math.floor(r.Duration * g.diff.spellDur) / 6)} turns`);
+    const T = r.Target;
+    lines.push(T === 0 ? 'Cast on yourself' : T === 2 ? `Target an empty spot within ${r.Range}` : T === 4 ? 'Target an adjacent enemy' : T === 5 ? `Target an ally within ${r.Range}` : `Range ${r.Range}`);
+    if (s.magical) lines.push('Magical: can be resisted and dispelled');
+    lines.push(`Charge: ${Math.min(100, Math.floor((100 * s.points) / s.required))}%` + (s.chargeStat && s.chargeStat !== 'none' ? ` (charges from ${this.statName(s.chargeStat)})` : ''));
+    const box = h('div', { class: 'panel' },
+      h('div', { class: 'card' }, h('img', { src: this.atlas.iconUrl('spells', s.sprite, 48) }), h('div', {}, h('div', { class: 'name' }, s.name), ...lines.map((l) => h('div', { class: 'line' }, l)))),
+      h('button', { onclick: () => this.closeOverlay() }, 'Close'));
+    this.openOverlay(box);
+  }
+
+  inspectItem(it) {
+    const box = h('div', { class: 'panel' });
+    put(box, this.itemCard(it), h('button', { onclick: () => this.closeOverlay() }, 'Close'));
+    this.openOverlay(box);
   }
 
   validTargets() {
@@ -548,7 +585,10 @@ export class UI {
         if (g.validTarget(p, s, x, y)) out.push([x, y]);
       }
     } else {
-      for (const m of g.mobs) if (m.alive && g.hostile(p, m) && g.visible(m.x, m.y) && Math.hypot(m.x - p.x, m.y - p.y) <= 6.5) out.push([m.x, m.y]);
+      const it = p.belt[this.mode.slot];
+      if (!it) return out;
+      const S = g.srcFromItem(it);
+      for (const a of g.allActors()) if (g.resolvePlayerTarget(S, a.x, a.y, false)) out.push([a.x, a.y]);
     }
     return out;
   }
@@ -630,6 +670,7 @@ export class UI {
     const g = this.game;
     if (!g || g.state !== 'ready') return;
     const p = g.player;
+    if (this.mode && this.mode.type === 'inspect') return this.inspect(x, y, true);
     if (this.mode) {
       if (this.mode.type === 'cast') this.doCmd({ type: 'cast', slot: this.mode.slot, x, y }, true);
       else this.doCmd({ type: 'use', slot: this.mode.slot, x, y }, true);
@@ -774,10 +815,13 @@ export class UI {
     else if (e.type === 'step') A.sfx(['movement_tick1', 'movement_tick2'], 0.25);
   }
 
-  inspect(x, y) {
+  inspect(x, y, tapped = false) {
     const g = this.game;
-    if (!g || !g.map.inb(x, y) || !g.visible(x, y)) return;
-    const a = g.actorAt(x, y);
+    if (!g || !g.map.inb(x, y)) return;
+    const seenTile = g.map.seen[g.map.i(x, y)];
+    if (!g.visible(x, y) && !(tapped && seenTile)) return;
+    let a = g.visible(x, y) ? g.actorAt(x, y) : null;
+    if (a && a.kind === 'mob' && a.faction === 'monster' && a.has('invisible') && !(g.player.buff('detectDanger') > 0)) a = null;
     const l = g.lootAt(x, y);
     const box = h('div', { class: 'panel' });
     if (a) {
@@ -787,15 +831,34 @@ export class UI {
         h('div', { class: 'card' }, h('img', { src: spr }), h('div', {}, h('div', { class: 'name' }, a.name || 'Unknown'),
           h('div', { class: 'line' }, a.kind === 'mob' ? (a.faction === 'monster' && !a.has('charm') ? (a.aware > 0 ? 'Hunting you' : 'Has not noticed you') : a.isMerchant ? 'Merchant' : 'Friendly') : a.kind === 'dog' ? 'Your loyal dog' : 'You'))),
         h('div', { class: 'statline' }, h('span', {}, h('b', {}, 'HP'), ` ${Math.max(0, a.totalHp)}/${a.totalMaxHp}`), st('attack', 'Atk'), st('defense', 'Def'), st('speed', 'Spd'), st('spellResist', 'Res'), h('span', {}, h('b', {}, 'Dmg'), ` ${a.damageMin}-${a.damageMax}`)),
-        a.spells && a.spells.length && !a.isPlayer ? h('p', {}, 'Skills: ' + a.spells.map((s) => s.name).join(', ')) : null,
-        a.timers.filter((t) => t.name).length ? h('p', {}, 'Effects: ' + a.timers.filter((t) => t.name).map((t) => t.name).join(', ')) : null);
+        a.spells && a.spells.length && !a.isPlayer ? h('p', {}, 'Skills: ' + a.spells.map((s) => s.name).join(', ')) : null);
       if (a.kind === 'mob' && a.faction === 'monster' && !a.isPlayer) {
         const p = g.player;
         put(box, h('p', { class: 'small' }, `Your chance to hit: ${Math.round(Math.min(100, hitChanceUi(p.stat('attack'), a.stat('defense'))))}%. Its chance to hit you: ${Math.round(hitChanceUi(a.stat('attack'), p.stat('defense')))}%.`));
       }
     } else if (l && l.kind === 'item') put(box, this.itemCard(l.item));
-    else if (l) put(box, h('p', {}, l.kind === 'chest' ? 'A chest. Step on it to open.' : l.kind === 'gold' ? `${l.amount} gold` : 'A health orb.'));
-    else return;
+    else if (l) put(box, h('p', {}, l.kind === 'chest' ? (l.sprite === 'chest_legendary' ? 'A gilded chest. Something legendary is inside. Bump it to break it open.' : 'A chest. Bump it to break it open.') : l.kind === 'gold' ? `${l.amount} gold` : `A health orb. Restores ${g.orbHeal ? g.orbHeal(l) : ''} health when you or your dog step on it.`));
+    else if (tapped) {
+      const t = g.map.get(x, y);
+      const what = {
+        stairs: 'The way down. Stand on it and tap Down to go to the next level.',
+        doorClosed: 'A closed door. Walk into it to open it.',
+        doorOpen: 'An open door.',
+        bush: 'Bushes. Standing here gives +2 stealth but -2 defense.',
+      }[t] || (g.map.passable(x, y) ? 'Open ground.' : 'A wall. Nothing gets through.');
+      put(box, h('p', {}, what));
+    } else return;
+    if (a && a.timers && a.timers.some((t) => t.name)) {
+      put(box, h('div', { class: 'small' }, ...a.timers.filter((t) => t.name).map((t) => h('div', {}, `${t.name}: ${Object.entries(t.buffs).map(([k, v]) => (typeof v === 'number' && v !== 1 ? `${v > 0 ? '+' : ''}${v} ` : '') + this.statName(k)).join(', ')}` + (t.permanent ? '' : ` (${Math.max(1, Math.ceil(t.ticks / (60 / a.speedEff())))} turns)`)))));
+    }
+    if (a && a.kind === 'mob' && !a.isPlayer) {
+      const beh = { Normal: 'Charges straight at its foes.', Cautious: 'Keeps its distance until it has the upper hand.', Ranged: 'Keeps its distance and attacks from afar.', Boss: 'A boss. Waits in its lair until disturbed.', Trap: 'Stays put and strikes whatever comes near.', Tentacle: 'Rooted in place; lashes out at anything adjacent.', Civilian: 'Harmless; runs away from trouble.' }[a.behaviour];
+      if (beh) put(box, h('p', { class: 'small' }, beh));
+      for (const s of a.spells) {
+        const d = this.db.descriptions.get(s.id);
+        if (d) put(box, h('p', { class: 'small' }, h('b', {}, s.name + ': '), d));
+      }
+    }
     put(box, h('button', { onclick: () => this.closeOverlay() }, 'Close'));
     this.openOverlay(box);
   }
@@ -849,7 +912,7 @@ export class UI {
       } else if (this.held) this.doCmd({ type: 'move', dx: this.held[0], dy: this.held[1] });
       else this.autoStep();
     }
-    this.renderer.draw(this.game, dt, { snap: this.snapCam, targets: this.mode ? this.validTargets() : null, pathGoal: this.autoPath ? this.autoPath.goal : null });
+    this.renderer.draw(this.game, dt, { snap: this.snapCam, targets: this.mode && this.mode.type !== 'inspect' ? this.validTargets() : null, pathGoal: this.autoPath ? this.autoPath.goal : null });
     this.snapCam = false;
     requestAnimationFrame((tt) => this.frame(tt));
   }
