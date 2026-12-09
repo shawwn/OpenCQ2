@@ -30,6 +30,17 @@ const put = (el, ...kids) => {
 // stats with a worked-out effect on the talent card (to hit, turn time and so on)
 const EFFECT_STATS = new Set(['attack', 'defense', 'speed', 'intelligence', 'faith', 'stealth', 'spellResist']);
 // how the original prints each stat; anything not listed is a plain number
+// the Shock Staff's sparks: the original's 2x2 bitmap (white over yellow and
+// cyan) as 16x16 colour data
+const SPARK_COLORS = (() => {
+  const d = new Uint8ClampedArray(16 * 16 * 4);
+  for (let y = 0; y < 16; y++)
+    for (let x = 0; x < 16; x++) {
+      const c = y < 8 ? [255, 255, 255] : x < 8 ? [255, 253, 125] : [125, 255, 250];
+      d.set([...c, 255], (y * 16 + x) * 4);
+    }
+  return d;
+})();
 const STAT_FORMAT = {"invisible": "SINGLE", "invincible": "SINGLE", "spellReflect": "SINGLE", "sleep": "HIDE", "charm": "HIDE", "fear": "HIDE", "paralysis": "HIDE", "blind": "HIDE", "polymorph": "HIDE", "poison": "SINGLE", "fire": "SINGLE", "bleed": "SINGLE", "freeze_time": "SINGLE", "kills_upgrade": "SINGLE", "antivenom": "SINGLE", "flight": "SINGLE", "poisonStrike": "PERCENTAGE", "calm_enemy": "SINGLE", "lifeBoost": "PERCENTAGE", "xp": "PERCENTAGE", "healthRecovery": "PERCENTAGE", "freecast": "PERCENTAGE_COMPOUND", "detectDanger": "HIDE", "frenzyResistFlag": "SINGLE", "frenzyResist": "PERCENTAGE_COMPOUND", "reduceDamage": "PERCENTAGE", "enslave": "HIDE", "permanentAlly": "HIDE", "pickpocket": "HIDE", "flurry": "HIDE", "flurry_effect": "HIDE", "dogLink": "HIDE", "shadowFaster": "PERCENTAGE", "sneak_damage": "PERCENTAGE", "discount": "PERCENTAGE_COMPOUND", "righteous": "HIDE", "criticalHit": "PERCENTAGE", "judgementPower": "PERCENTAGE", "consecrate": "HIDE", "unconsecrate": "HIDE", "orb_drop": "PERCENTAGE", "dodge_reflex": "PERCENTAGE", "uppercut_knockback": "HIDE", "fatality": "HIDE", "daze": "SINGLE", "taunt": "HIDE", "effect_duration": "PERCENTAGE", "sweep_marker": "HIDE", "jobSatisfactionActive": "SINGLE", "magicBurn": "HIDE", "sneakWeapon": "HIDE", "heavyWeapon": "HIDE", "darkRosary": "SINGLE", "vampiric": "SINGLE", "blockAutoHealing": "SINGLE", "shatterRosary": "SINGLE", "timeslip": "PERCENTAGE", "autoCharge": "SINGLE", "polyStrike": "PERCENTAGE", "lifeLeech": "PERCENTAGE", "bleedStrike": "PERCENTAGE", "preventBlock": "SINGLE", "carapace": "HIDE", "magic_cloak": "SINGLE", "windrunning": "SINGLE", "block_sparks": "SINGLE", "wrathsong": "SINGLE", "autocharm": "PERCENTAGE", "charm_protect": "SINGLE", "metabolic": "SINGLE"};
 // events that wait for a projectile to land
 const LANDING = new Set(['text', 'injured', 'hit', 'miss', 'block', 'death', 'spellBurst', 'sfx', 'playerInjured']);
@@ -1201,9 +1212,13 @@ export class UI {
     const g = this.game;
     if (!g) return;
     {
-      if (e.type === 'msg') this.addNote(e.text);
+      if (e.type === 'msg') {
+        if (e.delay) setTimeout(() => this.addNote(e.text), e.delay * 1000);
+        else this.addNote(e.text);
+      }
       else if (e.type === 'injured') this.renderer.injure(e.a);
       else if (e.type === 'actorBurst') this.renderer.actorBurst(g, e.a);
+      else if (e.type === 'sparks') this.renderer.shootBall(e.from, e.to, SPARK_COLORS, null);
       else if (e.type === 'pickupFx') this.renderer.addPickup(e.x, e.y, e.sheet, e.sprite);
       else if (e.type === 'sparkle') this.renderer.particles(e.x, e.y, e.n, 0.2, 'chest');
       else if (e.type === 'spellBurst') this.renderer.spellBurst(e.x, e.y, e.s);

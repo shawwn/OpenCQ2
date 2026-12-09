@@ -150,30 +150,30 @@ export function installSpells(Game) {
     const p = this.player;
     const eff = S.effect;
     if (eff === 'charge' && victim && victim !== user && this.findChargeLocation(user, victim) < 0) {
-      if (user.isPlayer) this.msg(Math.abs(user.x - victim.x) + Math.abs(user.y - victim.y) === 1 ? 'Too close to charge.' : 'No room to charge there.');
+      if (user.isPlayer) this.msg(Math.abs(user.x - victim.x) + Math.abs(user.y - victim.y) === 1 ? this.db.str('NOTIFY_CHARGE_FAIL2', "I'm too close!") : this.db.str('NOTIFY_CHARGE_FAIL', "I can't reach that."));
       return false;
     }
     if (eff === 'elemental_pact' && user.isPlayer && p.gold < S.effectVal) {
-      this.msg(`You need ${S.effectVal} gold for the pact.`);
+      this.msg(this.db.str('NOTIFY_PACT_FAIL', 'I cannot pay the toll!'));
       return false;
     }
     if (eff === 'recruit') {
       if (victim && this.factionOf(victim) === 'player') {
-        this.msg('Already on your side.');
+        this.msg(this.db.str('NOTIFY_RECRUIT_FAIL3', 'They already work for me!'));
         return false;
       }
       const cost = victim ? this.recruitmentCost(victim) : 0;
       if (cost === 0) {
-        this.msg('That one cannot be recruited.');
+        this.msg(this.db.str('NOTIFY_RECRUIT_FAIL1', "I can't recruit this."));
         return false;
       }
       if (cost > p.gold) {
-        this.msg(`Recruiting costs ${cost} gold.`);
+        this.msg(this.db.str('NOTIFY_RECRUIT_FAIL2', "I can't afford this recruitment."));
         return false;
       }
     }
     if (eff === 'samplevial' && !(victim && victim.kind === 'mob' && victim.isBoss)) {
-      this.msg('Only a boss will do.');
+      this.msg(this.db.str('NOTIFY_BLOODSAMPLE_FAIL', 'This enemy is not strong enough to interest the Alchemist.'));
       return false;
     }
     if (user.isPlayer && eff !== 'teleport' && eff !== 'charge') this.breakWindrunner(user);

@@ -15,6 +15,7 @@ import { installMerchant } from './merchant.js';
 import { installPopulate } from './populate.js';
 import { installBosses } from './bosses.js';
 import { makeTowerRow, floorName, floorIntroId, installTower } from './tower.js';
+import { installEffects, installNotices } from './effects.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const AP_TURN = 60;
@@ -184,8 +185,10 @@ export class Game {
       if (item.kind === 'spell') {
         item.spell.locked = e.locked;
         this.learnSpell(p, item.spell);
-      } else if (item.kind === 'equip') p.equip[item.slot] = item;
-      else this.addToBelt(p, item);
+      } else if (item.kind === 'equip') {
+        p.equip[item.slot] = item;
+        this.onEquipped(p, item, null);
+      } else this.addToBelt(p, item);
     }
     // a fresh hero starts with every spell ready
     for (const s of p.spells) if (s) s.points = s.required;
@@ -300,9 +303,9 @@ export class Game {
     if (this.isTower && !rows[index]) rows[index] = makeTowerRow(this.db, index + 1, rows[index - 1] || null);
     const row = rows[index];
     this.plotRow = row;
+    this.stairsFound = false;
+    this.levelCleared = false;
     if (this.isTower) this.towerFloorStart(index + 1);
-    // as the original's onNewLevel: merchants slowly forget past trouble
-    if (R.next() <= 0.025) this.merchantsAngered = (this.merchantsAngered || 0) > 1 ? 1 : 0;
     const isLast = this.isLastLevel(index);
     const seed = (this.runSeed + index * 7919 + this.chapter * 104729) >>> 0;
     // the original's staged level scripts where they are ported; the start is
@@ -359,11 +362,15 @@ export class Game {
   onNewLevelPerks() {
     const p = this.player;
     const rent = p.buff('earn_rent');
-    if (rent > 0) this.giveMoney(this.chapter === 4 ? Math.round(0.5 * rent) : rent);
+    if (rent > 0) this.giveMoney(this.isTower ? Math.round(0.5 * rent) : rent);
+    this.tinker();
+    if (p.buff('carapace') > 0 && p.classId !== 'PUGILIST' && R.next() < 0.2)
+      this.float(p, this.db.str(R.next() < 0.5 ? 'CARAPACE_CHAT1' : 'CARAPACE_CHAT2', ''), '#ffffff');
     if (p.buff('sense_legendary') > 0) {
       const n = this.showLoot(1, 1, 1000, (l) => (l.kind === 'item' && l.item && l.item.legendary) || (l.kind === 'chest' && l.sprite === 'chest_legendary'));
       if (n > 0) this.msg(this.db.str('NOTIFY_LEGENDARY', 'I sense something of great value!'));
     }
+    if (this.isTower) this.towerNewFloor();
     if (p.buff('ghost_run') > 0) this.checkGhostRunAllLoot(true);
   }
 
@@ -579,6 +586,8 @@ export class Game {
 
   // ---------- items ----------
   makeSpell(id) {
+    // Headbutt has a male and a female version (CqSpellFactory)
+    if (id === 'HEADBUTT') id = this.player && this.player.female ? 'HEADBUTT_F' : 'HEADBUTT_M';
     const row = this.db.spellsById.get(id);
     if (!row) return null;
     return {
@@ -785,6 +794,7 @@ export class Game {
         m.light[k] = pd <= radius || !this.panView ? tileBrightness(amt[k], pd, radius) : tileBrightness(amt[k], vd, 8.2);
       } else m.light[k] = m.seen[k] ? 64 : 0;
     }
+    this.levelNotices();
   }
 
   // ---------- messaging ----------
@@ -1222,6 +1232,7 @@ export class Game {
       }
       if (!cur || this.makesRedundant(item, cur)) {
         p.equip[slot] = item;
+        this.onEquipped(p, item, cur);
         this.float(p, item.name, '#ffe08a');
         this.events.push({ type: 'sfx', name: 'itemequipped' });
         this.pickupFx(lootEntry);
@@ -1385,6 +1396,7 @@ export class Game {
       if (it.kind === 'equip') {
         const old = p.equip[it.slot];
         p.equip[it.slot] = it;
+        this.onEquipped(p, it, old);
         this.pickupFx(pr.loot);
         this.removeLoot(pr.loot);
         if (old) this.dropLoot({ x: p.x, y: p.y, kind: 'item', item: old }, true);
@@ -1464,6 +1476,7 @@ export class Game {
     p.ap -= AP_TURN;
     this.turns++;
     this.startOfTurn(p);
+    if (p.alive) this.playerTurnComplete();
     this.state = 'running';
   }
 
@@ -1557,6 +1570,11 @@ export class Game {
 
   // Per-turn effects of a running timer: poison, bleeding, burning.
   ongoing(a, t) {
+    // the Dark Rosary shatters rather than take your last point of health
+    if (t.buffs.shatterRosary && a.hp + a.buff('life') === 1) {
+      this.shatterDarkRosary(a);
+      return;
+    }
     if (t.buffs.poison && a.has('antivenom')) {
       this.removeStat(a, 'poison');
       return;
@@ -1845,6 +1863,7 @@ export class Game {
     if (att.kind === 'mob' && this.factionOf(def) === 'player' && att.aware <= 0 && !def.has('invisible')) this.alert(att, def, false);
     if (def.kind === 'mob' && def.alive && this.factionOf(att) === 'player' && def.aware <= 0) this.alert(def, att);
     if (missed) {
+      this.blockSparks(att, def);
       this.events.push({ type: dmg === 0 && !def.has('invincible') ? 'miss' : 'block', a: att, d: def });
       this.float(def, 'miss', '#bbb');
       return false;
@@ -1882,6 +1901,7 @@ export class Game {
   // feeds enrage, and shortens sleep.
   injure(src, a, dmg, ongoing) {
     if (a.isPlayer) this.events.push({ type: 'playerInjured' });
+    if (a.isPlayer && !ongoing && a.alive) this.onPlayerInjured(src);
     if (a.sprite !== 'final_boss' && (a.isPlayer || this.visible(a.x, a.y))) this.events.push({ type: 'injured', a });
     if (src && src.isPlayer) this.breakCharm(a);
     // hurting a merchant (you or your allies) turns them against you
@@ -1921,6 +1941,9 @@ export class Game {
     a.alive = false;
     this.events.push({ type: 'death', a, loot: !!a.dropsLoot && a.kind === 'mob' });
     if (a.kind === 'mob' && a.faction === 'monster') this.dragonTrigger(a, 'kill');
+    if (a.buff && a.buff('shatterRosary') > 0) this.shatterDarkRosary(a);
+    if (src && src.isPlayer && a !== src) this.onPlayerKill(a);
+    if (a.kind === 'mob') this.checkLevelClear(a);
     if (a.isPlayer) {
       this.events.push({ type: 'playerInjured' });
       this.msg('You have died.');
@@ -2939,11 +2962,11 @@ export class Game {
     const s = p.spells[slot];
     if (!this.spellReady(s)) return false;
     if (p.classId === 'CLERIC' && s.unholy && p.totalHp <= 2) {
-      this.msg('Too weak to cast unholy magic.');
+      this.msg(this.db.str('NOTIFY_CAST_CLERIC', "I don't have enough health to cast this."));
       return false;
     }
     if (s.id === 'SHADOW_WALK' && !this.canShadowWalk(p)) {
-      this.msg('You cannot vanish while being watched.');
+      this.msg(this.db.str('NOTIFY_CAST_SEEN', "I can't do this when I'm already seen."));
       return false;
     }
     return this.playerActivate(this.srcFromSpell(s, p), x, y);
@@ -2952,11 +2975,11 @@ export class Game {
   playerActivate(S, x, y) {
     const p = this.player;
     if (S.effect === 'enchant_weapon' && !(p.equip && p.equip.WEAPON)) {
-      this.msg('You have no weapon to sharpen.');
+      this.msg(this.db.str('NOTIFY_STONE_NOWEAPON', "I don't have a weapon to improve."));
       return false;
     }
     if (S.effect === 'enchant_armour' && !(p.equip && p.equip.ARMOR)) {
-      this.msg('You have no armour to patch.');
+      this.msg(this.db.str('NOTIFY_PATCH_NOARMOUR', 'I have no item to improve.'));
       return false;
     }
     // the Alchemist's Combine opens its screen; the skill is spent on confirming
@@ -3252,6 +3275,8 @@ installMerchant(Game);
 installPopulate(Game);
 installBosses(Game);
 installTower(Game);
+installEffects(Game);
+installNotices(Game);
 installSave(Game, { Actor, LevelMap, Rng }, TILESETS);
 Game.prototype.diffTable = DIFFICULTY;
 // after loading a save, new actors must not reuse saved ids

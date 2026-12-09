@@ -3,13 +3,13 @@
 import { R } from './rng.js';
 
 // Stats whose bonus is shown and scaled as a percentage.
-const PERCENT_STATS = new Set([
+export const PERCENT_STATS = new Set([
   'poisonStrike', 'lifeBoost', 'xp', 'healthRecovery', 'reduceDamage', 'shadowFaster', 'sneak_damage', 'criticalHit',
   'judgementPower', 'orb_drop', 'dodge_reflex', 'effect_duration', 'timeslip', 'polyStrike', 'lifeLeech', 'bleedStrike',
   'autocharm', 'freecast', 'frenzyResist', 'discount',
 ]);
 // Stats that are on/off flags or hidden, which never take plus points.
-const FLAG_STATS = new Set([
+export const FLAG_STATS = new Set([
   'invisible', 'invincible', 'spellReflect', 'sleep', 'charm', 'fear', 'paralysis', 'blind', 'polymorph', 'poison', 'fire',
   'bleed', 'freeze_time', 'kills_upgrade', 'antivenom', 'flight', 'calm_enemy', 'detectDanger', 'frenzyResistFlag', 'enslave',
   'permanentAlly', 'pickpocket', 'flurry', 'flurry_effect', 'dogLink', 'righteous', 'consecrate', 'unconsecrate',
