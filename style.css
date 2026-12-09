@@ -35,9 +35,6 @@ button.subtle { background: transparent; color: var(--muted); }
 .bar span { position: absolute; left: 6px; top: 0; font-size: 11px; line-height: 14px; text-shadow: 0 1px 2px #000; }
 .where { font-size: 12px; color: var(--muted); text-shadow: 0 1px 2px #000; }
 .gold { color: var(--gold); }
-.buffs { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
-.buff { font-size: 10px; background: #1f4a2a; border-radius: 4px; padding: 0 4px; }
-.buff.bad { background: #5a1f1f; }
 .menu { width: 44px; height: 44px; font-size: 20px; padding: 0; flex: none; }
 .topbtns { display: flex; flex-direction: column; gap: 6px; }
 .chip.locked { opacity: 0.6; }
@@ -149,3 +146,12 @@ button.subtle { background: transparent; color: var(--muted); }
 .diff { font-size: 14px; }
 
 .card .line.req { color: #9b9b96; font-size: 14px; margin-top: 4px; }
+
+.bflist { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; pointer-events: none; }
+.bf { display: flex; align-items: flex-start; gap: 5px; }
+.bficon { position: relative; width: 24px; height: 24px; flex: none; background: rgba(20,16,28,0.75); border-radius: 4px; }
+.bficon img { width: 24px; height: 24px; image-rendering: pixelated; display: block; }
+.bficon i { position: absolute; inset: 0; border-radius: 4px; }
+.bftext { line-height: 1.1; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+.bfname { font-size: 12px; color: #fff; }
+.bfx { font-size: 10px; }

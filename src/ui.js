@@ -542,7 +542,7 @@ export class UI {
         h('div', { class: 'bar hp' }, h('i', { style: `width:${hpFrac * 100}%` }), h('span', {}, `${Math.max(0, p.totalHp)} / ${p.totalMaxHp}`)),
         h('div', { class: 'bar xp' }, h('i', { style: `width:${xpFrac * 100}%` })),
         h('div', { class: 'where' }, `${g.db.str('ACT' + g.chapter, 'Act ' + g.chapter)} · ${g.levelIndex + 1}/${g.plotRows.length}`, h('span', { class: 'gold' }, ` ${p.gold}g`)),
-        h('div', { class: 'buffs' }, ...p.timers.filter((t) => t.name).map((t) => h('span', { class: 'buff' + (Object.values(t.buffs).some((v) => v < 0) ? ' bad' : '') }, t.name)))),
+        this.buffList(p)),
       h('div', { class: 'topbtns' },
         h('button', { class: 'menu' + (this.mode && this.mode.type === 'inspect' ? ' on' : ''), 'aria-label': 'Inspect', onclick: () => this.toggleInspect() }, '🔍'),
         h('button', { class: 'menu', onclick: () => this.showMenu() }, '☰'),
@@ -652,6 +652,40 @@ export class UI {
       h('div', { class: 'card' }, h('img', { src: this.atlas.iconUrl('spells', s.sprite, 48) }), h('div', {}, h('div', { class: 'name' }, s.name), ...lines.map((l) => h('div', { class: 'line' }, l)))),
       h('button', { onclick: () => this.closeOverlay() }, 'Close'));
     this.openOverlay(box);
+  }
+
+  // The original's buff panel: each active effect with its icon, a dark wedge
+  // for the share of its time already used, its name, and its stat changes.
+  buffList(p) {
+    const g = this.game;
+    const rows = [];
+    const line = (k, v) => {
+      if (!this.db.strings.has(k)) return null; // the original hides unnamed stats
+      const name = this.statName(k);
+      const txt = isFlagStat(k) ? name : `${v > 0 ? '+' : ''}${v}${isPercentStat(k) ? '%' : ''} ${name}`;
+      const col = isFlagStat(k) || v === 0 ? '#fff' : v > 0 ? '#4ee35c' : '#e34e4e';
+      return h('div', { class: 'bfx', style: `color:${col}` }, txt);
+    };
+    const entry = (sheet, sprite, frac, name, buffs) => {
+      const used = Math.max(0, Math.min(1, 1 - frac));
+      rows.push(h('div', { class: 'bf' },
+        h('div', { class: 'bficon' }, sprite ? h('img', { src: this.atlas.iconUrl(sheet, sprite, 32) }) : null,
+          used > 0.005 ? h('i', { style: `background:conic-gradient(from ${360 * (1 - used)}deg, rgba(0,0,0,0.5) 0 ${360 * used}deg, transparent ${360 * used}deg 360deg)` }) : null),
+        h('div', { class: 'bftext' }, h('div', { class: 'bfname' }, name), ...Object.entries(buffs).map(([k, v]) => line(k, v)).filter(Boolean))));
+    };
+    for (const t of p.timers) {
+      const frac = t.permanent || t.total <= 0 ? 1 : t.ticks / t.total;
+      let sprite = t.icon || null;
+      let sheet = t.isItem ? 'items' : 'spells';
+      if (!sprite && t.spellId) {
+        const s = g.makeSpell(t.spellId);
+        if (s) sprite = s.sprite;
+      }
+      entry(sheet, sprite, frac, t.name || '', t.buffs);
+    }
+    // standing in bushes is shown as an effect too
+    if (g.map && g.map.get(p.x, p.y) === 'bush') entry('items', 'boots', 1, this.db.str('Bushes', 'Bushes'), { stealth: 2, defense: -2 });
+    return h('div', { class: 'bflist' }, ...rows);
   }
 
   // A talent's description, its effect per rank, what it needs, and any skill it teaches.
