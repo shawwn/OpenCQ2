@@ -151,9 +151,21 @@ export class UI {
 
   showNewGame(unlocked) {
     const db = this.db;
+    // as the original's favourites: act, class, look, difficulty and each
+    // class's own perk picks are remembered between runs
     const sel = { classId: db.classes[0].ID, chapter: 1, difficulty: 1, female: false, skin: 0, perkSel: {} };
+    const saved = getJson('create', null);
+    if (saved) {
+      if (db.classes.some((c) => c.ID === saved.classId)) sel.classId = saved.classId;
+      if (db.chapters().includes(saved.chapter)) sel.chapter = saved.chapter;
+      if (saved.difficulty >= 0 && saved.difficulty < DIFFICULTY.length) sel.difficulty = saved.difficulty;
+      sel.female = !!saved.female;
+      if (saved.skin >= 0 && saved.skin <= 3) sel.skin = saved.skin;
+      if (saved.perkSel) sel.perkSel = { ...saved.perkSel };
+    }
     const box = h('div', { class: 'panel newgame' });
     const render = () => {
+      setJson('create', sel);
       box.innerHTML = '';
       const chapters = db.chapters().filter((c) => c <= 3);
       put(box, 
