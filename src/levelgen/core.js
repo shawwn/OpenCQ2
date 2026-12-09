@@ -521,6 +521,7 @@ export class Gen {
       }
   }
   hasProp(x, y) {
+    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return false;
     return this.prop[y * this.w + x] !== -1;
   }
   addEntranceNearestPoint(x, y) {
