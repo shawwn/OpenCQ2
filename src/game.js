@@ -12,6 +12,7 @@ import { computeFov, tileBrightness } from './fov.js';
 import { installLoot } from './loot.js';
 import { installSpells } from './spells.js';
 import { installMerchant } from './merchant.js';
+import { installPopulate } from './populate.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const AP_TURN = 60;
@@ -299,7 +300,9 @@ export class Game {
       this.dog = null;
       if (this.hasPet(p)) this.resurrectDog(!!this.freshRun); // new run: full health; died earlier: half
     }
-    this.populate(row, lrng, isLast);
+    // levels from the ported scripts are populated as the original does
+    if (map.script) this.populateOriginal(row, lrng);
+    else this.populate(row, lrng, isLast);
     for (const m of allies) {
       this.placeAlly(m);
       this.mobs.push(m);
@@ -735,6 +738,7 @@ export class Game {
     }
     const t = this.map.get(nx, ny);
     if (t === 'doorClosed') {
+      if (this.doorLocked(nx, ny, nx - p.x)) return true;
       this.openDoor(nx, ny);
       return true;
     }
@@ -749,6 +753,31 @@ export class Game {
     p.y = ny;
     this.events.push({ type: 'step' });
     this.afterPlayerStep();
+    return true;
+  }
+
+  // As the original: in the Labyrinth doors are locked. A double door (the
+  // boss's) needs both keys; a single door needs one, except that a door in a
+  // corridor (walls on both sides) unlatches from the inside. Keys aren't
+  // used up. Returns true when the door stays shut.
+  doorLocked(x, y, dx) {
+    const m = this.map;
+    if (m.tilesetName !== 'Labyrinth') return false;
+    const keys = this.player.belt.filter((b) => b && b.row && b.row.Effect === 'key').length;
+    const isDoor = (i, j) => m.get(i, j) === 'doorClosed';
+    let msg = null;
+    if (isDoor(x - 1, y) || isDoor(x + 1, y) || isDoor(x, y - 1) || isDoor(x, y + 1)) {
+      if (keys === 0) msg = 'NOTIFY_LOCKED_1';
+      else if (keys === 1) msg = 'NOTIFY_LOCKED_2';
+    } else if (keys === 0) {
+      const p = this.player;
+      const [a, b] = dx !== 0 ? [[p.x, p.y - 1], [p.x, p.y + 1]] : [[p.x - 1, p.y], [p.x + 1, p.y]];
+      if (!m.passable(a[0], a[1]) && !m.passable(b[0], b[1])) this.msg(this.db.str('NOTIFY_LOCKED_BYPASS', 'The latch on the inside clicks open!'));
+      else msg = 'NOTIFY_LOCKED_1';
+    }
+    if (!msg) return false;
+    this.msg(this.db.str(msg, "It's locked. I'll need a key."));
+    this.events.push({ type: 'sfx', name: 'furniture_doorlocked' });
     return true;
   }
 
@@ -1634,6 +1663,11 @@ export class Game {
       if (drop) this.dropLoot({ x: a.x, y: a.y, ...drop }, true);
     };
     const mirror = a.has('magicMirror');
+    // a set drop, such as a lieutenant's key
+    if (a.dropItem) {
+      const it = this.makeItem(a.dropItem);
+      if (it) this.dropLoot({ x: a.x, y: a.y, kind: 'item', item: it }, true);
+    }
     if (a.behaviour === 'Civilian') {
       this.lootDropAt = [a.x, a.y];
       this.maybeDropSampleVial();
@@ -2753,6 +2787,7 @@ export class Game {
 installLoot(Game);
 installSpells(Game);
 installMerchant(Game);
+installPopulate(Game);
 installSave(Game, { Actor, LevelMap, Rng }, TILESETS);
 Game.prototype.diffTable = DIFFICULTY;
 // after loading a save, new actors must not reuse saved ids

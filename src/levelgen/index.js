@@ -8,9 +8,8 @@ import { PropSet } from './props.js';
 import { SCRIPTS, runScript } from './scripts.js';
 import { entranceAndExit } from './setup.js';
 
-// Level types played with the new generator. The Labyrinth waits for the
-// lieutenants' keys that open its boss doors.
-export const READY = new Set(['Town', 'Forest', 'TownFort', 'Dungeon']);
+// Level types played with the new generator.
+export const READY = new Set(['Town', 'Forest', 'TownFort', 'Dungeon', 'Labyrinth']);
 
 const STYLE = { Town: 'town', TownFort: 'town', Forest: 'forest', Dungeon: 'dungeon', Labyrinth: 'maze' };
 
@@ -34,6 +33,9 @@ export function buildLevel(plotRow, seed, { lastTile = null, lastLevel = false }
   const groundType = m.outdoors && ts.hasType('dirt2') ? 'dirt2' : ts.hasType('floor') ? 'floor' : 'dirt';
   const groundFam = ts.randomFamily(groundType);
   m.roomTiles = [];
+  m.roomFlag = new Uint8Array(w * h);
+  // forcefields can be walked through (they only block sight)
+  m.walkOverride = new Set(['forcefield']);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const k = y * w + x;
@@ -50,6 +52,9 @@ export function buildLevel(plotRow, seed, { lastTile = null, lastLevel = false }
         m.propBlocks[k] = fl & F.WALK ? 0 : 1;
         m.propView[k] = fl & (F.VIEW | F.PARTVIEW | F.FLY);
       }
+      // doors that were never meant to open (an indoor entrance) act as wall
+      if (type === 'doorClosed' && !g.has(x, y, F.DOOR)) m.type[k] = 'wall';
+      if (g.has(x, y, F.ROOM)) m.roomFlag[k] = 1;
       if (g.has(x, y, F.ROOM) && m.passable(x, y)) m.roomTiles.push([x, y]);
     }
   m.spawns = g.spawns || [];

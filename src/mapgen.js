@@ -47,7 +47,8 @@ export class LevelMap {
   passable(x, y) {
     if (!this.inb(x, y)) return false;
     const k = this.i(x, y);
-    return !BLOCKING.has(this.type[k]) && !(this.propBlocks && this.propBlocks[k]);
+    const t = this.type[k];
+    return (!BLOCKING.has(t) || !!(this.walkOverride && this.walkOverride.has(t))) && !(this.propBlocks && this.propBlocks[k]);
   }
   isDoor(x, y) {
     const t = this.get(x, y);
