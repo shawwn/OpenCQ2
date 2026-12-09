@@ -146,7 +146,7 @@ export class Game {
     // spell, + gives an item with the standard enchantment, * one with a magic one.
     const perkRows = perks.map((id) => db.perks.find((r) => r.ID === id)).filter(Boolean);
     for (const pk of perkRows) {
-      p.gold += pk.ExtraGold || 0;
+      if (pk.ExtraGold) this.giveMoney(pk.ExtraGold, false, p);
       for (const raw of [pk.Item1, pk.Item2, pk.Item3].filter(Boolean)) {
         const c = raw[0];
         const id = '!&+*x'.includes(c) ? raw.slice(1) : raw;
@@ -314,11 +314,31 @@ export class Game {
       this.placeAlly(m);
       this.mobs.push(m);
     }
+    this.killsAtAreaStart = this.kills;
+    this.onNewLevelPerks();
     this.updateFov();
     this.events.push({ type: 'newLevel', title: this.db.str(row.Intro, ''), intro: row.Intro });
     this.freshRun = false;
     this.msg(this.levelTitle());
     this.saveCheckpoint();
+  }
+
+  // The original's CqPlayer.onNewLevel and populateLoot, for traits.
+  onNewLevelPerks() {
+    const p = this.player;
+    const rent = p.buff('earn_rent');
+    if (rent > 0) this.giveMoney(this.chapter === 4 ? Math.round(0.5 * rent) : rent);
+    if (p.buff('sense_legendary') > 0) {
+      const n = this.showLoot(1, 1, 1000, (l) => (l.kind === 'item' && l.item && l.item.legendary) || (l.kind === 'chest' && l.sprite === 'chest_legendary'));
+      if (n > 0) this.msg(this.db.str('NOTIFY_LEGENDARY', 'I sense something of great value!'));
+    }
+    if (p.buff('ghost_run') > 0) this.checkGhostRunAllLoot(true);
+  }
+
+  // Ghost Run: says when there are no chests left on the level.
+  checkGhostRunAllLoot(start) {
+    if (this.loot.some((l) => l.kind === 'chest')) return;
+    this.msg(this.db.str(start ? 'NOTIFY_LEVEL_LEMPTY' : 'NOTIFY_LEVEL_LCLEAR', start ? "There's no loot on this level!" : "That's all the loot on this level!"));
   }
 
   levelTitle() {
@@ -684,12 +704,25 @@ export class Game {
     else if (cmd.type === 'wait') {
       used = true;
       this.pickupHere(true);
+      this.restCharge(p);
     } else if (cmd.type === 'cast') used = this.playerCast(cmd.slot, cmd.x, cmd.y);
     else if (cmd.type === 'use') used = this.playerUse(cmd.slot, cmd.x, cmd.y);
     else if (cmd.type === 'useLoot') used = this.playerUseLoot(cmd.loot, cmd.x, cmd.y);
     else if (cmd.type === 'descend') used = this.tryDescend();
     if (used) this.endPlayerTurn();
     return used;
+  }
+
+  // Resting (the original's playerActInPlace) reloads skills that charge by
+  // rest, the Pistol: 60 points a rest, faster with gun_reload.
+  restCharge(p) {
+    for (const s of p.spells) {
+      if (!s || s.chargeStat !== 'rest' || s.points >= s.required) continue;
+      let add = 60;
+      if (s.id === 'PISTOL') add *= (100 + p.buff('gun_reload')) / 100;
+      s.points = Math.min(s.required, s.points + add);
+      if (s.points >= s.required && s.id === 'PISTOL') this.events.push({ type: 'sfx', name: 'combat_gun_reload' });
+    }
   }
 
   // The original tracks the last two tiles for windrunners and for where a
@@ -815,8 +848,23 @@ export class Game {
 
   nextLevel() {
     if (this.levelIndex + 1 >= this.plotRows.length) return;
+    this.levelExit();
     this.enterLevel(this.levelIndex + 1);
     this.state = 'ready';
+  }
+
+  // The original's level ending (runLevelExit): healed in full unless something
+  // blocks it, and a Noncombatant earns double XP for every monster left alive.
+  levelExit() {
+    const p = this.player;
+    if (p.buff('blockAutoHealing') === 0) {
+      p.hp = p.maxHp;
+      if (this.dog && this.dog.alive) this.dog.hp = this.dog.maxHp;
+      this.float(p, this.db.str('POPUP_HEALED', 'Healed'), '#0080ff');
+      this.events.push({ type: 'sfx', name: 'potionequipped' });
+    }
+    if (p.buff('noncombatant') > 0)
+      for (const m of this.mobs) if (m.alive && m.faction === 'monster' && m.xpValue) this.gainXp(2 * m.xpValue * Math.pow(3, m.tier || 0));
   }
 
   pickupHere(explicit) {
@@ -825,11 +873,23 @@ export class Game {
     this.pickupLoot(l, explicit);
   }
 
+  // The original's giveMoney: Transmute turns gains into 30% more. Returns
+  // what was actually given.
+  giveMoney(n, show = true, p = this.player) {
+    const t = p.buff('transmute_gold');
+    if (n > 0 && t > 0) {
+      n = Math.ceil((n * (100 + t)) / 100);
+      if (this.player) this.float(p, this.db.str('POPUP_TRANSMUTE', 'Transmute'), '#ffe140');
+    }
+    p.gold += n;
+    return n;
+  }
+
   pickupLoot(l, explicit) {
     const p = this.player;
     if (l.kind === 'gold') {
-      p.gold += l.amount;
-      this.float(p, '+' + l.amount + 'g', '#ffd84a');
+      const amt = this.giveMoney(l.amount);
+      this.float(p, '+' + amt + 'g', '#ffd84a');
       this.events.push({ type: 'sfx', name: 'equipment_coins' });
       this.pickupFx(l);
       this.removeLoot(l);
@@ -861,6 +921,16 @@ export class Game {
     // as CqChest: a grey sparkle where it breaks
     if (this.visible(l.x, l.y)) this.events.push({ type: 'sparkle', x: l.x, y: l.y, n: 10 });
     this.removeLoot(l);
+    // Ghost Run: XP for chests instead of kills (story formula of CqChest)
+    const p = this.player;
+    if (p.buff('ghost_run') > 0) {
+      const n = this.levelIndex + 1;
+      let xp = Math.round((30 - 5 * this.chapter) * Math.pow(1.9 - 0.05 * n, n - 1));
+      if (l.sprite === 'chest_legendary') xp *= 2;
+      this.gainXp(Math.round(xp));
+      this.float(p, this.db.str('POPUP_GHOSTRUN', 'Looter'), '#ff8040');
+      this.checkGhostRunAllLoot(false);
+    }
     const drop = this.openChest(l);
     this.events.push({ type: 'chest', x: l.x, y: l.y });
     this.events.push({ type: 'sfx', name: 'chestbusted' });
@@ -922,8 +992,7 @@ export class Game {
     if (item.kind === 'equip') {
       const s = (id, fb) => this.db.str(id, fb);
       const autoSell = (note, it = item) => {
-        const gold = this.monetaryValue(it);
-        p.gold += gold;
+        const gold = this.giveMoney(this.monetaryValue(it));
         this.msg(note);
         this.float(p, '+' + gold + 'g', '#ffd84a');
         this.events.push({ type: 'sfx', name: 'equipment_coins' });
@@ -973,7 +1042,7 @@ export class Game {
       const it = p.equip[slot];
       if (it && bad(slot)) {
         delete p.equip[slot];
-        p.gold += this.monetaryValue(it);
+        this.giveMoney(this.monetaryValue(it));
       }
     }
   }
@@ -1132,8 +1201,7 @@ export class Game {
         if (old) this.dropLoot({ x: pr.loot ? pr.loot.x : p.x, y: pr.loot ? pr.loot.y : p.y, kind: 'item', item: old }, false);
       }
     } else if (choice === 'sell') {
-      const g = this.monetaryValue(it);
-      p.gold += g;
+      const g = this.giveMoney(this.monetaryValue(it));
       this.float(p, '+' + g + 'g', '#ffd84a');
       this.removeLoot(pr.loot);
     }
@@ -1653,13 +1721,13 @@ export class Game {
       this.merchantsKilled = (this.merchantsKilled || 0) + 1;
       this.merchantDropLoot(a);
       this.dropOrbsOnKill(a);
-      if (a.xpValue) this.gainXp(a.xpValue);
+      this.killXp(a);
       this.kills++;
       return;
     }
     if (a.faction === 'monster' || (src && this.factionOf(src) === 'player')) {
       this.kills++;
-      if (a.xpValue) this.gainXp(a.xpValue);
+      this.killXp(a);
     }
     // drops follow the original's CqMob.doKill, whoever made the kill
     const p = this.player;
@@ -1704,6 +1772,14 @@ export class Game {
       this.won = true;
       this.events.push({ type: 'victory', chapter: this.chapter });
     }
+  }
+
+  // XP for a kill; Noncombatant and Ghost Run earn none (as the original's doKill).
+  killXp(a) {
+    const p = this.player;
+    if (p.buff('noncombatant') > 0) this.float(a, this.db.str('POPUP_NOXP', 'No XP'), '#0080ff');
+    else if (p.buff('ghost_run') > 0) this.float(a, this.db.str('POPUP_NOXP', 'No XP'), '#ff8040');
+    else if (a.xpValue) this.gainXp(a.xpValue * Math.pow(3, a.tier || 0));
   }
 
   gainXp(amount) {
@@ -2062,6 +2138,18 @@ export class Game {
   alertPackmates(m, target) {
     if (!(m.lastSawTimer > 8 && m.lastSawTimer <= 10 && R.next() < 0.5)) return;
     if (this.factionOf(target) !== 'player') return;
+    // Ghost Run: a hurt, clever monster may raise the alarm and call two packs
+    if (!m.isBoss && m.hp < m.maxHp && !m.hasRaisedAlarm) {
+      const iq = m.intelligence - 2 * ((m.tier || 0) - (m.isBoss ? 1 : 0));
+      if (iq >= 5 && this.player.buff('ghost_run') > 0) {
+        m.hasRaisedAlarm = true;
+        this.float(m, this.db.str('POPUP_ALARM', 'Alarm'), '#ffffff');
+        // the original's onRaiseAlarm: on the last level a dragonling's alarm
+        // summons the dragon instead (not ported yet)
+        const dragonling = this.levelIndex === this.plotRows.length - 1 && String(m.mobId || '').toLowerCase().includes('dragonling');
+        if (!dragonling) this.addAlarmMobs(m);
+      }
+    }
     const ai = this.diff.aiLevel;
     if (m.packId == null && ai <= 1) return;
     for (const o of this.mobs) {
@@ -2731,6 +2819,7 @@ export class Game {
       runSeed: this.runSeed,
       turns: this.turns,
       kills: this.kills,
+      killsAtAreaStart: this.killsAtAreaStart,
       shopChance: this.shopChance,
       lootState: { legendariesDropped: this.legendariesDropped, legendaryMask: this.legendaryMask, spellPool: this.spellPool, recentItems: this.recentItems },
       player: {
@@ -2758,6 +2847,7 @@ export class Game {
     this.runSeed = s.runSeed;
     this.turns = s.turns || 0;
     this.kills = s.kills || 0;
+    this.killsAtAreaStart = s.killsAtAreaStart || 0;
     this.shopChance = s.shopChance || 0;
     this.resetLootState();
     if (s.lootState) Object.assign(this, s.lootState);

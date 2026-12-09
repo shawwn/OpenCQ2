@@ -702,7 +702,12 @@ export class UI {
     lines.push(`Charge: ${Math.min(100, Math.floor((100 * s.points) / s.required))}%` + (s.chargeStat && s.chargeStat !== 'none' ? ` (charges from ${this.statName(s.chargeStat)})` : ''));
     // how many of your turns a full recharge takes at your current stats
     if (['hits', 'pain', 'xp'].includes(s.chargeStat)) lines.push(s.chargeStat === 'hits' ? 'Recharges when you deal damage' : s.chargeStat === 'pain' ? 'Recharges as you take damage' : 'Recharges as you gain experience');
-    else if (g.player.spells.includes(s)) {
+    else if (s.chargeStat === 'rest' && g.player.spells.includes(s)) {
+      const rate = 60 * (s.id === 'PISTOL' ? (100 + g.player.buff('gun_reload')) / 100 : 1);
+      const full = Math.ceil(s.required / rate);
+      const left = Math.max(0, Math.ceil((s.required - s.points) / rate));
+      lines.push(`Reloads as you rest: ${full} rest${full === 1 ? '' : 's'}` + (left > 0 && left < full ? ` (${left} to go)` : ''));
+    } else if (g.player.spells.includes(s)) {
       const rate = g.chargeRate(g.player, s);
       if (rate > 0) {
         const full = Math.ceil(s.required / rate);

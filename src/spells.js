@@ -1278,10 +1278,11 @@ export function installSpells(Game) {
       }
   };
 
-  P.showLoot = function (cx, cy, r) {
+  P.showLoot = function (cx, cy, r, filter = null) {
     const m = this.map;
     let n = 0;
     for (const l of this.loot) {
+      if (filter && !filter(l)) continue;
       if (Math.abs(l.x - cx) > r || Math.abs(l.y - cy) > r || dist(l.x, l.y, cx, cy) > r + 0.5) continue;
       m.seen[m.i(l.x, l.y)] = 1;
       l.revealed = true;

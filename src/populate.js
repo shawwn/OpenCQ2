@@ -1,3 +1,5 @@
+import { R as GameR } from './rng.js';
+
 // Monsters, chests and spells for a level, as the original's CqLevel
 // population (populateMobsPhase1..3 and populateLoot), for levels made by the
 // ported level scripts. Story mode: enemy tier 0, reference level = level.
@@ -94,6 +96,34 @@ export function installPopulate(Game) {
     return n;
   };
 
+  // Ghost Run's alarm (the original's addAlarmMobs): two monsters from a pack a
+  // little above this level, more so the more you have killed, placed 10 to 17
+  // tiles from you, hunting toward the monster that called them.
+  P.addAlarmMobs = function (caller) {
+    const m = this.map, p = this.player, R = GameR;
+    let level = this.plotRow.Level;
+    for (let c = 0.4 + 0.2 * (this.kills - (this.killsAtAreaStart || 0)) + 0.05 * this.kills; c > 0; c -= 1) if (R.next() < c) level++;
+    let packId = 0;
+    for (const o of this.mobs) if (o.packId != null && o.packId >= packId) packId = o.packId + 1;
+    const before = new Set(this.mobs);
+    let left = 2;
+    for (let guard = 0; left > 0 && guard < 50; guard++) {
+      const pack = this.packForLevel(R, level);
+      let at = null;
+      for (let t = 0; t < 5000; t++) {
+        const c = this.randomTileWhere(R, (x, y) => m.passable(x, y));
+        const d = Math.hypot(c[0] - p.x, c[1] - p.y);
+        if (this.validMobPos(c[0], c[1]) && d >= 10 && d <= 17) {
+          at = c;
+          break;
+        }
+      }
+      if (!at) break;
+      left -= this.addPack(R, pack, left, packId, at, false);
+    }
+    for (const o of this.mobs) if (!before.has(o) && o.packId === packId) this.huntTo(o, caller.x, caller.y, p, false);
+  };
+
   // A spot for a pack: weighted pick among tiles whose weight is at least
   // `min`, then tiles within `r` lose weight so packs spread out.
   P.choosePackLocation = function (rng, weights, min, r) {
@@ -182,10 +212,12 @@ export function installPopulate(Game) {
     const afterPhase1 = this.mobs.length;
     // phase 2: random packs for this level until the enemy count is met
     let made = 0;
-    for (let guard = 0; made < (row.EnemyCount || 0) && guard < 500; guard++) {
+    // Ghost Run: half as many
+    const enemies = this.player && this.player.buff('ghost_run') > 0 ? Math.ceil(0.5 * (row.EnemyCount || 0)) : row.EnemyCount || 0;
+    for (let guard = 0; made < enemies && guard < 500; guard++) {
       const pack = this.packForLevel(rng, row.Level);
       const at = this.choosePackLocation(rng, weights, 1, 2.5);
-      made += this.addPack(rng, pack, (row.EnemyCount || 0) - made, packId++, at, false);
+      made += this.addPack(rng, pack, enemies - made, packId++, at, false);
     }
     // phase 3: loot carriers among the random packs
     let carry = Math.max(0, (row.LootCount || 0) - (row.ChestCount || 0));
