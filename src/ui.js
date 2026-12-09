@@ -894,9 +894,16 @@ export class UI {
         this.sound(e);
       }
       else if (e.type === 'sfx') this.audio && this.audio.sfx(e.name, e.vol || 1);
+      else if (e.type === 'playerInjured') {
+        // as the original's doPlayerInjureEffect: a red flash at 20% health or less
+        const p = g.player;
+        if (p.totalHp / p.totalMaxHp <= 0.2) this.renderer.screenFlash = { color: '255,0,0', t: 0, dur: 0.2 };
+      }
       else if (e.type === 'save') this.autosave(true);
       else if (e.type === 'newLevel') {
         this.snapCam = true;
+        // the original flashes half-white when a level ends
+        if (g.levelIndex > 0) this.renderer.screenFlash = { color: '255,255,255', base: 128 / 255, t: 0, dur: 0.5 };
         this.renderer.title = { text: e.title || `Level ${g.levelIndex + 1}`, sub: `${g.db.str('ACT' + g.chapter, 'Act ' + g.chapter)} · ${g.levelIndex + 1} of ${g.plotRows.length}`, t: 0 };
         this.mode = null;
         this.autoPath = null;

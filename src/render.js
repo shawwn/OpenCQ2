@@ -291,6 +291,17 @@ export class Renderer {
         ctx.globalAlpha = 1;
       }
     }
+    // full-screen flash (the original's camera flash), fading out linearly
+    const f = this.screenFlash;
+    if (f) {
+      f.t += dt;
+      const al = 1 - f.t / f.dur;
+      if (al <= 0) this.screenFlash = null;
+      else {
+        ctx.fillStyle = `rgba(${f.color},${al * (f.base ?? 1)})`;
+        ctx.fillRect(0, 0, this.cssW, this.cssH);
+      }
+    }
   }
 
   drawActor(game, a, dx, dy, T) {

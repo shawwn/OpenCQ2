@@ -1504,6 +1504,7 @@ export class Game {
   // What getting hurt does: breaks fear and paralysis, charges pain spells,
   // feeds enrage, and shortens sleep.
   injure(src, a, dmg, ongoing) {
+    if (a.isPlayer) this.events.push({ type: 'playerInjured' });
     if (src && src.isPlayer) this.breakCharm(a);
     // hurting a merchant (you or your allies) turns them against you
     if (a.isMerchant && !ongoing && src && this.factionOf(src) === 'player' && !a.hostileMerchant) this.makeHostile(a, false);
@@ -1542,6 +1543,7 @@ export class Game {
     a.alive = false;
     this.events.push({ type: 'death', a });
     if (a.isPlayer) {
+      this.events.push({ type: 'playerInjured' });
       this.msg('You have died.');
       return;
     }
