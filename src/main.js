@@ -8,6 +8,45 @@ import { Audio } from './audio.js';
 
 const root = document.getElementById('app');
 
+// Keep the game inside what is actually on screen. If the page got zoomed in
+// (a double tap or pinch), snap the zoom back and fit to the visible area.
+function fitToScreen() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  if (vv.scale > 1.01) {
+    const meta = document.querySelector('meta[name=viewport]');
+    if (meta) {
+      const c = meta.getAttribute('content');
+      meta.setAttribute('content', c.replace(/maximum-scale=[^,]*/, 'maximum-scale=1.0001'));
+      setTimeout(() => meta.setAttribute('content', c), 50);
+    }
+  }
+  root.style.left = vv.offsetLeft + 'px';
+  root.style.top = vv.offsetTop + 'px';
+  root.style.width = vv.width + 'px';
+  root.style.height = vv.height + 'px';
+  root.style.right = 'auto';
+  root.style.bottom = 'auto';
+  window.dispatchEvent(new Event('resize'));
+}
+if (window.visualViewport) {
+  let busy = false;
+  const go = () => {
+    if (busy) return;
+    busy = true;
+    requestAnimationFrame(() => {
+      busy = false;
+      fitToScreen();
+    });
+  };
+  window.visualViewport.addEventListener('resize', go);
+  window.visualViewport.addEventListener('scroll', go);
+  fitToScreen();
+}
+// no double-tap or pinch zoom on the game itself
+document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+
 function loaderScreen(error) {
   root.innerHTML = `
     <div class="overlay"><div class="panel title">
