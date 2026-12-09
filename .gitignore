@@ -1,0 +1,7 @@
+*.swf
+*.apk
+assets/
+untrusted/
+node_modules/
+dist/
+.DS_Store

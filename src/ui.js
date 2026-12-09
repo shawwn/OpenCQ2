@@ -1,0 +1,652 @@
+// HUD, overlays and input handling.
+import { Renderer } from './render.js';
+import { Game } from './game.js';
+import { getJson, setJson } from './store.js';
+import { xpForNext, xpForLevel, DIFFICULTY, EQUIP_SLOTS } from './rules.js';
+import { prettify } from './tables.js';
+import { playerFrame } from './sprites.js';
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const h = (tag, attrs = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'html') el.innerHTML = v;
+    else if (v != null && v !== false) el.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return el;
+};
+
+const STEP_MS = 85;
+
+export class UI {
+  constructor(root, db, atlas, opts = {}) {
+    this.root = root;
+    this.db = db;
+    this.atlas = atlas;
+    this.opts = opts;
+    this.game = null;
+    this.mode = null; // null | {type:'cast', slot} | {type:'use', slot}
+    this.autoPath = null;
+    this.lastStep = 0;
+    this.build();
+    this.renderer = new Renderer(this.canvas, atlas);
+    this.renderer.autoZoom(getJson('zoom', 0));
+    window.addEventListener('resize', () => {
+      this.renderer.resize();
+    });
+    this.bindInput();
+    this.last = performance.now();
+    requestAnimationFrame((t) => this.frame(t));
+  }
+
+  build() {
+    this.root.innerHTML = '';
+    this.canvas = h('canvas', { id: 'view' });
+    this.hudTop = h('div', { class: 'hud-top' });
+    this.hudBottom = h('div', { class: 'hud-bottom' });
+    this.banner = h('div', { class: 'banner hidden' });
+    this.logEl = h('div', { class: 'log' });
+    this.overlay = h('div', { class: 'overlay hidden' });
+    this.root.append(this.canvas, this.hudTop, this.logEl, this.banner, this.hudBottom, this.overlay);
+  }
+
+  // ---------- screens ----------
+  showTitle() {
+    this.game = null;
+    const save = getJson('save', null);
+    const unlocked = getJson('unlocked', 1);
+    this.hudTop.innerHTML = '';
+    this.hudBottom.innerHTML = '';
+    this.logEl.innerHTML = '';
+    const box = h('div', { class: 'panel title' },
+      h('h1', {}, 'OpenCQ2'),
+      h('p', { class: 'sub' }, 'An open engine for Cardinal Quest II'),
+      save ? h('button', { class: 'big', onclick: () => this.continueRun(save) }, `Continue (${this.db.str(save.player.classId, save.player.classId)}, Act ${save.chapter} level ${save.levelIndex + 1})`) : null,
+      h('button', { class: 'big', onclick: () => this.showNewGame(unlocked) }, 'New game'),
+      h('button', { onclick: () => this.showHelp() }, 'How to play'),
+      h('button', { class: 'subtle', onclick: () => this.opts.onResetAssets && this.opts.onResetAssets() }, 'Load a different SWF'),
+    );
+    this.openOverlay(box, false);
+  }
+
+  showHelp() {
+    const box = h('div', { class: 'panel' },
+      h('h2', {}, 'How to play'),
+      h('ul', { class: 'help' },
+        h('li', {}, 'Tap next to your hero to step or attack. Tap further away to walk there.'),
+        h('li', {}, 'Swipe anywhere to take a single step in that direction.'),
+        h('li', {}, 'Tap your hero to wait a turn (or pick up what you stand on).'),
+        h('li', {}, 'Spells recharge as you act. Tap a glowing spell, then tap its target.'),
+        h('li', {}, 'Potions and scrolls sit on your belt; tap to use.'),
+        h('li', {}, 'Monsters with a ? have not noticed you. Hitting them first deals bonus damage.'),
+        h('li', {}, 'Find the stairs to go deeper. Defeat the boss at the end of the act.'),
+        h('li', {}, 'Keyboard: arrows/WASD move, space waits, Enter descends, 1 to 5 cast, Z to N use belt items.'),
+      ),
+      h('button', { onclick: () => (this.game ? this.closeOverlay() : this.showTitle()) }, 'Back'),
+    );
+    this.openOverlay(box);
+  }
+
+  showNewGame(unlocked) {
+    const db = this.db;
+    const sel = { classId: db.classes[0].ID, chapter: 1, difficulty: 1, female: false, skin: 0 };
+    const box = h('div', { class: 'panel newgame' });
+    const render = () => {
+      box.innerHTML = '';
+      const chapters = db.chapters().filter((c) => c <= 3);
+      box.append(
+        h('h2', {}, 'New adventure'),
+        h('div', { class: 'row' }, ...chapters.map((c) => h('button', { class: 'chip' + (sel.chapter === c ? ' on' : ''), disabled: c > unlocked && !this.opts.allActs ? true : null, onclick: () => { sel.chapter = c; render(); } }, db.str('ACT' + c, 'Act ' + c)))),
+        h('div', { class: 'classes' }, ...db.classes.map((c) => {
+          const f = playerFrame(c.Sprite, sel.female, sel.skin, '');
+          return h('button', { class: 'cls' + (sel.classId === c.ID ? ' on' : ''), onclick: () => { sel.classId = c.ID; render(); } },
+            h('img', { src: this.atlas.iconUrl('player', f, 48) }), h('span', {}, db.str(c.ID, prettify(c.ID))));
+        })),
+        h('p', { class: 'desc' }, db.descriptions.get(sel.classId) || ''),
+        this.classStatLine(sel.classId, sel.difficulty),
+        h('div', { class: 'row' },
+          h('button', { class: 'chip' + (!sel.female ? ' on' : ''), onclick: () => { sel.female = false; render(); } }, 'Male'),
+          h('button', { class: 'chip' + (sel.female ? ' on' : ''), onclick: () => { sel.female = true; render(); } }, 'Female'),
+          ...[0, 1, 2, 3].map((s) => h('button', { class: 'chip skin' + (sel.skin === s ? ' on' : ''), onclick: () => { sel.skin = s; render(); } }, h('img', { src: this.atlas.iconUrl('player', playerFrame(sel.classId === 'FIGHTER' ? 'fighter' : (db.classes.find((c) => c.ID === sel.classId) || {}).Sprite, sel.female, s, ''), 32) }))),
+        ),
+        h('div', { class: 'row' }, ...DIFFICULTY.map((d, k) => h('button', { class: 'chip' + (sel.difficulty === k ? ' on' : ''), onclick: () => { sel.difficulty = k; render(); } }, d.name))),
+        h('div', { class: 'row' },
+          h('button', { onclick: () => this.showTitle() }, 'Back'),
+          h('button', { class: 'big', onclick: () => this.startRun(sel) }, 'Begin'),
+        ),
+      );
+    };
+    render();
+    this.openOverlay(box, false);
+  }
+
+  classStatLine(classId, diff) {
+    const rows = this.db.classStats.get(classId) || [];
+    const st = rows.find((r) => r.Difficulty === diff) || rows[0];
+    if (!st) return null;
+    return h('div', { class: 'statline' },
+      ...[['HP', st.HP], ['Atk', st.Attack], ['Def', st.Defense], ['Spd', st.Speed], ['Int', st.Intelligence], ['Fth', st.Faith], ['Sth', st.Stealth]].map(([k, v]) => h('span', {}, h('b', {}, k), ' ', v)));
+  }
+
+  startRun(sel) {
+    const g = new Game(this.db);
+    this.game = g;
+    g.newRun(sel);
+    g.state = 'ready';
+    this.afterLoad();
+  }
+
+  continueRun(save) {
+    const g = new Game(this.db);
+    this.game = g;
+    try {
+      g.restore(save);
+    } catch (e) {
+      console.error(e);
+      setJson('save', undefined);
+      this.showTitle();
+      return;
+    }
+    g.state = 'ready';
+    this.afterLoad();
+  }
+
+  afterLoad() {
+    this.closeOverlay();
+    this.renderer.floats = [];
+    this.snapCam = true;
+    this.flushEvents();
+    this.updateHud();
+  }
+
+  // ---------- overlays ----------
+  openOverlay(content, closable = true) {
+    this.overlay.innerHTML = '';
+    this.overlay.append(content);
+    this.overlay.classList.remove('hidden');
+    this.overlay.onclick = closable ? (e) => { if (e.target === this.overlay) this.closeOverlay(); } : null;
+  }
+  closeOverlay() {
+    this.overlay.classList.add('hidden');
+    this.overlay.innerHTML = '';
+    if (this.game && this.game.prompt && this.game.prompt.type === 'shop') this.game.prompt = null;
+  }
+  get overlayOpen() {
+    return !this.overlay.classList.contains('hidden');
+  }
+
+  itemCard(it, compare) {
+    const lines = [];
+    if (it.kind === 'equip') {
+      if (it.dmax > 0) lines.push(`Damage ${it.dmin}-${it.dmax}`);
+      for (const [k, v] of Object.entries(it.buffs)) {
+        if (k === 'sneakWeapon') lines.push('Light weapon: stronger sneak attacks');
+        else if (k === 'heavyWeapon') lines.push('Heavy weapon: stronger critical hits');
+        else lines.push(`${v > 0 ? '+' : ''}${v} ${this.statName(k)}`);
+      }
+    } else if (it.kind === 'potion' || it.kind === 'spell') {
+      const d = this.db.descriptions.get(it.id);
+      if (d) lines.push(d);
+      if (it.kind === 'spell') {
+        const r = it.spell.row;
+        for (const [b, v] of [[r.Buff1, r.Buff1Val], [r.Buff2, r.Buff2Val], [r.Buff3, r.Buff3Val]]) if (b) lines.push(`${v > 0 ? '+' : ''}${v} ${this.statName(b)}`);
+      }
+    }
+    const sheet = it.kind === 'spell' ? 'spells' : 'items';
+    return h('div', { class: 'card' + (it.legendary ? ' legendary' : '') },
+      h('img', { src: this.atlas.iconUrl(sheet, it.sprite, 48) }),
+      h('div', {}, h('div', { class: 'name' }, it.name, compare ? h('span', { class: 'tag' }, compare) : null), ...lines.map((l) => h('div', { class: 'line' }, l))));
+  }
+
+  statName(k) {
+    const s = this.db.strings.get(k);
+    return s || prettify(k);
+  }
+
+  showItemPrompt() {
+    const g = this.game;
+    const pr = g.prompt;
+    const it = pr.item;
+    const p = g.player;
+    const done = () => {
+      this.closeOverlay();
+      this.updateHud();
+      this.flushEvents();
+    };
+    const sellPrice = Math.max(1, Math.round(g.priceOf(it) / 5));
+    const box = h('div', { class: 'panel prompt' });
+    box.append(h('h3', {}, it.kind === 'spell' ? 'New spell' : it.kind === 'potion' ? 'Belt is full' : 'Found ' + this.slotName(it.slot)), this.itemCard(it, 'new'));
+    if (it.kind === 'equip') {
+      const old = p.equip[it.slot];
+      if (old) box.append(this.itemCard(old, 'worn'));
+      box.append(h('div', { class: 'row' },
+        h('button', { class: 'big', onclick: () => { g.resolveItem('take'); done(); } }, 'Equip'),
+        h('button', { onclick: () => { g.prompt = null; done(); } }, 'Leave'),
+        h('button', { onclick: () => { g.resolveItem('sell'); done(); } }, `Scrap +${sellPrice}g`)));
+    } else {
+      const list = it.kind === 'spell' ? p.spells : p.belt;
+      box.append(h('p', {}, 'Replace which slot?'));
+      box.append(h('div', { class: 'slots' }, ...list.map((s, k) => {
+        const locked = s && s.locked;
+        return h('button', { class: 'slot', disabled: locked ? true : null, onclick: () => { g.resolveItem('take', k); done(); } },
+          s ? h('img', { src: this.atlas.iconUrl(it.kind === 'spell' ? 'spells' : 'items', s.sprite, 32) }) : '+', h('small', {}, s ? s.name : 'empty'));
+      })));
+      box.append(h('div', { class: 'row' },
+        h('button', { onclick: () => { g.prompt = null; done(); } }, 'Leave'),
+        h('button', { onclick: () => { g.resolveItem('sell'); done(); } }, `Scrap +${sellPrice}g`)));
+    }
+    this.openOverlay(box, false);
+  }
+
+  slotName(s) {
+    return { WEAPON: 'weapon', ARMOR: 'armour', HAT: 'headgear', GLOVES: 'gloves', SHOES: 'boots', JEWELRY: 'jewellery' }[s] || 'item';
+  }
+
+  showShop(mer) {
+    const g = this.game;
+    const render = () => {
+      const p = g.player;
+      const box = h('div', { class: 'panel shop' },
+        h('h2', {}, 'Merchant'),
+        h('p', {}, `You have ${p.gold} gold.`),
+        ...mer.stock.map((it, k) => h('div', { class: 'shoprow' }, this.itemCard(it, it.kind === 'equip' && p.equip[it.slot] ? 'vs ' + p.equip[it.slot].name : null),
+          h('button', { disabled: p.gold < it.price ? true : null, onclick: () => { g.buy(mer, k); this.closeOverlay(); this.updateHud(); if (g.prompt && g.prompt.type === 'item') this.showItemPrompt(); else this.showShop(mer); } }, `${it.price}g`))),
+        mer.stock.length ? null : h('p', {}, 'Sold out.'),
+        h('button', { onclick: () => { g.prompt = null; this.closeOverlay(); } }, 'Leave'),
+      );
+      this.openOverlay(box);
+    };
+    render();
+  }
+
+  showCharacter(tab = 'stats') {
+    const g = this.game;
+    const p = g.player;
+    const box = h('div', { class: 'panel char' });
+    const tabs = h('div', { class: 'row tabs' },
+      h('button', { class: 'chip' + (tab === 'stats' ? ' on' : ''), onclick: () => this.showCharacter('stats') }, 'Hero'),
+      h('button', { class: 'chip' + (tab === 'talents' ? ' on' : '') + (p.talentPoints ? ' glow' : ''), onclick: () => this.showCharacter('talents') }, `Talents${p.talentPoints ? ' (' + p.talentPoints + ')' : ''}`),
+      h('button', { class: 'chip' + (tab === 'log' ? ' on' : ''), onclick: () => this.showCharacter('log') }, 'Log'));
+    box.append(tabs);
+    if (tab === 'stats') {
+      const st = (k, label) => h('span', {}, h('b', {}, label), ' ', p.stat(k));
+      box.append(
+        h('h3', {}, `${p.name}, level ${p.level}`),
+        h('div', { class: 'statline' }, h('span', {}, h('b', {}, 'HP'), ` ${p.totalHp}/${p.totalMaxHp}`), st('attack', 'Atk'), st('defense', 'Def'), st('speed', 'Spd'), st('stealth', 'Sth'), st('intelligence', 'Int'), st('faith', 'Fth'), st('spellResist', 'Res')),
+        h('p', {}, `XP ${Math.floor(p.xp)} / ${Math.floor(xpForNext(p.level))}   Gold ${p.gold}   Kills ${g.kills}`),
+        h('div', { class: 'equip' }, ...EQUIP_SLOTS.map((s) => p.equip[s] ? this.itemCard(p.equip[s]) : h('div', { class: 'card empty' }, `No ${this.slotName(s)}`))),
+      );
+      if (g.dog && g.dog.alive) box.append(h('p', {}, `Dog: ${g.dog.hp}/${g.dog.maxHp} HP, Atk ${g.dog.attack} Def ${g.dog.defense}`));
+      const timers = p.timers.filter((t) => t.name);
+      if (timers.length) box.append(h('p', {}, 'Effects: ' + timers.map((t) => t.name).join(', ')));
+    } else if (tab === 'talents') {
+      const list = g.talentList();
+      box.append(h('p', {}, p.talentPoints ? `You have ${p.talentPoints} talent point${p.talentPoints > 1 ? 's' : ''}.` : 'Gain levels to earn talent points.'));
+      const cols = Math.max(...list.map((t) => t.X), 0) + 1;
+      const grid = h('div', { class: 'talents', style: `grid-template-columns: repeat(${cols}, 1fr)` });
+      for (const t of list.slice().sort((a, b) => a.Y - b.Y || a.X - b.X)) {
+        const have = p.talents[t.Talent] || 0;
+        const can = g.canLearnTalent(t);
+        const effect = [[t.Buff1, t.Buff1Val], [t.Buff2, t.Buff2Val]].filter(([b]) => b).map(([b, v]) => `${v > 0 ? '+' : ''}${v} ${this.statName(b)}`);
+        if (t.NewSkill) effect.push('Learn ' + this.db.str(t.NewSkill, prettify(t.NewSkill)) + (t.OldSkill ? ' (replaces ' + this.db.str(t.OldSkill, prettify(t.OldSkill)) + ')' : ''));
+        grid.append(h('button', { class: 'talent' + (have ? ' have' : '') + (can ? ' can' : ''), style: `grid-column:${t.X + 1}`, disabled: can ? null : true, onclick: () => { g.learnTalent(t); this.updateHud(); this.showCharacter('talents'); } },
+          h('img', { src: this.atlas.iconUrl('spells', t.Sprite, 32) }),
+          h('div', { class: 'tname' }, this.db.str(t.Talent, prettify(t.Talent.replace(/^T_/, '')))),
+          h('small', {}, `${have}/${t.Tiers >= 99 ? '∞' : t.Tiers} · lvl ${t.MinLevel}`),
+          h('small', {}, effect.join(', '))));
+      }
+      box.append(grid);
+    } else {
+      box.append(h('div', { class: 'loglist' }, ...g.log.slice().reverse().map((l) => h('div', {}, l))));
+    }
+    box.append(h('button', { onclick: () => this.closeOverlay() }, 'Close'));
+    this.openOverlay(box);
+  }
+
+  showMenu() {
+    const box = h('div', { class: 'panel' },
+      h('h2', {}, 'Menu'),
+      h('button', { class: 'big', onclick: () => this.closeOverlay() }, 'Resume'),
+      h('div', { class: 'row' },
+        h('button', { onclick: () => this.setZoom(-1) }, 'Zoom −'),
+        h('button', { onclick: () => this.setZoom(1) }, 'Zoom +')),
+      h('button', { onclick: () => this.showHelp() }, 'How to play'),
+      h('button', { onclick: () => { this.closeOverlay(); this.showTitle(); } }, 'Save and quit to title'),
+      h('button', { class: 'subtle', onclick: () => { if (confirm('Abandon this run?')) { setJson('save', undefined); this.showTitle(); } } }, 'Abandon run'),
+    );
+    this.openOverlay(box);
+  }
+
+  setZoom(d) {
+    const z = Math.max(1, Math.min(5, this.renderer.zoom + d));
+    this.renderer.zoom = z;
+    setJson('zoom', z);
+  }
+
+  showDeath() {
+    const g = this.game;
+    setJson('save', undefined);
+    const p = g.player;
+    const box = h('div', { class: 'panel' },
+      h('h2', {}, 'You have fallen'),
+      h('p', {}, `${p.name} reached level ${p.level} and fell on ${g.levelTitle()} after ${g.turns} turns and ${g.kills} kills.`),
+      h('button', { class: 'big', onclick: () => this.showTitle() }, 'Title screen'));
+    this.openOverlay(box, false);
+  }
+
+  showVictory(chapter) {
+    const unlocked = getJson('unlocked', 1);
+    setJson('unlocked', Math.max(unlocked, chapter + 1));
+    setJson('save', undefined);
+    const text = { 1: this.db.descriptions.get('AsterionDefeated') }[chapter] || `You have completed Act ${chapter}!`;
+    const box = h('div', { class: 'panel' },
+      h('h2', {}, 'Victory!'),
+      h('p', { class: 'story' }, text),
+      chapter < 3 ? h('p', {}, `Act ${chapter + 1} is now unlocked.`) : null,
+      h('button', { class: 'big', onclick: () => this.showTitle() }, 'Title screen'));
+    this.openOverlay(box, false);
+  }
+
+  showIntro(introId) {
+    const key = { C1_START: 'AsterionIntro' }[introId];
+    const text = key && this.db.descriptions.get(key);
+    if (!text) return;
+    const box = h('div', { class: 'panel' }, h('p', { class: 'story' }, text), h('button', { class: 'big', onclick: () => this.closeOverlay() }, 'Onward'));
+    this.openOverlay(box);
+  }
+
+  // ---------- HUD ----------
+  updateHud() {
+    const g = this.game;
+    if (!g) return;
+    const p = g.player;
+    const hpFrac = Math.max(0, p.totalHp / p.totalMaxHp);
+    const xp0 = xpForLevel(p.level), xp1 = xpForNext(p.level);
+    const xpFrac = Math.max(0, Math.min(1, (p.xp - xp0) / (xp1 - xp0)));
+    this.hudTop.innerHTML = '';
+    this.hudTop.append(
+      h('button', { class: 'portrait' + (p.talentPoints ? ' glow' : ''), onclick: () => this.showCharacter(p.talentPoints ? 'talents' : 'stats') },
+        h('img', { src: this.atlas.iconUrl('player', playerFrame(p.sprite, p.female, p.skin, ''), 40) }), h('span', { class: 'lvl' }, p.level)),
+      h('div', { class: 'bars' },
+        h('div', { class: 'bar hp' }, h('i', { style: `width:${hpFrac * 100}%` }), h('span', {}, `${Math.max(0, p.totalHp)} / ${p.totalMaxHp}`)),
+        h('div', { class: 'bar xp' }, h('i', { style: `width:${xpFrac * 100}%` })),
+        h('div', { class: 'where' }, `${g.db.str('ACT' + g.chapter, 'Act ' + g.chapter)} · ${g.levelIndex + 1}/${g.plotRows.length}`, h('span', { class: 'gold' }, ` ${p.gold}g`)),
+        h('div', { class: 'buffs' }, ...p.timers.filter((t) => t.name).map((t) => h('span', { class: 'buff' + (Object.values(t.buffs).some((v) => v < 0) ? ' bad' : '') }, t.name)))),
+      h('button', { class: 'menu', onclick: () => this.showMenu() }, '☰'),
+    );
+    this.hudBottom.innerHTML = '';
+    const spells = h('div', { class: 'spells' }, ...p.spells.map((s, k) => {
+      if (!s) return h('div', { class: 'slot empty' });
+      const frac = Math.min(1, s.points / s.required);
+      const ready = frac >= 1;
+      const active = this.mode && this.mode.type === 'cast' && this.mode.slot === k;
+      return h('button', { class: 'slot spell' + (ready ? ' ready' : '') + (active ? ' active' : ''), onclick: () => this.tapSpell(k) },
+        h('img', { src: this.atlas.iconUrl('spells', s.sprite, 32) }),
+        h('i', { class: 'charge', style: `height:${(1 - frac) * 100}%` }),
+        h('small', { class: 'key' }, k + 1));
+    }));
+    const belt = h('div', { class: 'belt' }, ...p.belt.map((b, k) => {
+      if (!b) return h('div', { class: 'slot empty' });
+      const active = this.mode && this.mode.type === 'use' && this.mode.slot === k;
+      return h('button', { class: 'slot item' + (active ? ' active' : ''), onclick: () => this.tapBelt(k) },
+        h('img', { src: this.atlas.iconUrl('items', b.sprite, 32) }),
+        b.count > 1 ? h('small', { class: 'count' }, b.count) : null);
+    }));
+    const onStairs = g.map.get(p.x, p.y) === 'stairs';
+    const actions = h('div', { class: 'actions' },
+      onStairs ? h('button', { class: 'act descend', onclick: () => this.descend() }, 'Descend ▼') : null,
+      h('button', { class: 'act', onclick: () => this.doCmd({ type: 'wait' }) }, 'Wait'));
+    this.hudBottom.append(spells, belt, actions);
+    if (this.mode) {
+      this.banner.textContent = this.mode.hint + '  (tap here to cancel)';
+      this.banner.classList.remove('hidden');
+      this.banner.onclick = () => this.cancelMode();
+    } else this.banner.classList.add('hidden');
+    // recent log line
+    const last = g.log.slice(-2);
+    this.logEl.innerHTML = '';
+    for (const l of last) this.logEl.append(h('div', {}, l));
+  }
+
+  tapSpell(k) {
+    const g = this.game;
+    const s = g.player.spells[k];
+    if (!s) return;
+    if (!g.spellReady(s)) {
+      const d = this.db.descriptions.get(s.id);
+      this.toast(`${s.name}: ${Math.floor((100 * s.points) / s.required)}% charged.${d ? ' ' + d : ''}`);
+      return;
+    }
+    const kind = g.spellTargetKind(s);
+    if (kind === 'self') {
+      this.doCmd({ type: 'cast', slot: k });
+      return;
+    }
+    if (this.mode && this.mode.type === 'cast' && this.mode.slot === k) return this.cancelMode();
+    this.mode = { type: 'cast', slot: k, hint: `${s.name}: tap a target` };
+    this.autoPath = null;
+    this.updateHud();
+  }
+
+  tapBelt(k) {
+    const g = this.game;
+    const it = g.player.belt[k];
+    if (!it) return;
+    if (it.row.Target === 1) {
+      if (this.mode && this.mode.type === 'use' && this.mode.slot === k) return this.cancelMode();
+      this.mode = { type: 'use', slot: k, hint: `${it.name}: tap an enemy` };
+      this.updateHud();
+      return;
+    }
+    this.doCmd({ type: 'use', slot: k });
+  }
+
+  cancelMode() {
+    this.mode = null;
+    this.updateHud();
+  }
+
+  validTargets() {
+    const g = this.game;
+    if (!this.mode) return null;
+    const p = g.player;
+    const out = [];
+    if (this.mode.type === 'cast') {
+      const s = p.spells[this.mode.slot];
+      const r = Math.ceil(s.range) + 1;
+      for (let y = p.y - r; y <= p.y + r; y++) for (let x = p.x - r; x <= p.x + r; x++) {
+        const kind = g.spellTargetKind(s);
+        if ((kind === 'tile' || kind === 'enemyOrTile') && !g.actorAt(x, y)) continue; // don't paint every floor tile
+        if (g.validTarget(p, s, x, y)) out.push([x, y]);
+      }
+    } else {
+      for (const m of g.mobs) if (m.alive && g.hostile(p, m) && g.visible(m.x, m.y) && Math.hypot(m.x - p.x, m.y - p.y) <= 6.5) out.push([m.x, m.y]);
+    }
+    return out;
+  }
+
+  toast(text) {
+    this.game && this.game.msg(text);
+    this.updateHud();
+  }
+
+  descend() {
+    const g = this.game;
+    this.autoPath = null;
+    g.playerAct({ type: 'descend' });
+    this.snapCam = true;
+    this.flushEvents();
+    this.updateHud();
+  }
+
+  // ---------- input ----------
+  bindInput() {
+    let start = null;
+    this.canvas.addEventListener('pointerdown', (e) => {
+      start = { x: e.clientX, y: e.clientY, t: performance.now() };
+    });
+    this.canvas.addEventListener('pointerup', (e) => {
+      if (!start || !this.game) return;
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      const dist = Math.hypot(dx, dy);
+      start = null;
+      if (dist > 30) {
+        if (Math.abs(dx) > Math.abs(dy)) this.doCmd({ type: 'move', dx: Math.sign(dx), dy: 0 });
+        else this.doCmd({ type: 'move', dx: 0, dy: Math.sign(dy) });
+        return;
+      }
+      const r = this.canvas.getBoundingClientRect();
+      const [tx, ty] = this.renderer.screenToTile(e.clientX - r.left, e.clientY - r.top);
+      this.tapTile(tx, ty);
+    });
+    window.addEventListener('keydown', (e) => {
+      if (!this.game || this.overlayOpen) {
+        if (e.key === 'Escape' && this.overlayOpen && this.game) this.closeOverlay();
+        return;
+      }
+      const k = e.key;
+      const moves = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0], k: [0, -1], j: [0, 1], h: [-1, 0], l: [1, 0] };
+      if (moves[k]) {
+        e.preventDefault();
+        this.autoPath = null;
+        if (this.mode) this.cancelMode();
+        this.doCmd({ type: 'move', dx: moves[k][0], dy: moves[k][1] });
+      } else if (k === ' ' || k === '.') {
+        e.preventDefault();
+        this.doCmd({ type: 'wait' });
+      } else if (k === 'Enter' || k === '>') this.descend();
+      else if (/^[1-5]$/.test(k)) this.tapSpell(+k - 1);
+      else if ('zxcvbn'.includes(k) && k.length === 1) this.tapBelt('zxcvbn'.indexOf(k));
+      else if (k === 'Escape') this.mode ? this.cancelMode() : this.showMenu();
+      else if (k === 'i' || k === 'c') this.showCharacter();
+    });
+  }
+
+  tapTile(x, y) {
+    const g = this.game;
+    if (!g || g.state !== 'ready') return;
+    const p = g.player;
+    if (this.mode) {
+      if (this.mode.type === 'cast') this.doCmd({ type: 'cast', slot: this.mode.slot, x, y }, true);
+      else this.doCmd({ type: 'use', slot: this.mode.slot, x, y }, true);
+      return;
+    }
+    const d = Math.abs(x - p.x) + Math.abs(y - p.y);
+    if (d === 0) {
+      if (g.map.get(p.x, p.y) === 'stairs') return this.descend();
+      return this.doCmd({ type: 'wait' });
+    }
+    if (d === 1) return this.doCmd({ type: 'move', dx: x - p.x, dy: y - p.y });
+    if (!g.map.inb(x, y) || !g.map.seen[g.map.i(x, y)]) return;
+    const a = g.actorAt(x, y);
+    const goal = [x, y];
+    this.autoPath = { goal, attack: a && g.hostile(p, a) ? a : null };
+  }
+
+  autoStep() {
+    const g = this.game;
+    if (!this.autoPath || g.state !== 'ready' || g.prompt || this.overlayOpen) return;
+    const p = g.player;
+    const [gx, gy] = this.autoPath.goal;
+    // stop when a new enemy shows up (unless we are chasing one)
+    const visibleEnemies = g.mobs.filter((m) => m.alive && g.hostile(p, m) && g.visible(m.x, m.y)).map((m) => m.id).sort().join(',');
+    if (this.autoPath.seen == null) this.autoPath.seen = visibleEnemies;
+    else if (!this.autoPath.attack && visibleEnemies !== this.autoPath.seen && visibleEnemies.length > this.autoPath.seen.length) {
+      this.autoPath = null;
+      return;
+    }
+    if (this.autoPath.hp != null && p.totalHp < this.autoPath.hp && !this.autoPath.attack) {
+      this.autoPath = null;
+      return;
+    }
+    this.autoPath.hp = p.totalHp;
+    const tgt = this.autoPath.attack;
+    const goal = tgt && tgt.alive ? [tgt.x, tgt.y] : [gx, gy];
+    if (tgt && !tgt.alive) {
+      this.autoPath = null;
+      return;
+    }
+    if (p.x === goal[0] && p.y === goal[1]) {
+      this.autoPath = null;
+      return;
+    }
+    const path = g.findPath(p, p.x, p.y, goal[0], goal[1], 3000, { known: true, avoidActors: true });
+    if (!path || !path.length) {
+      this.autoPath = null;
+      return;
+    }
+    const [nx, ny] = path[0];
+    const occ = g.actorAt(nx, ny);
+    if (occ && !g.hostile(p, occ) && !(nx === goal[0] && ny === goal[1]) && occ.kind !== 'dog') {
+      this.autoPath = null;
+      return;
+    }
+    const before = [p.x, p.y];
+    this.doCmd({ type: 'move', dx: nx - p.x, dy: ny - p.y }, false, true);
+    if (p.x === before[0] && p.y === before[1] && !(occ && g.hostile(p, occ))) this.autoPath = null;
+    if (g.lootAt(p.x, p.y) || g.map.get(p.x, p.y) === 'stairs') this.autoPath = this.autoPath && this.autoPath.goal[0] === p.x && this.autoPath.goal[1] === p.y ? null : this.autoPath;
+  }
+
+  doCmd(cmd, fromTargeting = false, fromAuto = false) {
+    const g = this.game;
+    if (!g || g.state !== 'ready' || this.overlayOpen) return;
+    if (!fromAuto) this.autoPath = null;
+    const used = g.playerAct(cmd);
+    if (fromTargeting) {
+      if (used || g.state !== 'ready') this.mode = null;
+      else {
+        this.toast('Not a valid target.');
+        return;
+      }
+    }
+    if (used) g.run();
+    this.flushEvents();
+    this.updateHud();
+  }
+
+  flushEvents() {
+    const g = this.game;
+    if (!g) return;
+    const evs = g.events.splice(0);
+    for (const e of evs) {
+      if (e.type === 'text') this.renderer.addFloat(e.x, e.y, e.text, e.color);
+      else if (e.type === 'hit') this.renderer.flash(e.d);
+      else if (e.type === 'save') setJson('save', e.data);
+      else if (e.type === 'newLevel') {
+        this.snapCam = true;
+        this.mode = null;
+        this.autoPath = null;
+        if (e.intro) setTimeout(() => this.showIntro(e.intro), 50);
+      } else if (e.type === 'levelup') this.levelUpPending = true;
+    }
+    if (g.state === 'dead') {
+      this.autoPath = null;
+      setTimeout(() => this.showDeath(), 600);
+      g.state = 'over';
+    } else if (g.state === 'won') {
+      this.autoPath = null;
+      setTimeout(() => this.showVictory(g.chapter), 800);
+      g.state = 'over';
+    }
+    if (g.prompt && !this.overlayOpen) {
+      this.autoPath = null;
+      if (g.prompt.type === 'item') this.showItemPrompt();
+      else if (g.prompt.type === 'shop') this.showShop(g.prompt.merchant);
+    }
+  }
+
+  frame(t) {
+    const dt = Math.min(0.1, (t - this.last) / 1000);
+    this.last = t;
+    if (this.game && t - this.lastStep > STEP_MS) {
+      this.lastStep = t;
+      this.autoStep();
+    }
+    this.renderer.draw(this.game, dt, { snap: this.snapCam, targets: this.mode ? this.validTargets() : null, pathGoal: this.autoPath ? this.autoPath.goal : null });
+    this.snapCam = false;
+    requestAnimationFrame((tt) => this.frame(tt));
+  }
+}

@@ -1,0 +1,227 @@
+// Canvas renderer for the map, loot, actors and floating combat text.
+import { playerFrame, weaponKindFor, standIn } from './sprites.js';
+
+export class Renderer {
+  constructor(canvas, atlas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.atlas = atlas;
+    this.zoom = 2;
+    this.cam = { x: 0, y: 0 };
+    this.floats = [];
+    this.flashes = new Map();
+    this.shakes = 0;
+    this.target = null;
+    this.resize();
+  }
+
+  resize() {
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const r = this.canvas.getBoundingClientRect();
+    this.cssW = r.width;
+    this.cssH = r.height;
+    this.canvas.width = Math.round(r.width * dpr);
+    this.canvas.height = Math.round(r.height * dpr);
+    this.dpr = dpr;
+  }
+
+  get T() {
+    return 16 * this.zoom;
+  }
+
+  autoZoom(saved) {
+    const z = saved || Math.round(Math.min(this.cssW, this.cssH * 1.2) / (16 * 11));
+    this.zoom = Math.max(1, Math.min(5, z));
+  }
+
+  screenToTile(sx, sy) {
+    const T = this.T;
+    return [Math.floor((sx - this.cssW / 2) / T + this.cam.x + 0.5), Math.floor((sy - this.cssH / 2) / T + this.cam.y + 0.5)];
+  }
+
+  addFloat(x, y, text, color) {
+    const same = this.floats.filter((f) => f.x === x && f.y === y && f.t < 0.4).length;
+    this.floats.push({ x, y, text, color, t: 0, off: same * 0.45 });
+  }
+
+  flash(actor) {
+    this.flashes.set(actor, performance.now());
+  }
+
+  draw(game, dt, opts = {}) {
+    const ctx = this.ctx;
+    const dpr = this.dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, this.cssW, this.cssH);
+    if (!game || !game.map) return;
+    const m = game.map;
+    const p = game.player;
+    const k = Math.min(1, dt * 12);
+    if (opts.snap) {
+      this.cam.x = p.x;
+      this.cam.y = p.y;
+    } else {
+      this.cam.x += (p.x - this.cam.x) * k;
+      this.cam.y += (p.y - this.cam.y) * k;
+    }
+    const T = this.T;
+    const ox = this.cssW / 2 - this.cam.x * T - T / 2;
+    const oy = this.cssH / 2 - this.cam.y * T - T / 2;
+    const x0 = Math.max(0, Math.floor(this.cam.x - this.cssW / 2 / T) - 2);
+    const x1 = Math.min(m.w - 1, Math.ceil(this.cam.x + this.cssW / 2 / T) + 2);
+    const y0 = Math.max(0, Math.floor(this.cam.y - this.cssH / 2 / T) - 2);
+    const y1 = Math.min(m.h - 1, Math.ceil(this.cam.y + this.cssH / 2 / T) + 2);
+    const img = this.atlas.images[m.ts.img];
+    // ground and tiles
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const i = m.i(x, y);
+        if (!m.seen[i]) continue;
+        const dx = ox + x * T, dy = oy + y * T;
+        if (img) {
+          const u = m.under[i];
+          if (u) ctx.drawImage(img, u[0] * 64 + 8, u[1] * 32 + 8, 16, 16, dx, dy, T, T);
+        } else {
+          ctx.fillStyle = '#2a2a2a';
+          ctx.fillRect(dx, dy, T, T);
+        }
+      }
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const i = m.i(x, y);
+        if (!m.seen[i]) continue;
+        const g = m.gfx[i];
+        const dx = ox + x * T, dy = oy + y * T;
+        if (img && g) ctx.drawImage(img, g[0] * 64, g[1] * 32, 32, 32, dx - T / 2, dy - T / 2, T * 2, T * 2);
+        else if (!img) {
+          const t = m.type[i];
+          if (t !== 'floor' && t !== 'dirt') standIn(ctx, t === 'stairs' ? '>' : t === 'doorClosed' ? '+' : '#', t === 'stairs' ? '#ff0' : '#777', dx, dy, T);
+        }
+      }
+    // remembered-but-not-visible fog
+    ctx.fillStyle = 'rgba(0,0,10,0.55)';
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const i = m.i(x, y);
+        if (m.seen[i] && !m.vis[i]) ctx.fillRect(ox + x * T, oy + y * T, T, T);
+      }
+    // loot
+    for (const l of game.loot) {
+      const i = m.i(l.x, l.y);
+      if (!m.seen[i]) continue;
+      const dx = ox + l.x * T, dy = oy + l.y * T;
+      const a = m.vis[i] ? 1 : 0.5;
+      if (l.kind === 'chest') this.atlas.drawNamed(ctx, 'items', l.sprite, dx, dy, T, { alpha: a, glyph: '=', color: '#c90' });
+      else if (l.kind === 'gold') this.atlas.drawNamed(ctx, 'items', 'gold', dx, dy, T, { alpha: a, glyph: '$', color: '#fd4' });
+      else if (l.kind === 'health') {
+        const blink = l.age > 800 ? Math.floor(performance.now() / 100) % 2 : l.age > 500 ? Math.floor(performance.now() / 200) % 2 : 1;
+        if (blink) this.atlas.drawNamed(ctx, 'items', l.large ? 'health_large' : 'health_small', dx, dy, T, { alpha: a, glyph: '♥', color: '#f44' });
+      } else if (l.kind === 'item') {
+        const it = l.item;
+        const sheet = it.kind === 'spell' ? 'spells' : 'items';
+        if (it.kind === 'spell') {
+          ctx.fillStyle = `rgba(120,80,200,${0.35 * a})`;
+          ctx.fillRect(dx + T * 0.1, dy + T * 0.1, T * 0.8, T * 0.8);
+        }
+        if (it.legendary) {
+          ctx.fillStyle = `rgba(255,200,40,${0.3 * a})`;
+          ctx.beginPath();
+          ctx.arc(dx + T / 2, dy + T / 2, T * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        this.atlas.drawNamed(ctx, sheet, it.sprite, dx + T * 0.1, dy + T * 0.1, T * 0.8, { alpha: a, glyph: it.kind === 'potion' ? '!' : it.kind === 'spell' ? '?' : '[', color: '#9cf' });
+      }
+    }
+    // targeting highlights
+    if (opts.targets) {
+      for (const [x, y] of opts.targets) {
+        ctx.strokeStyle = 'rgba(255,230,80,0.9)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(ox + x * T + 2, oy + y * T + 2, T - 4, T - 4);
+      }
+    }
+    if (opts.pathGoal) {
+      const [gx, gy] = opts.pathGoal;
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(ox + gx * T + 4, oy + gy * T + 4, T - 8, T - 8);
+    }
+    // actors, sorted by row so lower ones overlap upper ones
+    const actors = game.allActors().filter((a) => a.isPlayer || m.vis[m.i(a.x, a.y)]);
+    actors.sort((a, b) => a.y - b.y);
+    for (const a of actors) this.drawActor(game, a, ox + a.x * T, oy + a.y * T, T);
+    // floating text
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const fs = Math.max(11, Math.round(T * 0.42));
+    ctx.font = `bold ${fs}px system-ui, sans-serif`;
+    this.floats = this.floats.filter((f) => (f.t += dt) < 1.1);
+    for (const f of this.floats) {
+      const fx = ox + f.x * T + T / 2;
+      const fy = oy + f.y * T - f.t * T * 0.9 - f.off * T;
+      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, f.t - 0.6) / 0.5);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#000';
+      ctx.strokeText(f.text, fx, fy);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, fx, fy);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  drawActor(game, a, dx, dy, T) {
+    const ctx = this.ctx;
+    const flashAt = this.flashes.get(a);
+    const flashing = flashAt && performance.now() - flashAt < 120;
+    const invis = a.has('invisible');
+    const alpha = invis ? 0.45 : 1;
+    // shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(dx + T / 2, dy + T * 0.88, T * 0.32, T * 0.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const flip = a.facing < 0;
+    if (a.isPlayer) {
+      const w = a.equip && a.equip.WEAPON;
+      const f = playerFrame(a.sprite, a.female, a.skin, w ? weaponKindFor(w.sprite) : '');
+      this.atlas.drawFrame(ctx, 'player', f, dx, dy, T, { flip, alpha, glyph: '@', color: '#fff' });
+    } else if (a.sprite === 'dragon_boss') {
+      this.atlas.drawNamed(ctx, 'dragon', 'dragon_d', dx - T * 1.5, dy - T * 2.5, T * 4, { alpha, glyph: 'D', color: '#f60' });
+    } else if (a.sprite === 'final_boss') {
+      this.atlas.drawNamed(ctx, 'finalboss', 'finalboss', dx - T * 2.5, dy - T * 4.5, T * 6, { alpha, glyph: 'X', color: '#a0f' });
+    } else if (a.sprite && a.sprite.startsWith('large_')) {
+      this.atlas.drawNamed(ctx, 'large', a.sprite, dx - T / 2, dy - T, T * 2, { flip, alpha, glyph: 'T', color: '#a0f' });
+    } else {
+      this.atlas.drawNamed(ctx, 'monsters', a.sprite, dx, dy, T, { flip, alpha, color: a.kind === 'dog' ? '#c96' : a.faction === 'player' ? '#8f8' : '#f88' });
+    }
+    if (flashing) {
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.fillRect(dx + T * 0.15, dy + T * 0.1, T * 0.7, T * 0.8);
+    }
+    // status markers
+    if (a.kind === 'mob' && a.faction === 'monster' && !a.isMerchant) {
+      if (a.aware <= 0) {
+        ctx.fillStyle = 'rgba(160,200,255,0.9)';
+        ctx.font = `bold ${Math.round(T * 0.35)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(a.has('sleep') ? 'z' : '?', dx + T * 0.85, dy + T * 0.15);
+      }
+    }
+    if (a.has('charm') || (a.ally && a.kind === 'mob')) {
+      ctx.fillStyle = '#ff7ad9';
+      ctx.font = `bold ${Math.round(T * 0.35)}px sans-serif`;
+      ctx.fillText('♥', dx + T * 0.85, dy + T * 0.15);
+    }
+    const hpFrac = a.totalHp / a.totalMaxHp;
+    if (hpFrac < 0.999 || a.isBoss) {
+      const bw = a.isBoss ? T * 1.6 : T * 0.8;
+      const bx = dx + T / 2 - bw / 2, by = dy + T * 0.98;
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillRect(bx - 1, by - 1, bw + 2, 5);
+      ctx.fillStyle = a.faction === 'player' || a.isPlayer ? '#4cd964' : '#e74c3c';
+      ctx.fillRect(bx, by, bw * Math.max(0, hpFrac), 3);
+    }
+  }
+}
