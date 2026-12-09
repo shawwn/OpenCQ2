@@ -102,6 +102,7 @@ export class Game {
     this.merchantsAngered = 0;
     this.merchantsKilled = 0;
     this.merchantDropMask = 0;
+    this.vialSpawned = false;
     this.turns = 0;
     this.kills = 0;
     this.shopChance = 0;
@@ -340,6 +341,7 @@ export class Game {
     // boss encounters
     if (isLast) this.spawnBoss(row, rng);
     for (let k = 0; k < (row.SpecialPack1Count || 0); k++) this.spawnPack(row.SpecialPack1ID, rng, minDist);
+    const phase2Start = this.mobs.length;
     let guard = 0;
     while (count > 0 && packs.length && guard++ < 200) {
       const pp = rng.weighted(packs, (x) => x.Weight);
@@ -348,7 +350,8 @@ export class Game {
     }
     // monsters that will drop loot: exactly LootCount minus ChestCount of them
     let lootCount = Math.max(0, (row.LootCount || 0) - (row.ChestCount || 0));
-    const pool = this.mobs.filter((m) => m.faction === 'monster' && !m.isMerchant);
+    // as the original's addMobsPhase3: only monsters from the random packs carry it
+    const pool = this.mobs.slice(phase2Start);
     let left = pool.length;
     for (const m of pool) {
       if (rng.next() < lootCount / left) {
@@ -1569,12 +1572,40 @@ export class Game {
     if (a.faction === 'monster' || (src && this.factionOf(src) === 'player')) {
       this.kills++;
       if (a.xpValue) this.gainXp(a.xpValue);
-      if (a.behaviour === 'Civilian') this.dropLoot({ x: a.x, y: a.y, kind: 'gold', amount: this.goldDrop() }, true);
-      else if (a.dropsLoot) {
-        const drop = this.rollRandomLoot({ gold: true, potion: true, bonus: a.isBoss ? 1 : 0 });
-        if (drop) this.dropLoot({ x: a.x, y: a.y, ...drop }, true);
-      }
+    }
+    // drops follow the original's CqMob.doKill, whoever made the kill
+    const p = this.player;
+    const randomDrop = (gold) => {
+      this.lootDropAt = [a.x, a.y];
+      const drop = this.rollRandomLoot({ gold, potion: gold, bonus: a.isBoss ? 1 : 0 });
+      this.lootDropAt = null;
+      if (drop) this.dropLoot({ x: a.x, y: a.y, ...drop }, true);
+    };
+    const mirror = a.has('magicMirror');
+    if (a.behaviour === 'Civilian') {
+      this.lootDropAt = [a.x, a.y];
+      this.maybeDropSampleVial();
+      this.lootDropAt = null;
+      this.dropLoot({ x: a.x, y: a.y, kind: 'gold', amount: this.goldDrop() }, true);
+    } else if (a.dropsLoot) randomDrop(true);
+    else if (!mirror && p && R.next() < p.buff('salvage_gear') / 100 && this.map.passable(a.x, a.y)) {
+      // the salvager's perk: gear (never gold or potions) from a monster that carried nothing
+      randomDrop(false);
+      this.float(a, this.db.str('POPUP_SALVAGE', 'Salvaged!'), '#ffff00');
+    }
+    if (!mirror) {
       this.dropOrbsOnKill(a);
+      // knockout blows with the orb perk shake loose extra health
+      let bonus = a.has('daze') ? p.buff('orb_kill') : a.bonusOrbRate || 0;
+      const orb = (large) => this.dropLoot({ x: a.x, y: a.y, kind: 'health', large, age: 0 }, true);
+      if (bonus >= 4 || (bonus >= 3 && R.next() < 0.5)) {
+        orb(true);
+        bonus -= 3;
+      }
+      while (bonus >= 1) {
+        orb(false);
+        bonus--;
+      }
     }
     if (a.isFinal) {
       this.won = true;

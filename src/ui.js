@@ -662,32 +662,35 @@ export class UI {
     const lines = [];
     const d = this.db.descriptions.get(t.Talent);
     if (d) lines.push(d);
-    if (effect.length) lines.push('Each rank: ' + effect.join(', '));
-    lines.push(`Ranks: ${have}/${t.Tiers >= 99 ? '∞' : t.Tiers}`);
-    lines.push(`Needs level ${t.MinLevel}`);
-    const list = g.talentList();
-    const pre = [t.Precursor1, t.Precursor2].filter((k) => k >= 0).map((k) => list.find((x) => x.Index === k)).filter(Boolean);
-    if (pre.length) lines.push('Needs a rank in ' + pre.map((x) => this.db.str(x.Talent, x.Talent)).join(' or '));
-    if (t.OldSkill) lines.push('Needs ' + this.db.str(t.OldSkill, t.OldSkill) + ' in your spells');
-    const ex = t.Exclusive >= 0 ? list.find((x) => x.Index === t.Exclusive) : null;
-    if (ex) lines.push('Can\'t be taken with ' + this.db.str(ex.Talent, ex.Talent));
-    const box = h('div', { class: 'panel' },
-      h('div', { class: 'card' }, h('img', { src: this.atlas.iconUrl('spells', t.Sprite, 48) }), h('div', {}, h('div', { class: 'name' }, this.db.str(t.Talent, prettify(t.Talent.replace(/^T_/, '')))), ...lines.map((l) => h('div', { class: 'line' }, l)))));
-    // the skill it teaches, as the spell inspector shows it
+    // stat gains per rank (a taught skill is described below instead)
+    const gains = effect.filter((x) => !x.startsWith('Learn '));
+    if (gains.length) lines.push('Each rank: ' + gains.join(', '));
+    // the skill it teaches: only what the description doesn't already say
     const sp = t.NewSkill ? g.makeSpell(t.NewSkill) : null;
     if (sp) {
       const r = sp.row;
-      const sl = [];
-      const sd = this.db.descriptions.get(sp.id);
-      if (sd) sl.push(sd);
-      for (const [b, v] of [[r.Buff1, r.Buff1Val], [r.Buff2, r.Buff2Val], [r.Buff3, r.Buff3Val]]) if (b) sl.push(`${v > 0 ? '+' : ''}${v} ${this.statName(b)}`);
-      if (r.Duration > 0) sl.push(`Lasts ${Math.round(Math.floor(r.Duration * g.diff.spellDur) / 6)} turns`);
+      if (t.OldSkill) lines.push('Replaces ' + this.db.str(t.OldSkill, t.OldSkill));
+      for (const [b, v] of [[r.Buff1, r.Buff1Val], [r.Buff2, r.Buff2Val], [r.Buff3, r.Buff3Val]]) if (b) lines.push(`${v > 0 ? '+' : ''}${v} ${this.statName(b)}`);
+      if (r.Duration > 0) lines.push(`Lasts ${Math.round(Math.floor(r.Duration * g.diff.spellDur) / 6)} turns`);
       const T = r.Target;
-      sl.push(T === 0 ? 'Cast on yourself' : T === 2 ? `Target an empty spot within ${r.Range}` : T === 4 ? 'Target an adjacent enemy' : T === 5 ? `Target an ally within ${r.Range}` : `Range ${r.Range}`);
-      if (sp.magical) sl.push('Magical: can be resisted and dispelled');
-      put(box, h('div', { class: 'card' }, h('img', { src: this.atlas.iconUrl('spells', sp.sprite, 48) }), h('div', {}, h('div', { class: 'name' }, sp.name), ...sl.map((l) => h('div', { class: 'line' }, l)))));
+      lines.push(T === 0 ? 'Cast on yourself' : T === 2 ? `Target an empty spot within ${r.Range}` : T === 4 ? 'Target an adjacent enemy' : T === 5 ? `Target an ally within ${r.Range}` : `Range ${r.Range}`);
+      if (sp.magical) lines.push('Magical: can be resisted and dispelled');
     }
-    put(box, h('button', { onclick: () => this.showCharacter('talents') }, 'Back'));
+    const req = [];
+    req.push(`Ranks ${have}/${t.Tiers >= 99 ? '∞' : t.Tiers}`);
+    req.push(`needs level ${t.MinLevel}`);
+    const list = g.talentList();
+    const pre = [t.Precursor1, t.Precursor2].filter((k) => k >= 0).map((k) => list.find((x) => x.Index === k)).filter(Boolean);
+    if (pre.length) req.push('a rank in ' + pre.map((x) => this.db.str(x.Talent, x.Talent)).join(' or '));
+    if (t.OldSkill) req.push(this.db.str(t.OldSkill, t.OldSkill) + ' in your spells');
+    const ex = t.Exclusive >= 0 ? list.find((x) => x.Index === t.Exclusive) : null;
+    const box = h('div', { class: 'panel' },
+      h('div', { class: 'card' }, h('img', { src: this.atlas.iconUrl('spells', t.Sprite, 48) }),
+        h('div', {}, h('div', { class: 'name' }, this.db.str(t.Talent, prettify(t.Talent.replace(/^T_/, '')))),
+          ...lines.map((l) => h('div', { class: 'line' }, l)),
+          h('div', { class: 'line req' }, req.join(', ') + '.'),
+          ex ? h('div', { class: 'line req' }, "Can't be taken with " + this.db.str(ex.Talent, ex.Talent) + '.') : null)),
+      h('button', { onclick: () => this.showCharacter('talents') }, 'Back'));
     this.openOverlay(box);
   }
 

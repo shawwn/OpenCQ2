@@ -287,6 +287,22 @@ export function installLoot(Game) {
     this.spellPool = this.spellPool.filter((s) => s !== id && !(id === 'SHADOW_MASTERY' && s === 'SHADOW_WALK'));
   };
 
+  // The alchemist's sample vial: at most once a run, a small chance with every
+  // random drop, growing through the act (the original's addRandomItem).
+  P.maybeDropSampleVial = function () {
+    if (this.vialSpawned || !this.lootDropAt) return;
+    const ch = Math.min(4, this.chapter) - 1;
+    let chance = [0.021, 0.024, 0.04, 0.015][ch] + [0.017, 0.017, 0.022, 0][ch] * (this.difficulty || 0);
+    chance *= Math.min(1, [0.2, 0.2, 0.15, 0.15][ch] * (this.levelNumber() - 1));
+    if (rand() < chance) {
+      const v = this.makeItem('POT_SAMPLEVIAL');
+      if (v) {
+        this.dropLoot({ x: this.lootDropAt[0], y: this.lootDropAt[1], kind: 'item', item: v }, true);
+        this.vialSpawned = true;
+      }
+    }
+  };
+
   P.goldDrop = function () {
     return 5 * Math.floor((15 + Math.floor(rand() * 40)) / 5);
   };
@@ -303,6 +319,7 @@ export function installLoot(Game) {
   // Returns a loot entry (gold or an item) or null.
   P.rollRandomLoot = function ({ gold, potion, bonus = 0, squire = false }) {
     let tries = squire ? 10 : 1;
+    this.maybeDropSampleVial();
     const magicBonus = this.levelNumber() - this.lootLevel();
     while (tries > 0) {
       const r = rand();
@@ -328,9 +345,11 @@ export function installLoot(Game) {
         this.givePlusPoints(item, Math.floor(randRange(0, Math.min(maxPlus + 0.5, cap + 0.25))));
       }
       if (!item) return null;
+      // the squire's drops skip gear that what you wear already beats
+      const worn = item.kind === 'equip' ? this.player.equip[item.slot] : null;
+      const redundant = squire && worn && this.makesRedundant(worn, item);
+      if (!redundant) return { kind: 'item', item };
       tries--;
-      const redundant = squire && item.kind === 'equip' && this.player.equip[item.slot] && this.player.equip[item.slot].id === item.id;
-      if (!redundant || tries === 0) return { kind: 'item', item };
     }
     return null;
   };

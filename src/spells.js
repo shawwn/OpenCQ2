@@ -758,7 +758,11 @@ export function installSpells(Game) {
       if (!open) {
         if (blocker && blocker !== t) {
           const att = user;
-          if (blocker.alive) this.attack(att, blocker, { autoHit: true });
+          if (blocker.alive) {
+            blocker.bonusOrbRate = att.buff('orb_kill');
+            this.attack(att, blocker, { autoHit: true });
+            blocker.bonusOrbRate = 0;
+          }
         }
         break;
       }
@@ -770,7 +774,11 @@ export function installSpells(Game) {
       t.x = ex;
       t.y = ey;
     }
-    if (!knockOnly && t.alive) this.attack(user, t, { autoHit: true, forceCrit });
+    if (!knockOnly && t.alive) {
+      t.bonusOrbRate = user.buff('orb_kill');
+      this.attack(user, t, { autoHit: true, forceCrit });
+      t.bonusOrbRate = 0;
+    }
     if (t.kind === 'mob') t.skipNextTurn = true;
     user.justDidDamage = false;
   };

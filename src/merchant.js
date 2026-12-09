@@ -193,9 +193,12 @@ export function installMerchant(Game) {
       drop(spare);
       return;
     }
-    // the first three merchants killed in a run each give one special drop
+    // one of three special drops, picked by a roll that narrows as merchants
+    // are angered; each can drop only once per run (the original's dropLoot)
     let mask = this.merchantDropMask || 0;
-    let n = 0, dropped = false;
+    const top = 4 - (this.merchantsAngered || 0);
+    let n = Math.floor(R.next() * (top + 0.99999)); // CqRandom.intRanged(0, top)
+    let dropped = false;
     if (!(mask & 1)) {
       if (n === 0) {
         drop(this.makeItem('ELEMENTAL_PACT'));
