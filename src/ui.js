@@ -62,6 +62,9 @@ export class UI {
     this.overlay = h('div', { class: 'overlay hidden' });
     this.pad = this.buildPad();
     this.root.append(this.canvas, this.hudTop, this.logEl, this.banner, this.pad, this.hudBottom, this.overlay);
+    // stop iOS from showing its text magnifier when a finger rests on the
+    // map, the arrows or the action bars (these all work from pointer events)
+    for (const el of [this.canvas, this.pad, this.logEl]) el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
     this.applyPadSide();
   }
 
