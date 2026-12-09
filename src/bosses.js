@@ -351,6 +351,26 @@ export function installBosses(Game) {
     this.music('FinalBossTheme', 2);
   };
 
+  // Shown, Shiurath never moves (CqFinalBoss.act): half the time it tries
+  // its spells, and when its nearest enemy is within three tiles it strikes
+  // everyone in the 7x6 around it.
+  P.finalBossTurn = function (m) {
+    if (this.factionOf(m) !== 'player') this.updateAwareness(m);
+    else m.aware = m.maxAware;
+    const target = this.closestEnemy ? this.closestEnemy(m) : this.perceive(m);
+    if (!target || m.aware < 1 || m.has('paralysis')) return;
+    this.alertPackmates(m, target);
+    if (m.aware === m.maxAware && R.next() < 0.5 && this.tryCastSpells(m, target)) return;
+    if (Math.abs(target.x - m.x) > 3 || Math.abs(target.y - m.y) > 3) return;
+    const struck = new Set();
+    for (let k = 0; k < 42; k++) {
+      const o = this.actorAt(m.x - 3 + (k % 7), m.y - 2 + Math.floor(k / 7));
+      if (!o || o === m || struck.has(o)) continue;
+      struck.add(o);
+      if (this.canAttack(m, o)) this.attack(m, o);
+    }
+  };
+
   // Is (x, y) inside the hidden boss's own area (where nothing spawns)?
   const nearBoss = (b, x, y) => x >= b.x - 3 && x <= b.x + 3 && y <= b.y + 3;
 

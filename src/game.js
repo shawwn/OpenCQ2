@@ -2125,6 +2125,7 @@ export class Game {
 
   mobTurnCore(m) {
     if (m.sprite === 'dragon_boss') return this.dragonTurn(m);
+    if (m.sprite === 'final_boss') return this.finalBossTurn(m);
     const p = this.player;
     m.lastSawTimer--;
     if (m.lastSaw && m.x === m.lastSaw[0] && m.y === m.lastSaw[1]) m.lastSawTimer = 0;
