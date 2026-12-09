@@ -268,19 +268,40 @@ export class Renderer {
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
       ctx.fillRect(dx + T * 0.15, dy + T * 0.1, T * 0.7, T * 0.8);
     }
-    // status markers
-    if (a.kind === 'mob' && a.faction === 'monster' && !a.isMerchant) {
-      if (a.aware <= 0) {
-        ctx.fillStyle = 'rgba(160,200,255,0.9)';
-        ctx.font = `bold ${Math.round(T * 0.35)}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.fillText(a.has('sleep') ? 'z' : '?', dx + T * 0.85, dy + T * 0.15);
+    // status icons from the original: '?' while unaware (centred above),
+    // '!' flashing for a moment when it notices you, and charm, fear and
+    // sleep markers at the top right.
+    if (a.kind === 'mob' && !a.isMerchant && a.alive) {
+      let icon = null, centred = false, ia = alpha;
+      if (a.has('charm')) icon = 'status_charm_png';
+      else if (a.has('fear') || a.has('paralysis') || a.has('blind') || a.has('daze')) icon = 'status_fear_png';
+      else if (a.has('sleep')) icon = 'status_sleep_png';
+      else {
+        const since = a.alertedAt ? (Date.now() - a.alertedAt) / 1000 : 99;
+        const flash = Math.max(0, Math.min(1, 2 - 2 * since));
+        if (flash > 0 && a.aware > 0) {
+          icon = 'alert_alerted_png';
+          ia = alpha * flash;
+        } else if (a.aware <= 0 && a.behaviour !== 'Tentacle') {
+          icon = 'alert_unaware_png';
+          centred = true;
+        }
       }
-    }
-    if (a.has('charm') || (a.ally && a.kind === 'mob')) {
-      ctx.fillStyle = '#ff7ad9';
-      ctx.font = `bold ${Math.round(T * 0.35)}px sans-serif`;
-      ctx.fillText('♥', dx + T * 0.85, dy + T * 0.15);
+      if (icon) {
+        const img = this.atlas.images[icon];
+        const ix = centred ? dx : dx + T / 2, iy = dy - T / 2;
+        if (img) {
+          ctx.save();
+          ctx.globalAlpha = ia;
+          ctx.drawImage(img, ix, iy, T, T);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = 'rgba(160,200,255,0.9)';
+          ctx.font = `bold ${Math.round(T * 0.4)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText({ alert_unaware_png: '?', alert_alerted_png: '!', status_sleep_png: 'z', status_charm_png: '♥', status_fear_png: '!' }[icon], ix + T / 2, iy + T * 0.7);
+        }
+      }
     }
     const hpFrac = a.totalHp / a.totalMaxHp;
     if (hpFrac < 0.999 || a.isBoss) {

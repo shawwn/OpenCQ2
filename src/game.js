@@ -1289,7 +1289,7 @@ export class Game {
     if (!forced && this.player.buff('calm_enemy') !== 0) return;
     m.aware = m.maxAware;
     if (m.behaviour !== 'Trap' && m.behaviour !== 'Tentacle') m.skipNextTurn = true;
-    if (this.visible(m.x, m.y)) this.float(m, '!', '#ff4040');
+    m.alertedAt = Date.now();
   }
 
   // Sends a monster after a position for as long as it takes.
