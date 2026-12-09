@@ -19,7 +19,9 @@ const h = (tag, attrs = {}, ...kids) => {
   return el;
 };
 
-const STEP_MS = 85;
+// Minimum time between two player actions, so taps cannot pile up turns.
+const MIN_ACTION_MS = 300;
+const PAD_DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const put = (el, ...kids) => {
   for (const c of kids.flat()) if (c != null && c !== false && c !== '') el.append(c);
 };
@@ -33,6 +35,9 @@ export class UI {
     this.game = null;
     this.mode = null; // null | {type:'cast', slot} | {type:'use', slot}
     this.autoPath = null;
+    this.nextActionAt = 0;
+    this.queued = null;
+    this.held = null;
     this.lastStep = 0;
     this.build();
     this.renderer = new Renderer(this.canvas, atlas);
@@ -54,12 +59,52 @@ export class UI {
     this.banner = h('div', { class: 'banner hidden' });
     this.logEl = h('div', { class: 'log' });
     this.overlay = h('div', { class: 'overlay hidden' });
-    this.root.append(this.canvas, this.hudTop, this.logEl, this.banner, this.hudBottom, this.overlay);
+    this.pad = this.buildPad();
+    this.root.append(this.canvas, this.hudTop, this.logEl, this.banner, this.pad, this.hudBottom, this.overlay);
+    this.applyPadSide();
+  }
+
+  // On-screen arrow pad: tap for one step, hold to keep walking.
+  buildPad() {
+    const pad = h('div', { class: 'pad hidden' });
+    const arrows = { up: '▲', left: '◀', right: '▶', down: '▼' };
+    for (const [dir, glyph] of Object.entries(arrows)) {
+      const b = h('button', { class: 'padbtn ' + dir, 'aria-label': 'Move ' + dir }, glyph);
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        b.setPointerCapture && b.setPointerCapture(e.pointerId);
+        this.autoPath = null;
+        if (this.mode) this.cancelMode();
+        this.held = PAD_DIRS[dir];
+        this.doCmd({ type: 'move', dx: this.held[0], dy: this.held[1] });
+      });
+      const release = () => (this.held = null);
+      b.addEventListener('pointerup', release);
+      b.addEventListener('pointercancel', release);
+      b.addEventListener('lostpointercapture', release);
+      pad.append(b);
+    }
+    this.padCenter = h('button', { class: 'padbtn center', 'aria-label': 'Wait' }, 'Wait');
+    this.padCenter.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const g = this.game;
+      if (g && g.map.get(g.player.x, g.player.y) === 'stairs') this.descend();
+      else this.doCmd({ type: 'wait' });
+    });
+    pad.append(this.padCenter);
+    return pad;
+  }
+
+  applyPadSide() {
+    const side = getJson('pad', 'right');
+    this.root.classList.toggle('pad-left', side === 'left');
+    this.root.classList.toggle('pad-off', side === 'off');
   }
 
   // ---------- screens ----------
   showTitle() {
     this.game = null;
+    this.pad.classList.add('hidden');
     this.audio && this.audio.playMusic('MenuTheme');
     const save = getJson('save', null);
     const unlocked = getJson('unlocked', 1);
@@ -330,6 +375,7 @@ export class UI {
       h('div', { class: 'row' },
         h('button', { onclick: () => this.setZoom(-1) }, 'Zoom −'),
         h('button', { onclick: () => this.setZoom(1) }, 'Zoom +')),
+      h('div', { class: 'row' }, ...['left', 'right', 'off'].map((side) => h('button', { class: 'chip' + (getJson('pad', 'right') === side ? ' on' : ''), onclick: () => { setJson('pad', side); this.applyPadSide(); this.showMenu(); } }, side === 'off' ? 'No arrows' : `Arrows ${side}`))),
       h('div', { class: 'row' },
         h('button', { onclick: () => { this.audio && this.audio.setMusic(!this.audio.musicOn); this.showMenu(); } }, `Music: ${this.audio && this.audio.musicOn ? 'on' : 'off'}`),
         h('button', { onclick: () => { this.audio && this.audio.setSfx(!this.audio.sfxOn); this.showMenu(); } }, `Sound: ${this.audio && this.audio.sfxOn ? 'on' : 'off'}`)),
@@ -434,6 +480,9 @@ export class UI {
       onStairs ? h('button', { class: 'act descend', onclick: () => this.descend() }, 'Descend ▼') : null,
       h('button', { class: 'act', onclick: () => this.doCmd({ type: 'wait' }) }, 'Wait'));
     this.hudBottom.append(spells, belt, actions);
+    this.pad.classList.remove('hidden');
+    this.padCenter.textContent = onStairs ? 'Down' : 'Wait';
+    this.padCenter.classList.toggle('descend', onStairs);
     if (this.mode) {
       this.banner.textContent = this.mode.hint + '  (tap here to cancel)';
       this.banner.classList.remove('hidden');
@@ -560,6 +609,7 @@ export class UI {
       const moves = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0], k: [0, -1], j: [0, 1], h: [-1, 0], l: [1, 0] };
       if (moves[k]) {
         e.preventDefault();
+        if (e.repeat && performance.now() < this.nextActionAt) return;
         this.autoPath = null;
         if (this.mode) this.cancelMode();
         this.doCmd({ type: 'move', dx: moves[k][0], dy: moves[k][1] });
@@ -592,57 +642,51 @@ export class UI {
     if (!g.map.inb(x, y) || !g.map.seen[g.map.i(x, y)]) return;
     const a = g.actorAt(x, y);
     const goal = [x, y];
-    this.autoPath = { goal, attack: a && g.hostile(p, a) ? a : null };
+    this.autoPath = { goal, approach: a && g.hostile(p, a) ? a : null };
   }
 
+  // One step of a multi-tile walk. Walking toward an enemy stops next to it:
+  // attacking always takes its own tap.
   autoStep() {
     const g = this.game;
     if (!this.autoPath || g.state !== 'ready' || g.prompt || this.overlayOpen) return;
     const p = g.player;
-    const [gx, gy] = this.autoPath.goal;
-    // stop when a new enemy shows up (unless we are chasing one)
-    const visibleEnemies = g.mobs.filter((m) => m.alive && g.hostile(p, m) && g.visible(m.x, m.y)).map((m) => m.id).sort().join(',');
-    if (this.autoPath.seen == null) this.autoPath.seen = visibleEnemies;
-    else if (!this.autoPath.attack && visibleEnemies !== this.autoPath.seen && visibleEnemies.length > this.autoPath.seen.length) {
-      this.autoPath = null;
-      return;
-    }
-    if (this.autoPath.hp != null && p.totalHp < this.autoPath.hp && !this.autoPath.attack) {
-      this.autoPath = null;
-      return;
-    }
-    this.autoPath.hp = p.totalHp;
-    const tgt = this.autoPath.attack;
-    const goal = tgt && tgt.alive ? [tgt.x, tgt.y] : [gx, gy];
-    if (tgt && !tgt.alive) {
-      this.autoPath = null;
-      return;
-    }
-    if (p.x === goal[0] && p.y === goal[1]) {
-      this.autoPath = null;
-      return;
-    }
+    const ap = this.autoPath;
+    const hostiles = g.mobs.filter((m) => m.alive && g.hostile(p, m) && g.visible(m.x, m.y));
+    const visibleIds = hostiles.map((m) => m.id).sort().join(',');
+    const stop = () => (this.autoPath = null);
+    if (ap.seen == null) ap.seen = visibleIds;
+    else if (!ap.approach && visibleIds !== ap.seen && hostiles.length > ap.seen.split(',').filter(Boolean).length) return stop();
+    if (ap.hp != null && p.totalHp < ap.hp) return stop();
+    ap.hp = p.totalHp;
+    const tgt = ap.approach;
+    if (tgt && !tgt.alive) return stop();
+    const goal = tgt ? [tgt.x, tgt.y] : ap.goal;
+    const adjacentTo = (a) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) === 1;
+    if (tgt && adjacentTo(tgt)) return stop();
+    if (!tgt && hostiles.some(adjacentTo)) return stop();
+    if (p.x === goal[0] && p.y === goal[1]) return stop();
     const path = g.findPath(p, p.x, p.y, goal[0], goal[1], 3000, { known: true, avoidActors: true });
-    if (!path || !path.length) {
-      this.autoPath = null;
-      return;
-    }
+    if (!path || !path.length) return stop();
     const [nx, ny] = path[0];
     const occ = g.actorAt(nx, ny);
-    if (occ && !g.hostile(p, occ) && !(nx === goal[0] && ny === goal[1]) && occ.kind !== 'dog') {
-      this.autoPath = null;
-      return;
-    }
+    if (occ && occ.kind !== 'dog') return stop();
     const before = [p.x, p.y];
     this.doCmd({ type: 'move', dx: nx - p.x, dy: ny - p.y }, false, true);
-    if (p.x === before[0] && p.y === before[1] && !(occ && g.hostile(p, occ))) this.autoPath = null;
-    if (g.lootAt(p.x, p.y) || g.map.get(p.x, p.y) === 'stairs') this.autoPath = this.autoPath && this.autoPath.goal[0] === p.x && this.autoPath.goal[1] === p.y ? null : this.autoPath;
+    if (p.x === before[0] && p.y === before[1]) return stop();
+    if (!tgt && (g.lootAt(p.x, p.y) || g.map.get(p.x, p.y) === 'stairs') && p.x === ap.goal[0] && p.y === ap.goal[1]) stop();
   }
 
   doCmd(cmd, fromTargeting = false, fromAuto = false) {
     const g = this.game;
     if (!g || g.state !== 'ready' || this.overlayOpen) return;
     if (!fromAuto) this.autoPath = null;
+    const now = performance.now();
+    if (now < this.nextActionAt) {
+      // too soon: remember the latest request and run it when the cooldown ends
+      if (!fromAuto) this.queued = [cmd, fromTargeting];
+      return;
+    }
     const used = g.playerAct(cmd);
     if (fromTargeting) {
       if (used || g.state !== 'ready') this.mode = null;
@@ -651,7 +695,10 @@ export class UI {
         return;
       }
     }
-    if (used) g.run();
+    if (used) {
+      this.nextActionAt = now + MIN_ACTION_MS;
+      g.run();
+    }
     this.flushEvents();
     this.updateHud();
   }
@@ -792,9 +839,13 @@ export class UI {
   frame(t) {
     const dt = Math.min(0.1, (t - this.last) / 1000);
     this.last = t;
-    if (this.game && t - this.lastStep > STEP_MS) {
-      this.lastStep = t;
-      this.autoStep();
+    if (this.game && t >= this.nextActionAt) {
+      if (this.queued) {
+        const [cmd, fromTargeting] = this.queued;
+        this.queued = null;
+        this.doCmd(cmd, fromTargeting);
+      } else if (this.held) this.doCmd({ type: 'move', dx: this.held[0], dy: this.held[1] });
+      else this.autoStep();
     }
     this.renderer.draw(this.game, dt, { snap: this.snapCam, targets: this.mode ? this.validTargets() : null, pathGoal: this.autoPath ? this.autoPath.goal : null });
     this.snapCam = false;

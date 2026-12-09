@@ -18,14 +18,18 @@ On iPhone: download the SWF in Safari, then open OpenCQ2 and pick the file from 
 
 | Touch | Keyboard | Action |
 | --- | --- | --- |
-| Tap a neighbouring tile | Arrows / WASD / hjkl | Step or attack |
-| Tap a far tile | | Walk there (stops when enemies appear) |
+| Arrow pad (hold to keep walking) | Arrows / WASD / hjkl | Step or attack |
+| Tap a neighbouring tile | | Step or attack |
+| Tap a far tile | | Walk there (stops when enemies appear or you get hurt) |
+| Tap a far enemy | | Walk up to it; tap again to attack |
 | Swipe | | One step in that direction |
-| Tap your hero | Space | Wait / pick up |
+| Tap your hero, or the pad's centre | Space | Wait / pick up |
 | Spell slot, then target | 1 to 5 | Cast |
 | Belt slot | Z X C V B N | Use a consumable |
 | Descend button | Enter | Take the stairs |
 | Portrait | C | Hero, equipment and talents |
+
+Actions are limited to one every 0.3 seconds; a tap made during the cooldown is queued. The arrow pad can be moved to the left or hidden from the menu.
 
 ## What is implemented
 

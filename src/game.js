@@ -143,9 +143,16 @@ export class Game {
       } else if (item.kind === 'equip') p.equip[item.slot] = item;
       else this.addToBelt(p, item);
     }
+    // a fresh hero starts with every spell ready
+    for (const s of p.spells) if (s) s.points = s.required;
     this.player = p;
-    this.dog = this.makeDog();
+    this.dog = this.hasPet(p) ? this.makeDog() : null;
     this.enterLevel(0);
+  }
+
+  // Only classes that can command a pet (the Ranger) travel with the dog.
+  hasPet(p) {
+    return p.spells.some((s) => s && (s.id === 'ORDER_PET' || s.row.Effect === 'order_pet'));
   }
 
   makeDog() {
@@ -1315,6 +1322,19 @@ export class Game {
   allyTurn(a) {
     const p = this.player;
     const target = this.nearestEnemy(a, a.kind === 'dog' ? 6 : 8);
+    // a hurt dog with nothing biting it goes for a visible health orb
+    if (a.kind === 'dog' && a.hp < a.maxHp * 0.7 && !(target && this.distance(a, target) < 1.1)) {
+      let orb = null, best = 9;
+      for (const l of this.loot) {
+        if (l.kind !== 'health' || !this.visible(l.x, l.y)) continue;
+        const d = Math.abs(l.x - a.x) + Math.abs(l.y - a.y);
+        if (d < best) {
+          best = d;
+          orb = l;
+        }
+      }
+      if (orb) return this.stepToward(a, [orb.x, orb.y]);
+    }
     if (target && !(target.kind === 'mob' && target.aware <= 0 && this.distance(a, target) > 1.5 && a.kind === 'dog' && this.distance(p, target) > 3)) {
       if (this.distance(a, target) < 1.1) return this.attack(a, target);
       if (a.spells.length && this.tryCast(a, target)) return true;
@@ -1343,7 +1363,17 @@ export class Game {
     }
     a.x = x;
     a.y = y;
+    if (a.kind === 'dog') this.dogEat(a);
     return true;
+  }
+
+  // The dog eats health orbs it steps on.
+  dogEat(d) {
+    const l = this.lootAt(d.x, d.y);
+    if (!l || l.kind !== 'health') return;
+    this.healPct(d, l.large ? 0.6 : 0.25);
+    this.removeLoot(l);
+    if (this.visible(d.x, d.y)) this.events.push({ type: 'sfx', name: 'pickup' });
   }
 
   stepRandom(a) {
@@ -1993,8 +2023,8 @@ export class Game {
     });
     while (p.spells.length < SPELL_SLOTS) p.spells.push(null);
     this.player = p;
-    this.dog = this.makeDog();
-    if (s.dog) {
+    this.dog = this.hasPet(p) ? this.makeDog() : null;
+    if (this.dog && s.dog) {
       this.dog.hp = Math.max(1, s.dog.hp);
     }
     this.enterLevel(s.levelIndex);
