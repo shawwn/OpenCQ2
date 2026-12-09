@@ -360,6 +360,10 @@ export class Game {
       m.aware = m.maxAware;
       m.neverSeen = false;
     }
+    if (r.Sprite === 'dragon_boss' && !m.spells.some((s) => s.id === 'FIREBREATH')) {
+      const fb = this.makeSpell('FIREBREATH');
+      if (fb) m.spells.unshift(fb);
+    }
     m.x = x;
     m.y = y;
     if (near || this.actorAt(x, y) || !this.map.passable(x, y)) {
@@ -490,10 +494,10 @@ export class Game {
   }
 
   priceOf(it) {
-    if (it.kind === 'potion') return 60 + 40 * (it.row.CraftTier || 1);
-    if (it.kind === 'spell') return 400;
-    const score = (it.dmax || 0) * 1.5 + Object.entries(it.buffs).reduce((s, [k, v]) => s + (k === 'life' ? v / 2 : v), 0);
-    return Math.round(80 + 70 * Math.max(1, score) * (1 + 0.15 * (it.level || 1)));
+    if (it.kind === 'potion') return 25 + 20 * (it.row.CraftTier || 1);
+    if (it.kind === 'spell') return 150;
+    const score = (it.dmax || 0) + (it.dmin || 0) * 0.5 + Object.entries(it.buffs).reduce((s, [k, v]) => s + (k === 'sneakWeapon' || k === 'heavyWeapon' ? 0 : k === 'life' ? v / 2 : v), 0);
+    return Math.round((20 + 18 * Math.max(1, score) * (1 + 0.1 * (it.level || 1))) * (it.legendary ? 2 : 1));
   }
 
   addToBelt(p, item) {
@@ -642,12 +646,14 @@ export class Game {
     if (!this.map.passable(nx, ny)) return false;
     p.x = nx;
     p.y = ny;
+    this.events.push({ type: 'step' });
     this.afterPlayerStep();
     return true;
   }
 
   openDoor(x, y) {
     const m = this.map;
+    if (this.visible(x, y)) this.events.push({ type: 'sfx', name: 'dooropen' });
     m.set(x, y, 'doorOpen');
     const g = openDoorGfx(m, x, y);
     m.gfx[m.i(x, y)] = g;
@@ -683,10 +689,12 @@ export class Game {
     if (l.kind === 'gold') {
       p.gold += l.amount;
       this.float(p, '+' + l.amount + 'g', '#ffd84a');
+      this.events.push({ type: 'sfx', name: 'equipment_coins' });
       this.removeLoot(l);
     } else if (l.kind === 'health') {
       const pct = l.large ? 0.6 : 0.25;
       this.healPct(p, pct);
+      this.events.push({ type: 'sfx', name: 'pickup' });
       if (this.dog && this.dog.alive && this.distance(p, this.dog) < 6) this.healPct(this.dog, pct);
       this.removeLoot(l);
     } else if (l.kind === 'chest') {
@@ -695,6 +703,7 @@ export class Game {
       const item = rng.chance(0.15) ? this.randomLegendary(l.level, rng) || this.randomLoot(l.level, rng) : this.randomLoot(l.level, rng);
       const gold = rng.int(5, 15) * (this.chapter * 2 + this.levelIndex);
       this.events.push({ type: 'chest', x: l.x, y: l.y });
+      this.events.push({ type: 'sfx', name: 'chestbusted' });
       this.dropLoot({ x: p.x, y: p.y, kind: 'gold', amount: gold }, true);
       if (item) this.offerItem(item, null);
     } else if (l.kind === 'item') {
@@ -732,6 +741,7 @@ export class Game {
     if (item.kind === 'potion') {
       if (this.addToBelt(p, item)) {
         this.float(p, item.name, '#9be7ff');
+        this.events.push({ type: 'sfx', name: 'potionequipped' });
         if (lootEntry) this.removeLoot(lootEntry);
         return;
       }
@@ -747,12 +757,14 @@ export class Game {
     if (item.kind === 'spell' && p.spells.indexOf(null) >= 0) {
       this.learnSpell(p, item.spell);
       this.float(p, item.name, '#c9a2ff');
+      this.events.push({ type: 'sfx', name: 'spellequipped' });
       if (lootEntry) this.removeLoot(lootEntry);
       return;
     }
     if (item.kind === 'equip' && !p.equip[item.slot]) {
       p.equip[item.slot] = item;
       this.float(p, item.name, '#ffe08a');
+      this.events.push({ type: 'sfx', name: 'itemequipped' });
       if (lootEntry) this.removeLoot(lootEntry);
       this.clampHp(p);
       return;
@@ -771,6 +783,7 @@ export class Game {
     const p = this.player;
     const it = pr.item;
     if (choice === 'take') {
+      this.events.push({ type: 'sfx', name: it.kind === 'equip' ? 'itemequipped' : it.kind === 'spell' ? 'spellequipped' : 'potionequipped' });
       if (it.kind === 'equip') {
         const old = p.equip[it.slot];
         p.equip[it.slot] = it;
@@ -1165,7 +1178,7 @@ export class Game {
       else if (m.aware > -1) m.aware--;
       return;
     }
-    let stealth = p.stat('stealth') - Math.floor((m.tier || 0 + 1) / 2);
+    const stealth = p.stat('stealth') - Math.floor(((m.tier || 0) + 1) / 2);
     let chance = Math.pow(0.78, stealth + 1);
     const d = this.distance(m, p);
     const canSee = this.visible(m.x, m.y) && d <= m.visionRadius * this.vision / 8.2 + 1;
@@ -1180,6 +1193,8 @@ export class Game {
         if (!(stealth > 0 && m.aware < 0)) {
           this.alert(m, p);
           this.float(m, '!', '#ff4040');
+          if (this.visible(m.x, m.y)) this.events.push({ type: 'sfx', name: 'enemy_alert', vol: 0.6 });
+          if (m.isBoss) this.events.push({ type: 'boss' });
           return;
         }
         m.aware++;
@@ -1806,6 +1821,7 @@ export class Game {
 
   applyConsumable(user, target, it) {
     const row = it.row;
+    this.events.push({ type: 'sfx', name: row.Target === 1 ? 'combat_bow_fire' : 'potionquaffed' });
     this.float(user, it.name, '#9be7ff');
     const buffs = {};
     for (const [b, v] of [[row.Buff1, row.Buff1Val], [row.Buff2, row.Buff2Val]]) if (b) buffs[b] = (buffs[b] || 0) + v;
@@ -1855,7 +1871,6 @@ export class Game {
     p.talentPoints--;
     for (const [b, v] of [[t.Buff1, t.Buff1Val], [t.Buff2, t.Buff2Val]]) if (b) {
       p.talentBuffs[b] = (p.talentBuffs[b] || 0) + v;
-      if (b === 'life') p.hp += v;
     }
     if (t.NewSkill) {
       const sp = this.makeSpell(t.NewSkill);

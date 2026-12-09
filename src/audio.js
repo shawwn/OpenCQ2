@@ -1,0 +1,107 @@
+// Music and sound effects decoded from the player's SWF with Web Audio.
+import { getJson, setJson } from './store.js';
+
+const MUSIC_FOR = {
+  MainThemeOne: 'music_main1_mp3', MainThemeTwo: 'music_main2_mp3', MainThemeThree: 'music_main3_mp3',
+  MainThemeFour: 'music_main4_mp3', MainThemeFive: 'music_main5_mp3', MainThemeSix: 'music_main6_mp3',
+  BossTheme: 'music_boss_mp3', FinalBossTheme: 'music_boss_final_mp3', MenuTheme: 'music_menu_mp3',
+};
+
+export class Audio {
+  constructor(blobs) {
+    this.blobs = blobs || {};
+    this.buffers = new Map();
+    this.pending = new Map();
+    this.ctx = null;
+    this.music = null;
+    this.musicKey = null;
+    this.musicOn = getJson('music', true);
+    this.sfxOn = getJson('sfx', true);
+  }
+
+  // Must be called from a user gesture (iOS).
+  unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.connect(this.ctx.destination);
+      this.musicGain = this.ctx.createGain();
+      this.musicGain.gain.value = 0.45;
+      this.musicGain.connect(this.master);
+      this.sfxGain = this.ctx.createGain();
+      this.sfxGain.gain.value = 0.8;
+      this.sfxGain.connect(this.master);
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.wantMusic && !this.music) this.playMusic(this.wantMusic);
+  }
+
+  async buffer(key) {
+    if (this.buffers.has(key)) return this.buffers.get(key);
+    if (this.pending.has(key)) return this.pending.get(key);
+    const blob = this.blobs['sounds_' + key + '_mp3'] || this.blobs[key];
+    if (!blob || !this.ctx) return null;
+    const job = blob.arrayBuffer().then((ab) => new Promise((res) => this.ctx.decodeAudioData(ab, res, () => res(null)))).then((b) => {
+      this.buffers.set(key, b);
+      this.pending.delete(key);
+      return b;
+    });
+    this.pending.set(key, job);
+    return job;
+  }
+
+  async sfx(name, vol = 1) {
+    if (!this.sfxOn || !this.ctx || this.ctx.state !== 'running') return;
+    const choices = Array.isArray(name) ? name : [name];
+    const key = choices[Math.floor(Math.random() * choices.length)];
+    const b = await this.buffer(key);
+    if (!b) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = b;
+    const g = this.ctx.createGain();
+    g.gain.value = vol;
+    src.connect(g).connect(this.sfxGain);
+    src.start();
+  }
+
+  async playMusic(theme) {
+    this.wantMusic = theme;
+    const key = MUSIC_FOR[theme] || theme;
+    if (this.musicKey === key && this.music) return;
+    this.stopMusic();
+    if (!this.musicOn || !this.ctx) return;
+    this.musicKey = key;
+    const b = await this.buffer(key);
+    if (!b || this.musicKey !== key) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = b;
+    src.loop = true;
+    src.connect(this.musicGain);
+    src.start();
+    this.music = src;
+  }
+
+  stopMusic() {
+    if (this.music) {
+      try {
+        this.music.stop();
+      } catch (e) {}
+    }
+    this.music = null;
+    this.musicKey = null;
+  }
+
+  setMusic(on) {
+    this.musicOn = on;
+    setJson('music', on);
+    if (!on) this.stopMusic();
+    else if (this.wantMusic) this.playMusic(this.wantMusic);
+  }
+
+  setSfx(on) {
+    this.sfxOn = on;
+    setJson('sfx', on);
+  }
+}

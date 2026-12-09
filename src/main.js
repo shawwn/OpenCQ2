@@ -4,6 +4,7 @@ import { saveAssets, loadAssets, clearAssets } from './store.js';
 import { buildDb } from './tables.js';
 import { Atlas } from './sprites.js';
 import { UI } from './ui.js';
+import { Audio } from './audio.js';
 
 const root = document.getElementById('app');
 
@@ -38,12 +39,13 @@ async function start(pack) {
   const db = buildDb(pack.texts);
   const atlas = new Atlas();
   await atlas.load(pack.images || {});
+  const audio = new Audio(pack.sounds || {});
   const ui = new UI(root, db, atlas, {
+    audio,
     onResetAssets: async () => {
       await clearAssets();
       loaderScreen();
     },
-    allActs: new URLSearchParams(location.search).has('allacts'),
   });
   window.__opencq2 = ui;
   ui.showTitle();
@@ -51,7 +53,7 @@ async function start(pack) {
 
 (async () => {
   const pack = await loadAssets();
-  if (pack && pack.texts) {
+  if (pack && pack.texts && pack.v === 2) {
     try {
       await start(pack);
       return;

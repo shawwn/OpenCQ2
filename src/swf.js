@@ -6,6 +6,7 @@ const TAG_DEFINE_BITS_JPEG2 = 21;
 const TAG_DEFINE_BITS_JPEG3 = 35;
 const TAG_SYMBOL_CLASS = 76;
 const TAG_DEFINE_BINARY_DATA = 87;
+const TAG_DEFINE_SOUND = 14;
 
 async function inflate(bytes) {
   if (typeof DecompressionStream === 'undefined') {
@@ -62,6 +63,10 @@ export async function readSwf(buffer) {
       const id = view.getUint16(start, true);
       const alphaOff = view.getUint32(start + 2, true);
       blobsById.set(id, { kind: 'img', data: bytes.subarray(start + 6, start + 6 + alphaOff) });
+    } else if (code === TAG_DEFINE_SOUND) {
+      const id = view.getUint16(start, true);
+      const format = bytes[start + 2] >> 4;
+      if (format === 2) blobsById.set(id, { kind: 'snd', data: bytes.subarray(start + 9, start + len) });
     } else if (code === TAG_SYMBOL_CLASS) {
       const n = view.getUint16(start, true);
       let q = start + 2;
@@ -79,6 +84,7 @@ export async function readSwf(buffer) {
 
   const texts = {};
   const images = {};
+  const sounds = {};
   const dec = new TextDecoder('utf-8');
   for (const [name, id] of classes) {
     const m = /^__ASSET__assets_(.+)$/.exec(name.split('.').pop());
@@ -88,11 +94,13 @@ export async function readSwf(buffer) {
     const key = m[1];
     if (entry.kind === 'bin' && key.endsWith('_txt')) {
       texts[key] = dec.decode(entry.data);
+    } else if (entry.kind === 'snd') {
+      sounds[key] = new Blob([entry.data.slice()], { type: 'audio/mpeg' });
     } else if (entry.kind === 'img') {
       const isPng = entry.data[0] === 0x89 && entry.data[1] === 0x50;
       images[key] = new Blob([entry.data.slice()], { type: isPng ? 'image/png' : 'image/jpeg' });
     }
   }
   if (!texts.txt_mobs_txt) throw new Error('This SWF does not look like Cardinal Quest 2 (no monster table found).');
-  return { texts, images };
+  return { v: 2, texts, images, sounds };
 }

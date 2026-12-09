@@ -37,6 +37,8 @@ button.subtle { background: transparent; color: var(--muted); }
 .buff { font-size: 10px; background: #1f4a2a; border-radius: 4px; padding: 0 4px; }
 .buff.bad { background: #5a1f1f; }
 .menu { width: 44px; height: 44px; font-size: 20px; padding: 0; flex: none; }
+.topbtns { display: flex; flex-direction: column; gap: 6px; }
+.chip.locked { opacity: 0.6; }
 
 .log { position: absolute; left: 8px; right: 8px; bottom: calc(150px + var(--safe-bottom)); font-size: 12px; color: #ddd; text-shadow: 0 1px 2px #000, 0 0 3px #000; pointer-events: none; }
 .banner { position: absolute; left: 50%; transform: translateX(-50%); top: calc(76px + var(--safe-top)); background: #3d2a10ee; border: 1px solid var(--accent); padding: 8px 14px; border-radius: 20px; font-size: 13px; white-space: nowrap; }

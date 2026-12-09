@@ -40,7 +40,8 @@ export class Renderer {
   }
 
   addFloat(x, y, text, color) {
-    const same = this.floats.filter((f) => f.x === x && f.y === y && f.t < 0.4).length;
+    const same = Math.min(3, this.floats.filter((f) => f.x === x && f.y === y && f.t < 0.4).length);
+    if (this.floats.length > 40) this.floats.shift();
     this.floats.push({ x, y, text, color, t: 0, off: same * 0.45 });
   }
 
@@ -169,6 +170,29 @@ export class Renderer {
       ctx.fillText(f.text, fx, fy);
     }
     ctx.globalAlpha = 1;
+    if (this.title) {
+      this.title.t += dt;
+      const t = this.title.t;
+      if (t > 3) this.title = null;
+      else {
+        ctx.globalAlpha = Math.min(1, t * 3, (3 - t) * 2);
+        ctx.font = `bold ${Math.round(Math.min(30, this.cssW / 14))}px Georgia, serif`;
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#000';
+        const ty = this.cssH * 0.3;
+        ctx.strokeText(this.title.text, this.cssW / 2, ty);
+        ctx.fillStyle = '#f2d28a';
+        ctx.fillText(this.title.text, this.cssW / 2, ty);
+        if (this.title.sub) {
+          ctx.font = `${Math.round(Math.min(18, this.cssW / 24))}px system-ui, sans-serif`;
+          ctx.lineWidth = 4;
+          ctx.strokeText(this.title.sub, this.cssW / 2, ty + 30);
+          ctx.fillStyle = '#ddd';
+          ctx.fillText(this.title.sub, this.cssW / 2, ty + 30);
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
   }
 
   drawActor(game, a, dx, dy, T) {
