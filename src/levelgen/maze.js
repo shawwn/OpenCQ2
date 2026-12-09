@@ -197,3 +197,55 @@ export function addTreasureRooms(g, n) {
     n--;
   }
 }
+
+// Patches of `patchT` grown over `onT`, as the original's generatePatches:
+// up to 25 seeds on open ground, then a frontier picked from its oldest
+// quarter grows each patch a tile at a time, only where the patch stays one
+// piece around the tile, mostly not where it would touch another patch.
+export function generatePatches(g, onT, patchT) {
+  const R = g.R;
+  const fx = [], fy = [];
+  for (let k = 0; k < 25; k++) {
+    const x = R.intRanged(2, g.w - 3), y = R.intRanged(2, g.h - 3);
+    if (!g.testRectType(onT, x - 1, y - 1, x + 1, y + 1)) continue;
+    g.set(x, y, patchT);
+    fx.push(x - 1, x + 1, x, x);
+    fy.push(y, y, y - 1, y + 1);
+  }
+  const T = (x, y) => g.type(x, y);
+  while (fx.length) {
+    const i = R.intRanged(0, Math.trunc(0.25 * fx.length));
+    const x = fx[i], y = fy[i];
+    fx.splice(i, 1);
+    fy.splice(i, 1);
+    if (T(x, y) !== onT) continue;
+    const ul = T(x - 1, y - 1), u = T(x, y - 1), ur = T(x + 1, y - 1);
+    const l = T(x - 1, y), r = T(x + 1, y);
+    const dl = T(x - 1, y + 1), d = T(x, y + 1), dr = T(x + 1, y + 1);
+    // changes of type going round the eight neighbours: 2 means one run
+    const changes = (ul !== u) + (u !== ur) + (ur !== r) + (l !== ul) + (r !== dr) + (dl !== l) + (d !== dl) + (dr !== d);
+    if (changes !== 2) continue;
+    const touch = (l === onT && T(x - 2, y) === patchT) + (r === onT && T(x + 2, y) === patchT) +
+      (u === onT && T(x, y - 2) === patchT) + (d === onT && T(x, y + 2) === patchT) +
+      (ul === onT && T(x - 2, y - 2) === patchT) + (ur === onT && T(x + 2, y - 2) === patchT) +
+      (dl === onT && T(x - 2, y + 2) === patchT) + (dr === onT && T(x + 2, y + 2) === patchT);
+    if (touch > 0 && R.float() < 0.75) continue;
+    g.set(x, y, patchT);
+    if (R.float() < 0.8) {
+      fx.push(x);
+      fy.push(y - 1);
+    }
+    if (R.float() < 0.8) {
+      fx.push(x);
+      fy.push(y + 1);
+    }
+    if (R.float() < 0.8) {
+      fx.push(x - 1);
+      fy.push(y);
+    }
+    if (R.float() < 0.8) {
+      fx.push(x + 1);
+      fy.push(y);
+    }
+  }
+}

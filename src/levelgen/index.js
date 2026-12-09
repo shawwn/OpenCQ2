@@ -9,9 +9,9 @@ import { SCRIPTS, runScript } from './scripts.js';
 import { entranceAndExit } from './setup.js';
 
 // Level types played with the new generator.
-export const READY = new Set(['Town', 'Forest', 'TownFort', 'Dungeon', 'Labyrinth', 'Mountain', 'MonasteryExt', 'MonasteryInt', 'Spiders', 'Cave1', 'Cave2', 'Cave3', 'DragonLair']);
+export const READY = new Set(['Town', 'Forest', 'TownFort', 'Dungeon', 'Labyrinth', 'Mountain', 'MonasteryExt', 'MonasteryInt', 'Spiders', 'Cave1', 'Cave2', 'Cave3', 'DragonLair', 'Outpost', 'City1', 'City2', 'Academy1', 'Academy2', 'Wasteland', 'Palace1', 'Palace2', 'FinalBoss']);
 
-const STYLE = { Town: 'town', TownFort: 'town', Forest: 'forest', Dungeon: 'dungeon', Labyrinth: 'maze', Mountain: 'forest', Spiders: 'forest', MonasteryExt: 'dungeon', MonasteryInt: 'dungeon', Cave1: 'cave', Cave2: 'cave', Cave3: 'cave', DragonLair: 'lair' };
+const STYLE = { Town: 'town', TownFort: 'town', Forest: 'forest', Dungeon: 'dungeon', Labyrinth: 'maze', Mountain: 'forest', Spiders: 'forest', MonasteryExt: 'dungeon', MonasteryInt: 'dungeon', Cave1: 'cave', Cave2: 'cave', Cave3: 'cave', DragonLair: 'lair', Outpost: 'town', City1: 'town', City2: 'town', Academy1: 'dungeon', Academy2: 'arena', Wasteland: 'cave', Palace1: 'dungeon', Palace2: 'dungeon', FinalBoss: 'arena' };
 
 export function buildLevel(plotRow, seed, { lastTile = null, lastLevel = false } = {}) {
   const script = plotRow.Generator;
@@ -35,8 +35,8 @@ export function buildLevel(plotRow, seed, { lastTile = null, lastLevel = false }
   m.roomTiles = [];
   m.roomFlag = new Uint8Array(w * h);
   m.noPack = new Uint8Array(w * h); // the original's flag 262144: no monster pack here
-  // forcefields can be walked through (they only block sight)
-  m.walkOverride = new Set(['forcefield']);
+  // tiles walkable whatever their type (forcefields, a portal's mouth)
+  m.walkTile = new Uint8Array(w * h);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const k = y * w + x;
@@ -55,6 +55,9 @@ export function buildLevel(plotRow, seed, { lastTile = null, lastLevel = false }
       }
       // doors that were never meant to open (an indoor entrance) act as wall
       if (type === 'doorClosed' && !g.has(x, y, F.DOOR)) m.type[k] = 'wall';
+      if (g.has(x, y, F.WALK)) m.walkTile[k] = 1;
+      // a way out marked on another tile (the Academy's portal) acts as stairs
+      if (g.has(x, y, F.STAIRS) && type !== 'stairs') m.type[k] = 'stairs';
       if (g.has(x, y, F.ROOM)) m.roomFlag[k] = 1;
       if (g.has(x, y, 262144)) m.noPack[k] = 1;
       if (g.has(x, y, F.ROOM) && m.passable(x, y)) m.roomTiles.push([x, y]);

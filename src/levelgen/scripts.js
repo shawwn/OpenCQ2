@@ -11,6 +11,7 @@ import * as M from './maze.js';
 import * as CA from './cellular.js';
 import { Room } from './core.js';
 import { entranceExitRoad, indoorsEntrance, indoorsExit } from './entrance.js';
+import { drawPortal } from './portal.js';
 
 const clearLists = (g) => {
   g.rooms.length = 0;
@@ -24,13 +25,194 @@ const NO_PACK = 262144;
 // jumps as the original's "m_generationStage = N" does (the next stage run is
 // case N + 1, which is index N here).
 // The room just added gets three corridors to random earlier rooms.
-const linkNewRoom = (g, r) => {
+// (`back` = 2 picks among the rooms before the one added just before it.)
+const linkNewRoom = (g, r, back = 2) => {
   g.rooms.push(r);
-  for (let k = 0; k < 3; k++) g.corridors.push({ r0: g.rooms[g.rooms.length - 1], r1: g.rooms[g.R.intRanged(0, g.rooms.length - 2)] });
+  for (let k = 0; k < 3; k++) g.corridors.push({ r0: g.rooms[g.rooms.length - 1], r1: g.rooms[g.R.intRanged(0, g.rooms.length - back)] });
 };
 
 // Story levels only; the endless tower's variants come later.
 export const SCRIPTS = {
+  Outpost: [
+    clearLists,
+    (g) => rollingParticles(g, 220, 30, 4, 0.4, 0.6, 'roughwall', 'bush', 'dirt2'),
+    (g) => g.eliminateDiagonals('roughwall', 'bush', true),
+    (g) => g.cullUnconnected('roughwall') > 2 / 9,
+    (g) => {
+      g.param1 = Math.trunc(20 + g.R.float() * (g.w - 40));
+    },
+    (g) => entrancePath(g, 10, g.w - 10, true),
+    (g) => exitPath(g, g.param1, g.param1, 4, 1, 25, true, 'dirt'),
+    (g) => g.replaceInRect('roughwall', 'dirt2', 12, 18, 36, 28),
+    (g) => O.tryAddingTownBuildings(g, g.param1 - 7, g.param1 - 1, Math.trunc(12 + g.R.float() * 4), 24, 5, 0, true),
+    (g) => O.tryAddingTownBuildings(g, g.param1 + 5, g.param1 + 11, Math.trunc(12 + g.R.float() * 4), 24, 5, 0, true),
+    (g) => {
+      g.param2 = Math.trunc(21 + g.R.float() * 3);
+    },
+    (g) => g.replaceInRect('bush', 'dirt2', 12, g.param2 - 2, 36, g.param2 + 3),
+    (g) => O.addHorizontalFence(g, 12, g.param1 - 5, g.param2, 'dirt2', 'fence'),
+    (g) => O.addHorizontalFence(g, g.param1 + 9, g.w - 12, g.param2, 'dirt2', 'fence'),
+    (g) => O.clearAreas(g, 'dirt', 'dirt2', 0.05, true),
+    (g) => O.clearAreas(g, 'dirt2', 'dirt', 0.65, true),
+    (g) => O.enforceSolidRegion(g, 'dirt', 'dirt2', 'roughwall'),
+    (g) => g.specialiseBorders('roughwall'),
+    (g) => g.specialiseBorders('dirt'),
+    (g) => g.specialiseBorders('fence', true, true),
+    (g) => O.markFlyableTiles(g, 'fence', 'doorClosed', null),
+  ],
+  City1: [
+    clearLists,
+    (g) => g.fillRect('dirt2', 0, 0, g.w - 1, g.h - 1),
+    (g) => g.fillRect('dirt', 23, 15, 24, 16),
+    (g) => M.generateMaze(g, 2, 4, 0.6, 'dirt', 'dirt2'),
+    (g) => M.pruneMaze(g, 2, 0.1, 'dirt', 'dirt2'),
+    (g) => g.fillBorder('roughwall'),
+    (g) => {
+      if (g.R.float() < 0.5) {
+        entranceExitRoad(g, g.w - 24, g.w - 8, false, 'dirt');
+        entranceExitRoad(g, 8, 24, true, 'dirt');
+      } else {
+        entranceExitRoad(g, 8, 24, false, 'dirt');
+        entranceExitRoad(g, g.w - 24, g.w - 8, true, 'dirt');
+      }
+    },
+    (g) => O.tryAddingCityBuildings(g, 'dirt2', 'dirt'),
+    (g) => rollingParticles(g, 150, 20, 4, 0, 0.3, 'roughwall', 'bush', 'dirt2', 'dirt2'),
+    (g) => g.cullUnconnected('roughwall', 23, 15) > 0.125,
+    (g) => O.addCityBuildingDoorsInteriors(g),
+    (g) => g.convertBorders('doorClosed', 'bush', 'dirt2'),
+    (g) => O.straightenEdges(g, 'roughwall', 'dirt2'),
+    (g) => O.enforceSolidRegion(g, 'roughwall', 'dirt2', 'roughwall'),
+    (g) => g.specialiseBorders('roughwall'),
+    (g) => g.specialiseBorders('dirt'),
+    (g) => O.markFlyableTiles(g, null, 'doorClosed', null),
+  ],
+  City2: [
+    clearLists,
+    (g) => g.fillRect('dirt2', 0, 0, g.w - 1, g.h - 1),
+    (g) => g.fillRect('dirt', 23, 15, 24, 16),
+    (g) => M.generateMaze(g, 2, 4, 0.6, 'dirt', 'dirt2'),
+    (g) => M.pruneMaze(g, 2, 0.1, 'dirt', 'dirt2'),
+    (g) => g.fillBorder('roughwall'),
+    (g) => entranceExitRoad(g, 8, g.w - 8, false, 'dirt'),
+    (g) => entranceExitRoad(g, 16, g.w - 16, true, 'dirt'),
+    (g) => O.tryAddingCityBuildings(g, 'dirt2', 'dirt'),
+    (g) => B.delRoomsInArea(g, 10, 0, g.w - 10, Math.trunc(0.4 * g.h), 'dirt2'),
+    (g) => rollingParticles(g, 150, 25, 3, 0, 0.3, 'roughwall', 'bush', 'dirt2', 'dirt2'),
+    (g) => g.replaceInRect('roughwall', 'dirt2', 10, 1, g.w - 10, Math.trunc(0.4 * g.h)),
+    (g) => g.cullUnconnected('roughwall', 23, 15) > 0.125,
+    (g) => O.addCityBuildingDoorsInteriors(g),
+    (g) => g.convertBorders('doorClosed', 'bush', 'dirt2'),
+    (g) => g.replaceInRect('roughwall', 'fence', 10, 0, g.w - 10, 0),
+    (g) => O.straightenEdges(g, 'roughwall', 'dirt2'),
+    (g) => O.enforceSolidRegion(g, 'roughwall', 'dirt2', 'roughwall'),
+    (g) => g.specialiseBorders('roughwall'),
+    (g) => g.specialiseBorders('fence'),
+    (g) => g.specialiseBorders('dirt'),
+    (g) => O.markFlyableTiles(g, null, 'doorClosed', null),
+  ],
+  Academy1: [
+    clearLists,
+    (g) => g.fillRect('wall', 0, 0, g.w - 1, g.h - 1),
+    (g) => B.createBSPRooms(g, 3, 3, 7, 7, true),
+    (g) => B.getRandomCorridors(g, Math.round(g.rooms.length)),
+    (g) => g.drawRooms('floor', 65536),
+    (g) => g.drawCorridors('floor', true),
+    (g) => g.eliminateSingleHeightWalls('wall', 'floor'),
+    (g) => indoorsEntrance(g, Math.trunc(g.w / 2)),
+    (g) => Fu.furnishDungeonRooms(g),
+    (g) => Fu.createDungeonDoors(g, 'doorClosed'),
+    (g) => g.specialiseBorders('wall'),
+    (g) => O.markFlyableTiles(g, null, 'doorClosed', null),
+  ],
+  // the summoning chamber: a hall with the portal (the way on) at its top
+  Academy2: [
+    (g) => g.fillRect('wall', 0, 0, g.w - 1, g.h - 1),
+    (g) => g.fillRect('floor', 2, 2, 9, 18),
+    (g) => drawPortal(g, 4, 4, true),
+    (g) => g.fillRect('dirt', 4, 7, 7, 16),
+    (g) => g.setFlag(5, 16, 131072),
+    (g) => g.specialiseBorders('wall'),
+    (g) => g.addDecorations('floor', 'floor', 0.2, false),
+    (g) => g.addDecorations('dirt', 'floor', 0.2, false),
+    (g) => O.markFlyableTiles(g, null, 'doorClosed', null),
+  ],
+  // the wasteland: you arrive through a portal two thirds of the way down
+  Wasteland: [
+    clearLists,
+    (g) => rollingParticles(g, 320, 25, 3, 0.05, 0.15, 'roughwall', 'pit', 'dirt'),
+    (g) => {
+      g.param1 = Math.trunc(g.w / 2) - 2;
+      g.param2 = Math.trunc((2 * g.h) / 3) - 2;
+      drawPortal(g, g.param1, g.param2, false);
+      g.setFlag(g.param1 + 1, g.param2 + 2, 131072);
+      g.fillRect('dirt', g.param1, g.param2 + 3, g.param1 + 3, g.param2 + 3);
+      g.fillRect('dirt', g.param1 + 1, g.param2 + 4, g.param1 + 2, g.param2 + 4);
+    },
+    (g) => g.eliminateDiagonals('roughwall', 'dirt', true),
+    (g) => g.fillBorder('roughwall'),
+    (g) => g.cullUnconnected('roughwall', g.param1 + 1, g.param2 + 2) > 2 / 9,
+    (g) => exitPath(g, 10, g.w - 10, 2, 0, 0, false, 'dirt'),
+    (g) => g.eliminateDiagonals('roughwall', 'pit', false),
+    (g) => g.specialiseBorders('roughwall'),
+    (g) => g.setFlagOnType('dirt', 65536, 0.25),
+    (g) => O.markFlyableTiles(g, null, 'doorClosed', null),
+  ],
+  Palace1: [
+    clearLists,
+    (g) => g.fillRect('wall', 0, 0, g.w - 1, g.h - 1),
+    (g) => B.createBSPRooms(g, 4, 3, 7, 6, true),
+    (g) => B.delRoomsInArea(g, 0, 11, 12, 21),
+    (g) => B.delRoomsInArea(g, 36, 11, 48, 21),
+    (g) => linkNewRoom(g, new Room(7, 15, 9, 17)),
+    (g) => linkNewRoom(g, new Room(39, 15, 41, 17), 3),
+    (g) => B.getRandomCorridors(g, Math.round(g.rooms.length / 4)),
+    (g) => g.drawRooms('floor', 65536),
+    (g) => g.drawCorridors('floor', true),
+    (g) => B.generateCourtyard(g, 6, 14, 11, 18, 3, 'forcefield', false),
+    (g) => B.generateCourtyard(g, 37, 14, 42, 18, 3, 'forcefield', false),
+    (g) => g.replaceInRect('dirt', 'dirt2', 0, 0, g.w - 1, g.h - 1),
+    (g) => g.replaceInRect('roughwall', 'dirt2', 0, 0, g.w - 1, g.h - 1),
+    (g) => g.eliminateSingleHeightWalls('wall', 'floor'),
+    (g) => g.cullUnconnected('wall') > 0.25,
+    (g) => indoorsEntrance(g, Math.trunc(g.w / 2)),
+    (g) => indoorsExit(g, Math.trunc(g.w / 2)),
+    (g) => Fu.furnishDungeonRooms(g),
+    (g) => Fu.createDungeonDoors(g, 'forcefield'),
+    (g) => O.enforceSolidRegion(g, 'floor', 'dirt', 'wall'),
+    (g) => g.setFlagOnType('dirt2', NO_PACK, 0.5),
+    (g) => g.setFlagOnType('dirt2', 65536, 0.33),
+    (g) => g.specialiseBorders('wall'),
+    (g) => O.markFlyableTiles(g, null, 'forcefield', null),
+  ],
+  Palace2: [
+    clearLists,
+    (g) => g.fillRect('wall', 0, 0, g.w - 1, g.h - 1),
+    (g) => B.createBSPRooms(g, 4, 3, 7, 7, true),
+    (g) => B.getRandomCorridors(g, Math.round(g.rooms.length / 4)),
+    (g) => g.drawRooms('floor', 65536),
+    (g) => g.drawCorridors('floor', true),
+    (g) => g.eliminateSingleHeightWalls('wall', 'floor'),
+    (g) => indoorsEntrance(g, Math.trunc(g.w / 2)),
+    (g) => indoorsExit(g, Math.trunc(g.w / 2)),
+    (g) => Fu.furnishDungeonRooms(g),
+    (g) => Fu.createDungeonDoors(g, 'forcefield'),
+    (g) => O.enforceSolidRegion(g, 'floor', 'dirt', 'wall'),
+    (g) => g.specialiseBorders('wall'),
+    (g) => O.markFlyableTiles(g, null, 'forcefield', null),
+  ],
+  // the final arena: floating floor over the void, the boss's ledge at the top
+  FinalBoss: [
+    (g) => rollingParticles(g, 150, 15, 3, 0, 0, 'pit', 'floor', 'floor'),
+    (g) => g.fillBorder('pit'),
+    (g) => g.fillRect('floor', Math.trunc(g.w / 2) - 3, 4, Math.trunc(g.w / 2) + 3, 5),
+    (g) => g.fillRect('pit', Math.trunc(g.w / 2) - 2, 1, Math.trunc(g.w / 2) + 2, 4),
+    (g) => g.cullUnconnected('pit', Math.trunc(g.w / 2), 5) > 0.25,
+    (g) => entranceExitRoad(g, 8, g.w - 8, false, 'floor'),
+    (g) => M.generatePatches(g, 'floor', 'pit'),
+    (g) => g.specialiseBorders('pit'),
+    (g) => O.markFlyableTiles(g, null, 'doorClosed', 'pit'),
+  ],
   Mountain: [
     clearLists,
     (g) => rollingParticles(g, 130, 25, 3, 0.2, 0.3, 'roughwall', 'dirt2', 'dirt'),

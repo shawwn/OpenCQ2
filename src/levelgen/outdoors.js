@@ -1,6 +1,6 @@
 // Outdoor shaping, as the original's Outdoors helper. Prop kinds are the
 // original's PropType bit masks, passed straight to Gen.addProp.
-import { F } from './core.js';
+import { F, Room } from './core.js';
 
 // The eight neighbours, clockwise from the top left.
 const RING_X = [-1, 0, 1, 1, 1, 0, -1, -1];
@@ -404,4 +404,171 @@ export function markSingleTilesFlyable(g, t) {
   for (let y = 1; y < g.h - 1; y++)
     for (let x = 1; x < g.w - 1; x++)
       if (g.type(x, y) === t && g.type(x - 1, y) !== t && g.type(x + 1, y) !== t && g.type(x, y - 1) !== t && g.type(x, y + 1) !== t) g.setFlag(x, y, F.FLY);
+}
+
+// How far (up to 8) a square of `t` grows from (x, y) toward (dx, dy).
+export function findLargestRectSize(g, x, y, dx, dy, t) {
+  let n = 0;
+  for (; n < 8; n++) {
+    const x0 = x - (dx === -1 ? n : 0), x1 = x + (dx === 1 ? n : 0);
+    const y0 = y - (dy === -1 ? n : 0), y1 = y + (dy === 1 ? n : 0);
+    if (!g.testRectType(t, x0, y0, x1, y1)) break;
+  }
+  return n;
+}
+
+// City blocks: from random spots of `lotT` beside the street (`streetT`), a
+// building 4 to 6 tiles a side grows into a corner with room for it (but none
+// where a corner has only 2 or 3 tiles of space), sometimes shrunk by one
+// and nudged. Each becomes a room with floor inside and walls round it.
+export function tryAddingCityBuildings(g, lotT, streetT) {
+  const R = g.R;
+  const T = (x, y) => g.type(x, y);
+  const cx = [], cy = [];
+  for (let y = 1; y < g.h - 1; y++)
+    // as the original, the column advances before it is tested
+    for (let x = 1; x < g.w - 1; ) {
+      x++;
+      if (T(x, y) === lotT && (T(x - 1, y) === streetT || T(x + 1, y) === streetT || T(x, y - 1) === streetT || T(x, y + 1) === streetT)) {
+        cx.push(x);
+        cy.push(y);
+      }
+    }
+  while (cx.length) {
+    const k = Math.trunc(R.float() * cx.length);
+    let x = cx[k], y = cy[k];
+    cx.splice(k, 1);
+    cy.splice(k, 1);
+    const ul = findLargestRectSize(g, x, y, -1, -1, lotT), ur = findLargestRectSize(g, x, y, 1, -1, lotT);
+    const dl = findLargestRectSize(g, x, y, -1, 1, lotT), dr = findLargestRectSize(g, x, y, 1, 1, lotT);
+    const tight = (n) => n >= 2 && n <= 3;
+    if (tight(ul) || tight(ur) || tight(dl) || tight(dr)) continue;
+    let dx = -1, dy = -1, n = 0;
+    if (ul >= 4) n++;
+    if (ur >= 4 && R.float() < 1 / ++n) [dx, dy] = [1, -1];
+    if (dl >= 4 && R.float() < 1 / ++n) [dx, dy] = [-1, 1];
+    if (dr >= 4 && R.float() < 1 / ++n) [dx, dy] = [1, 1];
+    if (n === 0) continue;
+    // grow a side at a time while the block stays clear, up to 6
+    let w = 4, h = 4;
+    for (let tries = 5; w < 6 && h < 6 && tries > 0; tries--) {
+      let nw = w, nh = h;
+      if (R.float() < 0.5) nw++;
+      else nh++;
+      const x0 = Math.min(x, x + dx * (nw - 1)), x1 = Math.max(x, x + dx * (nw - 1));
+      const y0 = Math.min(y, y + dy * (nh - 1)), y1 = Math.max(y, y + dy * (nh - 1));
+      if (g.testRectType(lotT, x0, y0, x1, y1)) [w, h] = [nw, nh];
+    }
+    if (w > 4 && R.float() < 0.25) {
+      if (R.float() < 0.5) x += dx;
+      w--;
+    }
+    if (h > 4 && R.float() < 0.25) {
+      if (R.float() < 0.5) y += dy;
+      h--;
+    }
+    const x0 = Math.min(x, x + dx * (w - 1)), x1 = Math.max(x, x + dx * (w - 1));
+    const y0 = Math.min(y, y + dy * (h - 1)), y1 = Math.max(y, y + dy * (h - 1));
+    g.rooms.push(new Room(x0, y0, x1 + 1, y1 + 1));
+    g.fillRect('floor', x0 + 1, y0 + 1, x1 - 1, y1 - 1);
+    drawBuildingWalls(g, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+  }
+}
+
+// Each city building gets one door (or a pair facing each other) where its
+// wall meets walkable ground outside, picked evenly among the choices, and
+// furniture; one with nowhere to open becomes solid rock.
+export function addCityBuildingDoorsInteriors(g) {
+  const R = g.R;
+  const W = (x, y) => g.has(x, y, F.WALK);
+  for (const r of g.rooms) {
+    let top = -1, bottom = -1, left = -1, right = -1, a = 0, b = 0;
+    for (let x = r.x0 + 1; x < r.x1 - 1; x++) {
+      if (W(x, r.y0 - 1) && R.float() < 1 / ++a) top = x;
+      if (W(x, r.y1) && R.float() < 1 / ++b) bottom = x;
+    }
+    a = b = 0;
+    for (let y = r.y0 + 1; y < r.y1 - 1; y++) {
+      if (W(r.x0 - 1, y) && R.float() < 1 / ++a) left = y;
+      if (W(r.x1, y) && R.float() < 1 / ++b) right = y;
+    }
+    let n = (bottom !== -1) + (top !== -1) + (left !== -1) + (right !== -1);
+    if (n === 0) {
+      g.fillRect('roughwall', r.x0, r.y0, r.x1 - 1, r.y1 - 1);
+      continue;
+    }
+    let dBottom = false, dTop = false, dLeft = false, dRight = false, done = false;
+    if (bottom !== -1 && top !== -1) n++;
+    if (left !== -1 && right !== -1) n++;
+    const take = () => {
+      if (R.float() < 1 / n) return true;
+      n--;
+      return false;
+    };
+    if (bottom !== -1 && top !== -1 && take()) dBottom = dTop = done = true;
+    if (!done && left !== -1 && right !== -1 && take()) dLeft = dRight = done = true;
+    if (!done && bottom !== -1 && take()) dBottom = done = true;
+    if (!done && top !== -1 && take()) dTop = done = true;
+    if (!done && left !== -1 && take()) dLeft = done = true;
+    if (!done && right !== -1) dRight = done = true;
+    if (dBottom) {
+      g.set(bottom, r.y1 - 1, 'doorClosed');
+      g.setSpec(bottom, r.y1 - 1, 'SolidWallD');
+    }
+    if (dTop) {
+      g.set(top, r.y0, 'doorClosed');
+      g.setSpec(top, r.y0, 'SolidWallU');
+    }
+    if (dLeft) {
+      g.set(r.x0, left, 'doorClosed');
+      g.setSpec(r.x0, left, 'SolidWallL');
+    }
+    if (dRight) {
+      g.set(r.x1 - 1, right, 'doorClosed');
+      g.setSpec(r.x1 - 1, right, 'SolidWallR');
+    }
+    g.fillRect('floor', r.x0 + 1, r.y0 + 1, r.x1 - 2, r.y1 - 2);
+    furnishBuilding(g, r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+  }
+}
+
+// A fence may stand on walkable ground with walkable ground (or more fence)
+// above, and must not pinch a diagonal gap shut.
+export function isGoodFenceLocation(g, x, y, fenceT) {
+  const W = (i, j) => g.has(i, j, F.WALK);
+  if (!W(x, y)) return false;
+  if (!W(x, y - 1) && g.type(x, y - 1) !== fenceT) return false;
+  if (W(x - 1, y) && ((W(x, y - 1) && !W(x - 1, y - 1)) || (W(x, y + 1) && !W(x - 1, y + 1)))) return false;
+  if (W(x + 1, y) && ((W(x, y - 1) && !W(x + 1, y - 1)) || (W(x, y + 1) && !W(x + 1, y + 1)))) return false;
+  return true;
+}
+
+// A fence along row y from a random good spot between x0 and x1 (10 tries),
+// running both ways with the odd step up or down, until it can't continue.
+export function addHorizontalFence(g, x0, x1, y, onT, fenceT) {
+  const R = g.R;
+  let x;
+  for (let tries = 0; ; ) {
+    x = Math.trunc(x0 + R.float() * (x1 - x0));
+    if (g.type(x, y) === onT && isGoodFenceLocation(g, x, y, fenceT)) break;
+    if (++tries > 10) return;
+  }
+  g.set(x, y, fenceT);
+  for (const dir of [1, -1]) {
+    let cx = x, cy = y;
+    let run = Math.trunc(1 + R.float() * 2);
+    while (cx >= x0 - 4 && cx < x1 + 4) {
+      cx += dir;
+      if (!isGoodFenceLocation(g, cx, cy, fenceT)) break;
+      g.set(cx, cy, fenceT);
+      if (run <= 0 && R.float() < 0.4) {
+        run = Math.trunc(2 + R.float() * 4);
+        if (R.float() < 0.5 && isGoodFenceLocation(g, cx, cy - 1, fenceT)) cy--;
+        else cy++;
+        if (!isGoodFenceLocation(g, cx, cy, fenceT)) break;
+        g.set(cx, cy, fenceT);
+      }
+      run--;
+    }
+  }
 }

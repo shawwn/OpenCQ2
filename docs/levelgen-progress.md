@@ -45,10 +45,14 @@ spells). Written from scratch to behave the same; no original code is copied.
 - Scripts done: Town, Forest, TownFort, Dungeon, Labyrinth (all of Act 1).
 
 - `src/levelgen/index.js`: turns the generator's output into the game's
-  level map. **Live** for all of Acts 1 and 2; Act 3 still uses `src/mapgen.js`.
+  level map. **Live** for every story level (Acts 1 to 3). `src/mapgen.js` is only a
+  fallback for level types without a script.
 - `src/levelgen/cellular.js`: cellular caves and pits. `bsp.js` also has
   courtyards and main and minor entrances. Act 2 scripts: Mountain,
   MonasteryExt, MonasteryInt, Spiders, Cave1-3, DragonLair.
+- `portal.js`, maze patches, city buildings and doors, fences; Act 3
+  scripts: Outpost, City1, City2, Academy1, Academy2, Wasteland, Palace1,
+  Palace2, FinalBoss.
 - Not yet: the dragon's and final boss's scripted entrances (a dragonling's
   alarm; reaching row 12 of the arena). Until then they wait from the start.
 - `src/populate.js`: the original's population for new-generator levels:
@@ -61,14 +65,10 @@ spells). Written from scratch to behave the same; no original code is copied.
 
 ## Next
 
-1. Helpers: the rest of the outdoor helper (city buildings, fences,
-   removing outside areas), BSP rooms and courtyards, cellular caves and pits, mazes,
-   furniture and doors, portals.
-2. The staged scripts for every level type (Act 1 first: Town, Forest,
-   TownFort, Dungeon, Labyrinth), including the restart-on-failure rule.
-4. Level setup from the generator output: start on the entrance tiles, exit
-   on the stairs row, generator spawns, merchant, special packs, random packs,
-   loot carriers, chests on room tiles with the original spacing, spells.
-5. Draw decorations; swap the new generator in; render every level of every
-   act; run the act bots.
-6. Endless tower mode (chapter 4) on top of the same scripts.
+1. The dragon's and final boss's scripted entrances (GameState.spawnDragon on
+   a dragonling's alarm; spawnFinalBoss at (12, 2) when the player reaches
+   row 12), with their intro effects.
+2. Draw wall and floor decorations (the scripts already place them), and the
+   entrance and exit path sprites at the map edges.
+3. Endless tower mode (chapter 4): the tower variants of the scripts, the
+   Tower helper (placeTowerEntranceExit), tower packs and boss levels.
