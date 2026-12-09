@@ -289,3 +289,119 @@ export function tryAddingTownBuilding(g, x0, x1, y0, y1, farmChance, crops) {
 export function tryAddingTownBuildings(g, x0, x1, y0, y1, n, farmChance, crops) {
   for (let k = 0; k < n; k++) tryAddingTownBuilding(g, x0, x1, y0, y1, farmChance, crops);
 }
+
+// Thins the edges between `solidT` and the ground `openT`: a solid tile with
+// at most one solid neighbour turns to ground, and a ground tile with three
+// or more solid neighbours fills in, each with chance `chance` (and only
+// where something walkable is next to it when `reachable`).
+export function clearAreas(g, solidT, openT, chance, reachable) {
+  const R = g.R;
+  for (let y = 1; y < g.h - 1; y++)
+    for (let x = 1; x < g.w - 1; x++) {
+      const n = (g.type(x - 1, y) === solidT) + (g.type(x + 1, y) === solidT) + (g.type(x, y - 1) === solidT) + (g.type(x, y + 1) === solidT);
+      if (g.type(x, y) === solidT) {
+        if (n <= 1 && R.float() < chance && (!reachable || g.isReachable(x, y))) g.set(x, y, openT);
+      } else if (n >= 3 && R.float() < chance && (!reachable || g.isReachable(x, y))) g.set(x, y, solidT);
+    }
+}
+
+// Squares off `solidT` against `openT`: lone and one-neighbour solid tiles
+// go, two-tile stubs sticking out of an edge go, and ground with three or
+// more solid neighbours fills in. After any change the scan resumes from the
+// row above, as the original, so the result settles.
+export function straightenEdges(g, solidT, openT) {
+  const is = (x, y) => g.type(x, y) === solidT;
+  let y = 1;
+  while (y < g.h - 1) {
+    let x = 1;
+    while (x < g.w - 1) {
+      const n = is(x - 1, y) + is(x + 1, y) + is(x, y - 1) + is(x, y + 1);
+      let changed = false;
+      if (is(x, y)) {
+        if (n <= 1) {
+          g.set(x, y, openT);
+          changed = true;
+        } else if (n === 2) {
+          if (x < g.w - 2 && !is(x - 1, y) && is(x + 1, y) && !is(x + 2, y) && ((!is(x, y - 1) && !is(x + 1, y - 1)) || (!is(x, y + 1) && !is(x + 1, y + 1)))) {
+            g.set(x, y, openT);
+            g.set(x + 1, y, openT);
+            changed = true;
+          }
+          if (y < g.h - 2 && !is(x, y - 1) && is(x, y + 1) && !is(x, y + 2) && ((!is(x - 1, y) && !is(x - 1, y + 1)) || (!is(x + 1, y) && !is(x + 1, y + 1)))) {
+            g.set(x, y, openT);
+            g.set(x, y + 1, openT);
+            changed = true;
+          }
+        }
+      } else if (n >= 3) {
+        g.set(x, y, solidT);
+        changed = true;
+      }
+      if (changed && y > 1) {
+        y--;
+        x = 0;
+      }
+      x++;
+    }
+    y++;
+  }
+}
+
+// Makes `solidT` regions solid: a tile of it that is only one thick in either
+// direction, or that sits in a notch (an inside corner with too few solid
+// tiles in its 3x3 block), becomes `reachT` if something walkable is next to
+// it and `farT` otherwise. Rescans from the row above after a change.
+export function enforceSolidRegion(g, solidT, reachT, farT) {
+  const is = (x, y) => g.type(x, y) === solidT;
+  let y = 1;
+  while (y < g.h - 1) {
+    let x = 1;
+    while (x < g.w - 1) {
+      let thin = false, changed = false;
+      if (is(x, y)) {
+        if ((!is(x - 1, y) && !is(x + 1, y)) || (!is(x, y - 1) && !is(x, y + 1))) thin = true;
+        const ul = is(x - 1, y - 1), u = is(x, y - 1), ur = is(x + 1, y - 1);
+        const l = is(x - 1, y), r = is(x + 1, y);
+        const dl = is(x - 1, y + 1), d = is(x, y + 1), dr = is(x + 1, y + 1);
+        if ((!ul && u && l) || (!ur && u && r) || (!dl && d && l) || (!dr && d && r)) {
+          const count = ul + u + ur + l + 1 + r + dl + d + dr;
+          if (count <= 6) thin = true;
+          else if (count === 7 && ((!ul && !dr) || (!ur && !dl))) thin = true;
+        }
+        if (thin) {
+          const to = g.isReachable(x, y) ? reachT : farT;
+          if (g.type(x, y) !== to) {
+            g.set(x, y, to);
+            changed = true;
+          }
+        }
+      }
+      if (changed && y > 1) {
+        y--;
+        x = 0;
+      }
+      x++;
+    }
+    y++;
+  }
+}
+
+// Marks what fliers can cross: every tile except `skipT` that is walkable,
+// doesn't block sight, or is of type `alsoT`; tiles of `dropT` also let
+// fliers drop down (F.DROP).
+export function markFlyableTiles(g, alsoT, skipT, dropT) {
+  for (let y = 0; y < g.h; y++)
+    for (let x = 0; x < g.w; x++) {
+      const t = g.type(x, y);
+      if (t === skipT) continue;
+      if (g.has(x, y, F.WALK) || !g.has(x, y, F.VIEW) || t === alsoT) g.setFlag(x, y, F.FLY);
+      if (t === dropT) g.setFlag(x, y, F.DROP);
+    }
+}
+
+// Lone tiles of `t` (no neighbour of the same type) can be flown over.
+export function markSingleTilesFlyable(g, t) {
+  for (let y = 1; y < g.h - 1; y++)
+    for (let x = 1; x < g.w - 1; x++)
+      if (g.type(x, y) === t && g.type(x - 1, y) !== t && g.type(x + 1, y) !== t && g.type(x, y - 1) !== t && g.type(x, y + 1) !== t) g.setFlag(x, y, F.FLY);
+}
