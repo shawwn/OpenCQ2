@@ -52,6 +52,10 @@ export class Actor {
       if (it && it.buffs[stat]) v += it.buffs[stat];
     }
     if (this.talentBuffs && this.talentBuffs[stat]) v += this.talentBuffs[stat];
+    if (this.kind === 'dog') {
+      if (stat === 'life') v += this.lifeBuff || 0;
+      else if (stat === 'defense' && Actor.world && Actor.world.player) v += Actor.world.player.buff('dog_defense');
+    }
     // standing in bushes: harder to see, easier to hit
     const w = Actor.world;
     if (w && w.map && (stat === 'defense' || stat === 'stealth') && w.map.get(this.x, this.y) === 'bush') v += stat === 'defense' ? -2 : 2;
@@ -158,42 +162,93 @@ export class Game {
     // a fresh hero starts with every spell ready
     for (const s of p.spells) if (s) s.points = s.required;
     this.player = p;
-    this.dog = this.hasPet(p) ? this.makeDog() : null;
+    this.dog = null;
     this.enterLevel(0);
   }
 
   // Only classes that can command a pet (the Ranger) travel with the dog.
   hasPet(p) {
-    return p.spells.some((s) => s && (s.id === 'ORDER_PET' || s.row.Effect === 'order_pet'));
+    return p.classId === 'RANGER';
   }
 
+  // A new dog at the player's level (the original's CqDog constructor).
   makeDog() {
+    const p = this.player;
     const d = new Actor('dog');
     d.name = 'Dog';
     d.sprite = 'dog';
     d.faction = 'player';
-    d.level = 0;
-    this.setDogLevel(d, this.player.level);
-    d.hp = d.maxHp;
+    d.lifeBuff = (p.talentBuffs && p.talentBuffs.dogLife) || 0;
+    d.hp = d.maxHp = 1;
+    d.dogRage = 0;
+    this.setDogLevel(d, p.level);
+    // the dog's order spell takes the place of its resurrection spell
+    const k = p.spells.findIndex((s) => s && s.id === 'RESURRECT_PET');
+    if (k >= 0) {
+      const order = this.makeSpell('ORDER_PET');
+      order.locked = true;
+      p.spells[k] = order;
+    }
     return d;
   }
 
+  // Brings the dog back: at full health from the spell, or hurt on a new level.
+  resurrectDog(full) {
+    if (this.dog && this.dog.alive) return;
+    const p = this.player;
+    const d = this.makeDog();
+    this.dog = d;
+    this.placeAlly(d);
+    if (!full) d.hp -= Math.floor(0.5 * d.maxHp);
+    if (p.buff('hellhound') > 0) {
+      d.sprite = 'hellhound';
+      const poly = this.makeSpell('POLYSELF');
+      if (poly) d.spells.push(poly);
+    }
+    this.events.push({ type: 'sfx', name: 'dog_bark', vol: 0.6 });
+  }
+
+  // Free spot near the player, two to nine tiles out, like the original.
+  placeAlly(a) {
+    const p = this.player;
+    for (let r = 2; r < 10; r++) {
+      const opts = [];
+      for (let y = p.y - r; y <= p.y + r; y++)
+        for (let x = p.x - r; x <= p.x + r; x++) if (this.map.passable(x, y) && !this.actorAt(x, y) && this.map.get(x, y) !== 'stairs' && this.los(p.x, p.y, x, y)) opts.push([x, y]);
+      if (opts.length) {
+        opts.sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.y) - Math.hypot(b[0] - p.x, b[1] - p.y));
+        [a.x, a.y] = opts[0];
+        return true;
+      }
+    }
+    return this.placeNear(a, p.x, p.y);
+  }
+
+  // Dog stats from the table row at or below the player's level, plus growth beyond it.
   setDogLevel(d, lvl) {
-    const rows = this.db.dogStats.filter((r) => r.Difficulty === this.difficulty);
-    if (!rows.length) return;
-    const max = rows[rows.length - 1];
-    const r = rows.find((x) => x.Level === lvl) || max;
-    const over = Math.max(0, lvl - max.Level);
-    const oldMax = d.maxHp || 0;
-    d.attack = r.Attack + Math.floor(over * 0.5);
-    d.defense = r.Defense + over;
-    d.speed = r.Speed + Math.floor(over * 0.5);
+    let r = null;
+    for (const row of this.db.dogStats) if (row.ID === 'DOG' && row.Difficulty === this.difficulty && row.Level <= lvl && (!r || row.Level > r.Level)) r = row;
+    if (!r) return;
+    d.hp += r.HP - d.maxHp;
+    d.attack = r.Attack;
+    d.defense = r.Defense;
+    d.speed = r.Speed;
     d.intelligence = r.Intelligence;
     d.faith = r.Faith;
-    d.maxHp = r.HP + over * 2;
-    d.damageMin = r.DamageMin + Math.floor(over * 0.5);
-    d.damageMax = r.DamageMax + Math.floor(over * 0.5);
-    if (d.alive) d.hp = Math.min(d.maxHp, d.hp + Math.max(0, d.maxHp - oldMax));
+    d.maxHp = r.HP;
+    d.damageMin = r.DamageMin;
+    d.damageMax = r.DamageMax;
+    if (lvl > r.Level) {
+      const n = lvl - r.Level;
+      d.attack += Math.ceil(0.5 * n);
+      d.defense += n;
+      d.speed += Math.floor(0.5 * n);
+      d.hp += 2 * n;
+      d.maxHp += 2 * n;
+      const a = Math.floor(0.5 * n), b = Math.floor(0.334 * a);
+      d.damageMin += b;
+      d.damageMax += a - b;
+    }
     d.level = lvl;
   }
 
@@ -222,13 +277,11 @@ export class Game {
     for (const s of p.spells) if (s) s.points = Math.max(s.points, 0);
     const lrng = new Rng(seed ^ 0x5bd1e995);
     this.lrng = lrng;
-    if (this.dog) {
-      if (!this.dog.alive) {
-        this.dog.alive = true;
-        this.dog.hp = this.dog.maxHp;
-        this.dog.timers = [];
-      }
-      this.placeNear(this.dog, p.x, p.y);
+    // the dog follows you down; a ranger without one gets a new, wounded dog
+    if (this.dog && this.dog.alive) this.placeAlly(this.dog);
+    else {
+      this.dog = null;
+      if (this.hasPet(p)) this.resurrectDog(false);
     }
     this.populate(row, lrng, isLast);
     this.updateFov();
@@ -658,17 +711,26 @@ export class Game {
   }
 
   pickupHere(explicit) {
-    const p = this.player;
-    const l = this.lootAt(p.x, p.y);
+    const l = this.lootAt(this.player.x, this.player.y);
     if (!l) return;
+    this.pickupLoot(l, explicit);
+  }
+
+  pickupLoot(l, explicit) {
+    const p = this.player;
     if (l.kind === 'gold') {
       p.gold += l.amount;
       this.float(p, '+' + l.amount + 'g', '#ffd84a');
       this.events.push({ type: 'sfx', name: 'equipment_coins' });
       this.removeLoot(l);
     } else if (l.kind === 'health') {
-      const amt = Math.floor(this.orbHeal(l) * (100 + p.buff('healthRecovery')) / 100);
-      this.heal(p, amt);
+      // an orb heals only you; with Dog Link your dog gets twice as much
+      const stack = Math.floor(this.orbHeal(l) * (100 + p.buff('healthRecovery')) / 100);
+      const got = Math.min(stack, p.maxHp - p.hp);
+      p.hp += got;
+      if (got > 0) this.float(p, '+' + got, '#ff4422');
+      this.updateMinHp(p);
+      if (this.dog && this.dog.alive && p.buff('dogLink') > 0) this.dog.hp = Math.min(this.dog.maxHp, this.dog.hp + stack * 2);
       this.events.push({ type: 'sfx', name: 'pickup' });
       this.removeLoot(l);
     } else if (l.kind === 'chest') {
@@ -736,19 +798,86 @@ export class Game {
       if (lootEntry) this.removeLoot(lootEntry);
       return;
     }
-    if (item.kind === 'equip' && !p.equip[item.slot]) {
-      p.equip[item.slot] = item;
-      this.float(p, item.name, '#ffe08a');
-      this.events.push({ type: 'sfx', name: 'itemequipped' });
-      if (lootEntry) this.removeLoot(lootEntry);
-      this.clampHp(p);
-      return;
+    if (item.kind === 'equip') {
+      const s = (id, fb) => this.db.str(id, fb);
+      const autoSell = (note, it = item) => {
+        const gold = this.monetaryValue(it);
+        p.gold += gold;
+        this.msg(note);
+        this.float(p, '+' + gold + 'g', '#ffd84a');
+        this.events.push({ type: 'sfx', name: 'equipment_coins' });
+      };
+      const slot = item.slot;
+      const cur = p.equip[slot];
+      // what this hero refuses to wear is sold on the spot
+      let refuse = null;
+      if (p.buff('refuse_weapon') > 0 && slot === 'WEAPON') refuse = s('NOTIFY_GET_PUGILIST', "I don't need this.");
+      else if (p.buff('refuse_armor') > 0 && (slot === 'ARMOR' || slot === 'HAT')) refuse = s('NOTIFY_GET_PUGILIST2', 'I travel light.');
+      else if (p.buff('carapace') > 0 && ['ARMOR', 'HAT', 'GLOVES', 'SHOES'].includes(slot)) refuse = s('NOTIFY_GET_CARAPACE', "I can't wear this now.");
+      else if (p.buff('consecrate') > 0 && slot === 'WEAPON' && cur) refuse = s('NOTIFY_GET_CONSECRATE1', 'Nothing can replace ') + cur.name + s('NOTIFY_GET_CONSECRATE2', '.');
+      // no better than what you already wear: sold
+      if (!refuse && cur) {
+        if (this.itemsEqual(cur, item)) refuse = cur.name === item.name ? s('NOTIFY_GET_DUPLICATE', 'I already have one just like this.') : s('NOTIFY_GET_EQUAL1', 'My') + ' ' + cur.name + s('NOTIFY_GET_EQUAL2', ' is just as good as this.');
+        else if (this.makesRedundant(cur, item)) refuse = cur.name === item.name ? s('NOTIFY_GET_DUPLICATE', 'I already have one just like this.') : s('NOTIFY_GET_SELLNEW1', 'Ha! Not half as good as my') + ' ' + cur.name + s('NOTIFY_GET_SELLNEW2', '.');
+      }
+      if (refuse) {
+        autoSell(refuse);
+        if (lootEntry) this.removeLoot(lootEntry);
+        return;
+      }
+      if (!cur || this.makesRedundant(item, cur)) {
+        p.equip[slot] = item;
+        this.float(p, item.name, '#ffe08a');
+        this.events.push({ type: 'sfx', name: 'itemequipped' });
+        if (lootEntry) this.removeLoot(lootEntry);
+        if (!cur) this.msg(s('NOTIFY_GET_FIRST', "I've been wanting one of these."));
+        else autoSell(s('NOTIFY_GET_SELLOLD1', 'I will sell my old') + ' ' + cur.name + s('NOTIFY_GET_SELLOLD2', ' now.'), cur);
+        this.clampHp(p);
+        return;
+      }
     }
     if (!lootEntry) {
       lootEntry = { x: p.x, y: p.y, kind: 'item', item };
       this.dropLoot(lootEntry, false);
     }
     this.prompt = { type: 'item', item, loot: lootEntry };
+  }
+
+  // Gear this hero can't use (e.g. a pugilist's sword from an older version) is sold.
+  sellRefusedGear() {
+    const p = this.player;
+    const bad = (slot) => (p.buff('refuse_weapon') > 0 && slot === 'WEAPON') || (p.buff('refuse_armor') > 0 && (slot === 'ARMOR' || slot === 'HAT'));
+    for (const slot of EQUIP_SLOTS) {
+      const it = p.equip[slot];
+      if (it && bad(slot)) {
+        delete p.equip[slot];
+        p.gold += this.monetaryValue(it);
+      }
+    }
+  }
+
+  // The shop marks what this hero can't use (the original's canPlayerUseItem).
+  canUseItem(it) {
+    const p = this.player, s = it.slot;
+    if (s === 'WEAPON' && (p.buff('refuse_weapon') > 0 || p.buff('consecrate') > 0)) return false;
+    if (p.buff('refuse_armor') > 0 && (s === 'ARMOR' || s === 'HAT')) return false;
+    if (p.buff('carapace') > 0 && ['ARMOR', 'HAT', 'GLOVES', 'SHOES'].includes(s)) return false;
+    return true;
+  }
+
+  // Same damage and the same stats.
+  itemsEqual(a, b) {
+    if ((a.dmin || 0) !== (b.dmin || 0) || (a.dmax || 0) !== (b.dmax || 0)) return false;
+    for (const k of new Set([...Object.keys(a.buffs), ...Object.keys(b.buffs)])) if ((a.buffs[k] || 0) !== (b.buffs[k] || 0)) return false;
+    return true;
+  }
+
+  // a is at least as good as b in damage and every stat.
+  makesRedundant(a, b) {
+    if ((b.dmin || 0) + (b.dmax || 0) > (a.dmin || 0) + (a.dmax || 0)) return false;
+    for (const [k, v] of Object.entries(b.buffs)) if (v > (a.buffs[k] || 0)) return false;
+    for (const [k, v] of Object.entries(a.buffs)) if ((b.buffs[k] || 0) > v) return false;
+    return true;
   }
 
   // Resolution of an item prompt from the UI.
@@ -869,7 +998,7 @@ export class Game {
           if (!a.alive) break;
           if (a.has('sleep')) continue;
           if (a.kind === 'dog' && a.has('paralysis')) continue;
-          if (a.kind === 'dog') this.allyTurn(a);
+          if (a.kind === 'dog') this.dogTurn(a);
           else this.mobTurn(a);
           if (!p.alive) break;
         }
@@ -1242,7 +1371,18 @@ export class Game {
       return;
     }
     if (a.kind === 'dog') {
-      this.msg('Your dog has fallen! It will rejoin you on the next level.');
+      this.msg('Your dog has fallen!');
+      // its order spell turns back into resurrection, uncharged
+      const p = this.player;
+      const k = p.spells.findIndex((s) => s && s.id === 'ORDER_PET');
+      if (k >= 0) {
+        const res = this.makeSpell('RESURRECT_PET');
+        res.required = Math.max(1, Math.floor(res.required * (100 / (100 + p.buff('dog_resurrect_speed')))));
+        res.points = 0;
+        res.locked = true;
+        p.spells[k] = res;
+      }
+      this.dog = null;
       return;
     }
     this.float(a, a.name + ' dies', '#ff9a9a');
@@ -1341,27 +1481,36 @@ export class Game {
     return this.factionOf(a) !== this.factionOf(b) || a.has('blind') || a.has('daze');
   }
 
-  closestEnemy(m) {
+  // The original's getClosestEnemy, for monsters, the dog and the player.
+  closestEnemy(a) {
     const p = this.player;
     let best = null, bd = this.map.w;
-    if (m.aware > 0 && this.factionOf(m) !== 'player' && p.alive) {
+    if (a.kind === 'mob' && a.aware > 0 && a.faction !== 'player' && p.alive) {
       best = p;
-      bd = this.distance(m, p) - 2;
+      bd = this.distance(a, p) - 2;
     }
-    const smart = m.intelligence - (m.tier || 0) + (m.isBoss ? 1 : 0) >= 8;
-    const others = [];
-    if (this.dog && this.dog.alive) others.push(this.dog);
-    for (const o of this.mobs) if (o.alive) others.push(o);
-    for (const o of others) {
-      if (o === m || !this.canAttack(m, o) || o.has('invisible')) continue;
-      let d = this.distance(m, o);
-      if (smart && o.kind === 'mob' && o.behaviour === 'Ranged') d -= m.intelligence - 6;
+    const seeInvis = a.isPlayer && p.buff('detectDanger') > 0;
+    const smartVal = a.intelligence - ((a.tier || 0) - (a.isBoss ? 1 : 0));
+    const smart = smartVal >= 8 && !a.isPlayer;
+    for (const o of this.mobs) {
+      if (!o.alive || o === a) continue;
+      const ok = a.isPlayer ? !o.isMerchant && o.faction !== a.faction : this.canAttack(a, o);
+      if (!ok || (o.has('invisible') && !seeInvis)) continue;
+      let x0 = o.x, x1 = o.x, y0 = o.y, y1 = o.y;
+      if (o.sprite === 'dragon_boss') {
+        x0--; x1++; y0--; y1++;
+      } else if (o.isFinal && o.sprite === 'final_boss') {
+        x0 -= 2; x1 += 2; y0--; y1 += 2;
+      }
+      const cx = Math.max(x0, Math.min(a.x, x1)), cy = Math.max(y0, Math.min(a.y, y1));
+      let d = Math.hypot(a.x - cx, a.y - cy);
+      if (smart && o.kind === 'mob' && o.behaviour === 'Ranged') d -= smartVal - 6;
       if (d < bd) {
         bd = d;
         best = o;
       }
     }
-    if (best === p && !this.canAttack(m, p)) return null;
+    if (best === p && a.kind === 'mob' && !this.canAttack(a, p)) return null;
     return best;
   }
 
@@ -1642,41 +1791,147 @@ export class Game {
     return true;
   }
 
-  // The dog: guards the player, fetches health orbs, fights nearby enemies.
-  allyTurn(a) {
+  // ---------- the dog (the original's CqDog.act) ----------
+  dogStep(d, dx, dy) {
+    if (!dx && !dy) return false;
+    const x = d.x + dx, y = d.y + dy;
+    if (!this.map.inb(x, y)) return false;
+    const occ = this.actorAt(x, y);
+    if (occ && occ !== d) {
+      if (occ.isMerchant) {
+        if (occ.sprite === 'dragon_boss' || occ.isFinal) return false;
+        [occ.x, occ.y, d.x, d.y] = [d.x, d.y, x, y];
+        this.dogEat(d);
+        return true;
+      }
+      if (this.canAttack(d, occ)) {
+        if (dx) d.facing = dx;
+        this.dogAttack(d, occ);
+        return true;
+      }
+      return false;
+    }
+    if (!this.map.passable(x, y)) return false;
+    const l = this.lootAt(x, y);
+    if (l && l.kind === 'chest') return false;
+    if (dx) d.facing = dx;
+    d.x = x;
+    d.y = y;
+    this.dogEat(d);
+    return true;
+  }
+
+  // Dog bites can distract: the victim's defense drops for a while.
+  dogAttack(d, t) {
+    const hit = this.attack(d, t);
     const p = this.player;
-    // an order from the player takes priority until it is done
-    if (a.orderTarget && (!a.orderTarget.alive || !this.hostile(a, a.orderTarget))) a.orderTarget = null;
-    if (a.orderTarget) {
-      const t = a.orderTarget;
-      if (Math.abs(t.x - a.x) + Math.abs(t.y - a.y) === 1) return this.attack(a, t);
-      return this.stepToward(a, [t.x, t.y]);
+    const distract = p.buff('dogDistract');
+    if (distract > 0) {
+      const tm = t.timers.find((x) => x.icon === 'dog_distract');
+      if (tm) tm.ticks = tm.total;
+      else if (hit) this.addTimer(t, { name: 'Distracted', ticks: 20, icon: 'dog_distract', isItem: true, buffs: { defense: -(1 + 2 * distract) } });
     }
-    if (a.orderPoint) {
-      if (a.x === a.orderPoint[0] && a.y === a.orderPoint[1]) a.orderPoint = null;
-      else return this.stepToward(a, a.orderPoint);
+    return hit;
+  }
+
+  dogClose(d) {
+    const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => this.map.passable(d.x + dx, d.y + dy) || this.actorAt(d.x + dx, d.y + dy));
+    if (!opts.length) return true;
+    const [dx, dy] = R.pick(opts);
+    return this.dogStep(d, dx, dy);
+  }
+
+  dogTurn(d) {
+    const p = this.player;
+    d.justDidDamage = false;
+    const toPlayer = this.distance(d, p);
+    const seen = (a) => this.visible(a.x, a.y);
+    if (d.orderTarget && (!d.orderTarget.alive || d.orderTarget.totalHp <= 0)) {
+      d.hasTarget = false;
+      d.orderTarget = null;
     }
-    const target = this.nearestEnemy(a, a.kind === 'dog' ? 6 : 8);
-    // a hurt dog with nothing biting it goes for a visible health orb
-    if (a.kind === 'dog' && a.hp < a.maxHp * 0.7 && !(target && this.distance(a, target) < 1.1)) {
-      let orb = null, best = 9;
+    if (!seen(d)) d.hasTarget = false;
+    // ordered to stay
+    if (d.hasTarget && d.orderTarget === d) {
+      const e = this.closestEnemy(d);
+      if (!((e && seen(e)) || toPlayer > 6.5)) {
+        if (R.next() < 0.9) d.facing = -d.facing;
+        return true;
+      }
+      d.hasTarget = false;
+    }
+    const lowLife = d.hp + (d.lifeBuff || 0) < 0.25 * (d.maxHp + (d.lifeBuff || 0));
+    if (lowLife && d.hasTarget && d.orderTarget && d.buff('speed') === 0) d.hasTarget = false;
+    if (d.hasTarget) {
+      d.dogRage = 3;
+      let tx = d.orderPoint ? d.orderPoint[0] : d.x, ty = d.orderPoint ? d.orderPoint[1] : d.y;
+      if (d.orderTarget) {
+        tx = d.orderTarget.x;
+        ty = d.orderTarget.y;
+        if (d.orderTarget.faction === 'monster' && this.tryCastSpells(d, d.orderTarget)) return true;
+      }
+      const step = this.monsterStep(d.x, d.y, tx, ty);
+      if (step && this.dogStep(d, step[0] - d.x, step[1] - d.y)) {
+        if (d.x === tx && d.y === ty) d.hasTarget = false;
+        return true;
+      }
+      return this.dogClose(d);
+    }
+    if (seen(d) && toPlayer < 8) {
+      const pe = this.closestEnemy(p), de = this.closestEnemy(d);
+      if (pe && de) {
+        const dp = this.distance(p, pe), dd = this.distance(d, de);
+        let tgt = null;
+        if (dd < 2.5 && seen(de)) tgt = de;
+        else if ((dp < 2.5 || dp < 2 * dd) && seen(pe)) tgt = pe;
+        else if (seen(de)) tgt = de;
+        if (tgt) {
+          d.dogRage = Math.min((d.dogRage || 0) + 1, 3);
+          if (d.dogRage === 3) {
+            if (tgt.faction === 'monster' && this.tryCastSpells(d, tgt)) return true;
+            const step = this.monsterStep(d.x, d.y, tgt.x, tgt.y);
+            if (step) {
+              let dx = step[0] - d.x, dy = step[1] - d.y;
+              if (lowLife) {
+                const a = this.distance(d, tgt), b = this.distance(p, tgt);
+                if (a < 2.5 && a < b) {
+                  dx = -dx;
+                  dy = -dy;
+                }
+              }
+              if (this.dogStep(d, dx, dy)) return true;
+            }
+          }
+        } else d.dogRage = Math.max((d.dogRage || 0) - 1, 0);
+      } else d.dogRage = 0;
+    }
+    // hurt (or linked to you), it heads for the nearest health orb in view
+    if (seen(d) && (lowLife || p.buff('dogLink') > 0)) {
+      let orb = null, best = this.map.w;
       for (const l of this.loot) {
-        if (l.kind !== 'health' || !this.visible(l.x, l.y)) continue;
-        const d = Math.abs(l.x - a.x) + Math.abs(l.y - a.y);
-        if (d < best) {
-          best = d;
+        if (l.kind !== 'health' || !seen(l)) continue;
+        const m = Math.abs(d.x - l.x) + Math.abs(d.y - l.y);
+        if (m < best) {
+          best = m;
           orb = l;
         }
       }
-      if (orb) return this.stepToward(a, [orb.x, orb.y]);
+      if (orb) {
+        const step = this.monsterStep(d.x, d.y, orb.x, orb.y);
+        if (step && this.dogStep(d, step[0] - d.x, step[1] - d.y)) return true;
+      }
     }
-    if (target && !(target.kind === 'mob' && target.aware <= 0 && this.distance(a, target) > 1.5 && a.kind === 'dog' && this.distance(p, target) > 3)) {
-      if (this.distance(a, target) < 1.1) return this.attack(a, target);
-      if (this.distance(a, p) < 9) return this.stepToward(a, [target.x, target.y]);
+    if (toPlayer < (R.next() < 0.65 ? 1.5 : 2.5)) {
+      if (R.next() < 0.7) return this.dogClose(d);
+      if (R.next() < 0.5) d.facing = -d.facing;
+      return true;
     }
-    if (this.distance(a, p) > 2.5) return this.stepToward(a, [p.x, p.y]);
-    if (R.chance(0.3)) this.stepRandom(a);
+    const step = this.monsterStep(d.x, d.y, p.x, p.y);
+    if (!step) return true;
+    if (!this.dogStep(d, step[0] - d.x, step[1] - d.y)) return this.dogClose(d);
+    return true;
   }
+
 
   canEnter(a, x, y) {
     if (!this.map.passable(x, y)) return false;
@@ -1701,7 +1956,12 @@ export class Game {
   dogEat(d) {
     const l = this.lootAt(d.x, d.y);
     if (!l || l.kind !== 'health') return;
-    this.heal(d, this.orbHeal(l) * 2);
+    if (this.player.buff('dogLink') > 0) {
+      // linked: the orb counts as the player's own pickup
+      this.pickupLoot(l);
+      return;
+    }
+    d.hp = Math.min(d.maxHp, d.hp + this.orbHeal(l) * 2);
     this.removeLoot(l);
     if (this.visible(d.x, d.y)) this.events.push({ type: 'sfx', name: 'pickup' });
   }
@@ -2183,10 +2443,7 @@ export class Game {
     });
     while (p.spells.length < SPELL_SLOTS) p.spells.push(null);
     this.player = p;
-    this.dog = this.hasPet(p) ? this.makeDog() : null;
-    if (this.dog && s.dog) {
-      this.dog.hp = Math.max(1, s.dog.hp);
-    }
+    this.dog = null;
     this.enterLevel(s.levelIndex);
   }
 }

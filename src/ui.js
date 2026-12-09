@@ -220,6 +220,7 @@ export class UI {
         let maxId = 0;
         for (const a of [g.player, g.dog, ...g.mobs]) if (a && a.id > maxId) maxId = a.id;
         bumpActorIds(maxId);
+        g.sellRefusedGear();
       } else g.restore(save);
     } catch (e) {
       console.error(e);
@@ -349,7 +350,7 @@ export class UI {
         h('h2', {}, 'Merchant'),
         h('p', {}, `You have ${p.gold} gold.`),
         ...mer.stock.map((it, k) => h('div', { class: 'shoprow' }, this.itemCard(it, it.kind === 'equip' && p.equip[it.slot] ? 'vs ' + p.equip[it.slot].name : null),
-          h('button', { disabled: p.gold < it.price ? true : null, onclick: () => { g.buy(mer, k); this.closeOverlay(); this.updateHud(); if (g.prompt && g.prompt.type === 'item') this.showItemPrompt(); else this.showShop(mer); } }, `${it.price}g`))),
+          h('button', { disabled: p.gold < it.price ? true : null, style: it.kind === 'equip' && !g.canUseItem(it) ? 'color:#e34e4e' : null, onclick: () => { g.buy(mer, k); this.closeOverlay(); this.updateHud(); if (g.prompt && g.prompt.type === 'item') this.showItemPrompt(); else this.showShop(mer); } }, `${it.price}g`))),
         mer.stock.length ? null : h('p', {}, 'Sold out.'),
         h('button', { onclick: () => { g.prompt = null; this.closeOverlay(); } }, 'Leave'),
       );

@@ -447,12 +447,13 @@ export function installSpells(Game) {
         if (this.dog && this.dog.alive) {
           this.dog.orderTarget = target;
           this.dog.orderPoint = null;
+          this.dog.hasTarget = !!target;
           this.events.push({ type: 'sfx', name: 'dog_bark' });
           this.addTimer(this.dog, { name: S.name, ticks: S.duration, buffs: { speed: 3 }, isItem: !S.isSpell });
         }
         break;
       case 'resurrect_pet':
-        if (this.dog && !this.dog.alive) this.resurrectDog(true);
+        if (!this.dog || !this.dog.alive) this.resurrectDog(true);
         break;
       case 'sweep': {
         let hits = 0;
@@ -702,6 +703,7 @@ export function installSpells(Game) {
       if (this.dog && this.dog.alive) {
         this.dog.orderTarget = null;
         this.dog.orderPoint = [x, y];
+        this.dog.hasTarget = true;
         this.events.push({ type: 'sfx', name: 'dog_bark' });
         this.addTimer(this.dog, { name: S.name, ticks: duration, buffs: { speed: 3 }, isItem: !S.isSpell });
       }
@@ -1562,17 +1564,6 @@ export function installSpells(Game) {
 
   P.breakWindrunner = function (_a) {};
   P.activateWindrunner = function (_a) {};
-
-  P.resurrectDog = function (full) {
-    const d = this.dog;
-    if (!d || d.alive) return;
-    d.alive = true;
-    d.timers = [];
-    d.hp = d.maxHp;
-    this.placeNear(d, this.player.x, this.player.y);
-    if (!full) d.hp = Math.max(1, d.hp - Math.floor(0.5 * d.maxHp));
-    this.events.push({ type: 'sfx', name: 'dog_bark' });
-  };
 
   P.isPercent = isPercentStat;
   P.isFlag = isFlagStat;

@@ -266,7 +266,7 @@ export class Renderer {
       this.atlas.drawFrame(ctx, 'player', f, dx, dy, T, { flip, alpha: alpha * 0.7, glyph: '@', color: '#9cf' });
     } else if (a.isPlayer) {
       const w = a.equip && a.equip.WEAPON;
-      const f = playerFrame(a.sprite, a.female, a.skin, w ? weaponKindFor(w.sprite) : '');
+      const f = playerFrame(a.sprite, a.female, a.skin, w && !(a.buff('refuse_weapon') > 0) ? weaponKindFor(w.sprite) : '');
       this.atlas.drawFrame(ctx, 'player', f, dx, dy, T, { flip, alpha, glyph: '@', color: '#fff' });
     } else if (a.sprite === 'dragon_boss') {
       this.atlas.drawNamed(ctx, 'dragon', 'dragon_d', dx - T * 1.5, dy - T * 2.5, T * 4, { alpha, glyph: 'D', color: '#f60' });
