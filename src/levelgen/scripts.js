@@ -5,6 +5,8 @@
 import { rollingParticles } from './rolling.js';
 import { entrancePath, exitPath } from './entrance.js';
 import * as O from './outdoors.js';
+import * as B from './bsp.js';
+import * as Fu from './furniture.js';
 
 const clearLists = (g) => {
   g.rooms.length = 0;
@@ -13,6 +15,20 @@ const clearLists = (g) => {
 
 // Story levels only; the endless tower's variants come later.
 export const SCRIPTS = {
+  Dungeon: [
+    clearLists,
+    (g) => g.fillRect('wall', 0, 0, g.w - 1, g.h - 1),
+    (g) => B.createBSPRooms(g, 3, 3, 7, 7, true),
+    (g) => B.getRandomCorridors(g, Math.round(g.rooms.length / 2)),
+    (g) => g.drawRooms('floor', 65536),
+    (g) => g.drawCorridors('floor', true),
+    (g) => g.eliminateSingleHeightWalls('wall', 'floor'),
+    (g) => Fu.furnishDungeonRooms(g),
+    (g) => Fu.createDungeonDoors(g, 'doorClosed'),
+    (g) => g.specialiseBorders('wall'),
+    (g) => g.addDecorations('floor', 'floor', 0.2, false),
+    (g) => O.markFlyableTiles(g, null, 'doorClosed', null),
+  ],
   Town: [
     clearLists,
     (g) => rollingParticles(g, 170, 30, 4, 0.15, 0.3, 'roughwall', 'bush', 'dirt'),
