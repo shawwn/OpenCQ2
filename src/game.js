@@ -709,6 +709,7 @@ export class Game {
     else if (cmd.type === 'use') used = this.playerUse(cmd.slot, cmd.x, cmd.y);
     else if (cmd.type === 'useLoot') used = this.playerUseLoot(cmd.loot, cmd.x, cmd.y);
     else if (cmd.type === 'descend') used = this.tryDescend();
+    else if (cmd.type === 'combine') used = this.combineItems(cmd.a, cmd.b);
     if (used) this.endPlayerTurn();
     return used;
   }
@@ -2700,6 +2701,12 @@ export class Game {
       this.msg('You have no armour to patch.');
       return false;
     }
+    // the Alchemist's Combine opens its screen; the skill is spent on confirming
+    if (S.effect === 'combine_item') {
+      this.events.push({ type: 'sfx', name: 'menuitemmouseover' });
+      this.prompt = { type: 'combine' };
+      return false;
+    }
     const kind = this.srcTargetKind(S);
     if (kind === 'self') return this.activate(p, S);
     if (x == null) return false;
@@ -2750,6 +2757,98 @@ export class Game {
     if (!this.playerActivate(this.srcFromItem(it), x, y)) return false;
     if ((it.count || 1) > 1) it.count--;
     else this.removeLoot(loot);
+    return true;
+  }
+
+  // ---------- the Alchemist's Combine (CqAlchemistCombineDialog) ----------
+  // Whether a belt item may go into a combine slot; `other` is the slot
+  // already filled (the same stack needs two of it).
+  combineEligible(it, other) {
+    if (!it || it.kind !== 'potion') return false;
+    if (it === other && (it.count || 1) <= 1) return false;
+    return (it.row.CraftClass || 0) !== 3;
+  }
+
+  // What two items would make: tier, class, and the chance of success.
+  combineOutcome(a, b) {
+    const ta = a.row.CraftTier || 0, tb = b.row.CraftTier || 0;
+    const tier = Math.floor(Math.min(5, 1.5 + 0.25 * (ta + tb) + 0.5 * Math.max(ta, tb)));
+    const cls = Math.round(Math.max((a.row.CraftClass || 0) % 4, (b.row.CraftClass || 0) % 4));
+    const need = Math.round(-11 + 12 * tier - 3 * (ta + tb) - 2 * Math.max(ta, tb));
+    const d = Math.round(Math.max(-8, Math.min(this.player.stat('intelligence') - need, 7)));
+    const TABLE = [5, 8, 12, 17, 23, 29, 35, 42, 50, 59, 67, 75, 82, 88, 92, 95];
+    let pct = TABLE[d + 8];
+    if (a.id === b.id) pct = Math.round(Math.max(0, pct - 10));
+    else if ((a.row.CraftClass || 0) === (b.row.CraftClass || 0)) pct += 3;
+    pct += this.player.buff('combine_chance');
+    return { tier, cls, pct };
+  }
+
+  // Mixes belt slots a and b. A success makes a random item of that tier and
+  // class (other than the two used), using both; a failure makes junk and
+  // uses up the lesser one. Over 100% can make two.
+  combineItems(sa, sb) {
+    const p = this.player;
+    const A = p.belt[sa], B = p.belt[sb];
+    if (!A || !B || !this.combineEligible(A, null) || !this.combineEligible(B, sa === sb ? A : null)) return false;
+    const spell = p.spells.find((s) => s && s.row.Effect === 'combine_item');
+    const { tier, cls, pct } = this.combineOutcome(A, B);
+    let made = false;
+    let out = 'JUNK_DRY';
+    if (100 * R.next() < pct) {
+      let n = 0;
+      for (const r of this.db.potions) {
+        if (r.CraftTier !== tier || r.CraftClass !== cls) continue;
+        if (r.ID === A.id || r.ID === B.id) {
+          if (n === 0) {
+            out = r.ID;
+            made = true;
+          }
+        } else {
+          if (R.next() >= n / (n + 1)) {
+            out = r.ID;
+            made = true;
+          }
+          n++;
+        }
+      }
+      this.events.push({ type: 'sfx', name: 'spellcast' });
+    } else {
+      out = cls === 2 ? 'JUNK_WET' : 'JUNK_DRY';
+      if ((A.row.CraftTier || 0) === 0 || (B.row.CraftTier || 0) === 0) out = '';
+      this.events.push({ type: 'sfx', name: 'spellcastnegative' });
+    }
+    const use = (slot) => {
+      const it = p.belt[slot];
+      it.count = (it.count || 1) - 1;
+      if (it.count <= 0) p.belt[slot] = null;
+    };
+    const ta = A.row.CraftTier || 0, tb = B.row.CraftTier || 0;
+    if (made) {
+      use(sa);
+      use(sb);
+    } else if (ta < tb || (ta === tb && R.next() < 0.5)) use(sa);
+    else use(sb);
+    let result = null;
+    if (out) {
+      const under = () => {
+        const l = this.lootAt(p.x, p.y);
+        if (!l) return;
+        const spot = this.findLootSpot(p.x, p.y);
+        if (spot) [l.x, l.y] = spot;
+      };
+      under();
+      if (pct > 100 && 100 + 100 * R.next() < pct) {
+        const extra = this.makeItem(out);
+        if (extra) this.loot.push({ x: p.x, y: p.y, kind: 'item', item: extra });
+        under();
+      }
+      result = this.makeItem(out);
+      if (result) this.loot.push({ x: p.x, y: p.y, kind: 'item', item: result });
+    }
+    this.combineResult = { made, name: result ? result.name : '', sprite: result ? result.sprite : '' };
+    if (spell) this.exhaustSpell(p, spell);
+    this.pickupHere(false);
     return true;
   }
 

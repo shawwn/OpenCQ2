@@ -405,6 +405,67 @@ export class UI {
     this.openOverlay(box, false);
   }
 
+  // The Alchemist's combine screen (CqAlchemistCombineDialog): pick two belt
+  // items, see what they will make and the chance, then "Do it!".
+  showCombine() {
+    const g = this.game, db = this.db;
+    const str = (k, fb) => db.str(k, fb);
+    const typeStr = (tier, cls) => {
+      const c = cls % 4;
+      if (c === 3) return str('ALCHEMIST_COMBINE_USELESS', 'Unuseable');
+      return str('ALCHEMIST_COMBINE_TIER', 'Tier') + ' ' + tier + ' (' + str(['ALCHEMIST_COMBINE_DRY', 'ALCHEMIST_COMBINE_PAPER', 'ALCHEMIST_COMBINE_WET'][c], ['Dry', 'Paper', 'Wet'][c]) + ')';
+    };
+    const pick = [null, null];
+    let intro = str('ALCHEMIST_COMBINE_INTRO' + (1 + Math.floor(Math.random() * 3)), 'What should I combine?');
+    const close = () => {
+      g.prompt = null;
+      this.closeOverlay();
+      this.updateHud();
+    };
+    const render = () => {
+      const p = g.player;
+      const items = pick.map((k) => (k == null ? null : p.belt[k]));
+      const both = items[0] && items[1];
+      const out = both ? g.combineOutcome(items[0], items[1]) : null;
+      const slot = (n) => {
+        const it = items[n];
+        return h('button', { class: 'slot item combine-slot', onclick: () => { pick[n] = null; render(); } },
+          it ? h('img', { src: this.atlas.iconUrl('items', it.sprite, 32) }) : null,
+          h('small', {}, it ? typeStr(it.row.CraftTier || 0, it.row.CraftClass || 0) : ''));
+      };
+      const other = (k) => (pick[0] === k ? p.belt[k] : pick[1] === k ? p.belt[k] : null);
+      const box = h('div', { class: 'panel prompt combine' },
+        h('h3', {}, str('COMBINE', 'Combine')),
+        h('p', {}, intro),
+        h('div', { class: 'row' }, slot(0), h('span', {}, '+'), slot(1)),
+        out ? h('p', {}, str('ALCHEMIST_COMBINE_RESULT1', 'This will make') + ' ', h('b', { style: 'color:#fde040' }, typeStr(out.tier, out.cls)), h('br'),
+          str('ALCHEMIST_COMBINE_RESULT2', 'Chance of success:') + ' ', h('b', { style: 'color:#fde040' }, out.pct + '%')) : h('p', {}, ''),
+        h('div', { class: 'belt' }, ...p.belt.map((b, k) => {
+          if (!b) return h('div', { class: 'slot empty' });
+          const ok = !both && g.combineEligible(b, other(k));
+          return h('button', { class: 'slot item', disabled: ok ? null : true, style: ok ? null : 'opacity:0.35', onclick: () => {
+            if (pick[0] == null) pick[0] = k;
+            else pick[1] = k;
+            intro = str('ALCHEMIST_COMBINE_CHOSEN' + (1 + Math.floor(Math.random() * 4)), 'There!');
+            this.audio && this.audio.sfx('equipment_armour');
+            render();
+          } }, h('img', { src: this.atlas.iconUrl('items', b.sprite, 32) }), b.count > 1 ? h('small', { class: 'count' }, b.count) : null);
+        })),
+        h('div', { class: 'row' },
+          h('button', { class: 'big', disabled: both ? null : true, onclick: () => {
+            const [a, b] = pick;
+            close();
+            g.combineResult = null;
+            this.doCmd({ type: 'combine', a, b }, false, false, true);
+            const r = g.combineResult;
+            if (r) this.toast(r.name ? r.name : str('ALCHEMIST_COMBINE_FAILED', 'Total Failure'));
+          } }, both ? str('ALCHEMIST_COMBINE_OK', 'Do it!') : str('ALCHEMIST_COMBINE_BLOCKED', 'Hmm...')),
+          h('button', { onclick: close }, 'Cancel')));
+      this.openOverlay(box, false);
+    };
+    render();
+  }
+
   slotName(s) {
     return { WEAPON: 'weapon', ARMOR: 'armour', HAT: 'headgear', GLOVES: 'gloves', SHOES: 'boots', JEWELRY: 'jewellery' }[s] || 'item';
   }
@@ -1177,6 +1238,7 @@ export class UI {
       if (g.prompt.type === 'item') this.showItemPrompt();
       else if (g.prompt.type === 'shop') this.showShop(g.prompt.merchant);
       else if (g.prompt.type === 'spyglass') this.showSpyglass();
+      else if (g.prompt.type === 'combine') this.showCombine();
     }
   }
 
