@@ -7,6 +7,7 @@ import { entrancePath, exitPath } from './entrance.js';
 import * as O from './outdoors.js';
 import * as B from './bsp.js';
 import * as Fu from './furniture.js';
+import * as M from './maze.js';
 
 const clearLists = (g) => {
   g.rooms.length = 0;
@@ -15,6 +16,47 @@ const clearLists = (g) => {
 
 // Story levels only; the endless tower's variants come later.
 export const SCRIPTS = {
+  Labyrinth: [
+    (g) => {
+      clearLists(g);
+      if (g.spawns) g.spawns.length = 0;
+    },
+    (g) => g.fillRect('wall', 0, 0, g.w - 1, g.h - 1),
+    // the boss chamber at the top: a dirt hall with a floor aisle
+    (g) => {
+      g.fillRect('dirt', 20, 2, 26, 6);
+      g.fillRect('floor', 22, 2, 24, 5);
+    },
+    // three piles of gold behind the boss, who waits behind a forcefield
+    (g) => {
+      g.addSpawn(g.R.intRanged(21, 22), 2, 'GOLD', '');
+      g.addSpawn(23, 2, 'GOLD', '');
+      g.addSpawn(g.R.intRanged(24, 25), 2, 'GOLD', '');
+      g.set(23, 3, 'forcefield');
+      g.addSpawn(23, 3, 'C1Boss', '');
+      for (const [x, y] of [[21, 3], [25, 3], [21, 5], [25, 5]]) g.set(x, y, 'wall');
+    },
+    (g) => g.setRectFlag(19, 1, 27, 7, 16777216),
+    // the locked double door into it, and the hall before it
+    (g) => {
+      g.fillRect('doorClosed', 23, 7, 24, 7);
+      g.setSpec(23, 7, 'SinglePathR');
+      g.setSpec(24, 7, 'SinglePathL');
+      g.fillRect('dirt', 23, 8, 24, 8);
+      g.fillRect('floor', 23, 9, 24, 10);
+      g.setRectFlag(22, 8, 25, 8, 16777216);
+    },
+    (g) => M.generateMaze(g, 2, 2, 0.6, 'floor', 'wall'),
+    (g) => M.addSubBossRoom(g, 2, 8, 20, 24, false),
+    (g) => M.addSubBossRoom(g, 28, 8, 46, 24, true),
+    (g) => M.pruneMaze(g, 2, 0.25, 'floor', 'wall'),
+    (g) => g.addEntranceNearestPoint(24, 64),
+    (g) => M.addTreasureRooms(g, 5),
+    (g) => g.specialiseBorders('wall'),
+    (g) => g.addDecorations('floor', 'floor', 0.2, false),
+    (g) => g.addDecorations('dirt', 'floor', 0.1, false),
+    (g) => O.markFlyableTiles(g, null, 'doorClosed', null),
+  ],
   Dungeon: [
     clearLists,
     (g) => g.fillRect('wall', 0, 0, g.w - 1, g.h - 1),

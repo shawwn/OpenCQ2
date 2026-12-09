@@ -35,6 +35,15 @@ spells). Written from scratch to behave the same; no original code is copied.
   Mountain, Palace, Town1, Town2) with the original's slot layout and even
   random pick.
 
+- `src/levelgen/bsp.js`, `furniture.js`: BSP rooms, random rooms, room
+  removal and shrinking, corridor linking until all rooms join; dungeon
+  doors in narrow gaps and room furniture.
+- `src/levelgen/maze.js`: growing-tree maze, dead-end pruning, lieutenant
+  rooms (count then pick evenly, relaxing the rules), treasure nooks.
+- `src/levelgen/setup.js`: start tile (entry tile nearest where you left the
+  last level) and exit (far walkable tile when the script made no stairs).
+- Scripts done: Town, Forest, TownFort, Dungeon, Labyrinth (all of Act 1).
+
 Not wired into the game yet; `src/mapgen.js` is still what runs.
 
 ## Next
