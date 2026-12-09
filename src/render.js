@@ -10,6 +10,8 @@ export class Renderer {
     this.cam = { x: 0, y: 0 };
     this.floats = [];
     this.flashes = new Map();
+    this.disp = new WeakMap();
+    this.bumps = new Map();
     this.shakes = 0;
     this.target = null;
     this.resize();
@@ -49,6 +51,27 @@ export class Renderer {
     this.flashes.set(actor, performance.now());
   }
 
+  bump(a, d) {
+    if (!a || !d) return;
+    this.bumps.set(a, { dx: Math.sign(d.x - a.x), dy: Math.sign(d.y - a.y), t0: performance.now() });
+  }
+
+  // Smoothly interpolated draw position for an actor.
+  posOf(a, dt, snap) {
+    let d = this.disp.get(a);
+    if (!d || snap || Math.abs(d.x - a.x) + Math.abs(d.y - a.y) > 3) {
+      d = { x: a.x, y: a.y };
+      this.disp.set(a, d);
+      return d;
+    }
+    const k = Math.min(1, dt * 16);
+    d.x += (a.x - d.x) * k;
+    d.y += (a.y - d.y) * k;
+    if (Math.abs(d.x - a.x) < 0.01) d.x = a.x;
+    if (Math.abs(d.y - a.y) < 0.01) d.y = a.y;
+    return d;
+  }
+
   draw(game, dt, opts = {}) {
     const ctx = this.ctx;
     const dpr = this.dpr;
@@ -60,12 +83,13 @@ export class Renderer {
     const m = game.map;
     const p = game.player;
     const k = Math.min(1, dt * 12);
+    const pd = this.posOf(p, dt, opts.snap);
     if (opts.snap) {
       this.cam.x = p.x;
       this.cam.y = p.y;
     } else {
-      this.cam.x += (p.x - this.cam.x) * k;
-      this.cam.y += (p.y - this.cam.y) * k;
+      this.cam.x += (pd.x - this.cam.x) * k;
+      this.cam.y += (pd.y - this.cam.y) * k;
     }
     const T = this.T;
     const ox = this.cssW / 2 - this.cam.x * T - T / 2;
@@ -152,7 +176,22 @@ export class Renderer {
     // actors, sorted by row so lower ones overlap upper ones
     const actors = game.allActors().filter((a) => a.isPlayer || m.vis[m.i(a.x, a.y)]);
     actors.sort((a, b) => a.y - b.y);
-    for (const a of actors) this.drawActor(game, a, ox + a.x * T, oy + a.y * T, T);
+    const now = performance.now();
+    for (const a of actors) {
+      const d = a.isPlayer ? pd : this.posOf(a, dt, opts.snap);
+      let bx = 0, by = 0;
+      const b = this.bumps.get(a);
+      if (b) {
+        const t = (now - b.t0) / 160;
+        if (t >= 1) this.bumps.delete(a);
+        else {
+          const s = Math.sin(t * Math.PI) * 0.3;
+          bx = b.dx * s;
+          by = b.dy * s;
+        }
+      }
+      this.drawActor(game, a, ox + (d.x + bx) * T, oy + (d.y + by) * T, T);
+    }
     // floating text
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

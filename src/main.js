@@ -26,7 +26,11 @@ function loaderScreen(error) {
     root.querySelector('.panel').innerHTML = '<h2>Reading your SWF…</h2>';
     try {
       const pack = await readSwf(await f.arrayBuffer());
-      await saveAssets(pack);
+      try {
+        await saveAssets(pack);
+      } catch (e) {
+        console.warn('could not cache assets; you will need to pick the SWF again next time', e);
+      }
       await start(pack);
     } catch (err) {
       console.error(err);

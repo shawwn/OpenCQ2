@@ -321,8 +321,18 @@ export class UI {
         h('button', { onclick: () => { this.audio && this.audio.setSfx(!this.audio.sfxOn); this.showMenu(); } }, `Sound: ${this.audio && this.audio.sfxOn ? 'on' : 'off'}`)),
       h('button', { onclick: () => this.showHelp() }, 'How to play'),
       h('button', { onclick: () => { this.closeOverlay(); this.showTitle(); } }, 'Save and quit to title'),
-      h('button', { class: 'subtle', onclick: () => { if (confirm('Abandon this run?')) { setJson('save', undefined); this.showTitle(); } } }, 'Abandon run'),
+      h('button', { class: 'subtle', onclick: () => this.confirmAbandon() }, 'Abandon run'),
     );
+    this.openOverlay(box);
+  }
+
+  confirmAbandon() {
+    const box = h('div', { class: 'panel' },
+      h('h3', {}, 'Abandon this run?'),
+      h('p', {}, 'Your hero and their items will be lost.'),
+      h('div', { class: 'row' },
+        h('button', { onclick: () => this.showMenu() }, 'Keep playing'),
+        h('button', { class: 'big', onclick: () => { setJson('save', undefined); this.showTitle(); } }, 'Abandon')));
     this.openOverlay(box);
   }
 
@@ -640,8 +650,12 @@ export class UI {
       if (e.type === 'text') this.renderer.addFloat(e.x, e.y, e.text, e.color);
       else if (e.type === 'hit') {
         this.renderer.flash(e.d);
+        this.renderer.bump(e.a, e.d);
         this.sound(e);
-      } else if (e.type === 'miss' || e.type === 'block' || e.type === 'death' || e.type === 'cast' || e.type === 'levelup' || e.type === 'step') this.sound(e);
+      } else if (e.type === 'miss' || e.type === 'block' || e.type === 'death' || e.type === 'cast' || e.type === 'levelup' || e.type === 'step') {
+        if (e.type === 'miss' || e.type === 'block') this.renderer.bump(e.a, e.d);
+        this.sound(e);
+      }
       else if (e.type === 'sfx') this.audio && this.audio.sfx(e.name, e.vol || 1);
       else if (e.type === 'save') setJson('save', e.data);
       else if (e.type === 'newLevel') {

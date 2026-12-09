@@ -579,11 +579,35 @@ export class Game {
     const p = this.player;
     let radius = this.vision + 0.1 * p.buff('vision_boost');
     if (p.has('blind')) radius = 1.5;
+    const roofs = [];
     computeFov(m, p.x, p.y, radius, (x, y) => {
       const k = m.i(x, y);
       m.vis[k] = 1;
       m.seen[k] = 1;
+      if (m.type[k] === 'building') roofs.push(k);
     });
+    // a building is seen whole once any of its walls is in view
+    const done = new Set();
+    for (const start of roofs) {
+      if (done.has(start)) continue;
+      const st = [start];
+      done.add(start);
+      while (st.length) {
+        const c = st.pop();
+        m.vis[c] = 1;
+        m.seen[c] = 1;
+        const cx = c % m.w, cy = (c / m.w) | 0;
+        for (const [dx, dy] of DIRS) {
+          const nx = cx + dx, ny = cy + dy;
+          if (!m.inb(nx, ny)) continue;
+          const nk = m.i(nx, ny);
+          if (!done.has(nk) && m.type[nk] === 'building') {
+            done.add(nk);
+            st.push(nk);
+          }
+        }
+      }
+    }
   }
 
   // ---------- messaging ----------
