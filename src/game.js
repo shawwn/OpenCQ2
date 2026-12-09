@@ -654,7 +654,7 @@ export class Game {
     if (!(dmg > 0) || !(a.isPlayer || this.visible(a.x, a.y))) return;
     const color = opts.kind === 'poison' ? '#28a921' : opts.kind === 'thorns' ? '#00ffff' : opts.crit && src && src.isPlayer ? '#ffe140' : '#ff2222';
     const big = opts.big != null ? opts.big : !!(opts.crit || opts.sneak || opts.spell || opts.self);
-    this.events.push({ type: 'text', x: a.x, y: a.y, text: String(dmg), color, dmg: big ? 'big' : 'small' });
+    this.events.push({ type: 'text', x: a.x, y: a.y, text: (opts.crit ? 'crit ' : '') + dmg, color, dmg: big ? 'big' : 'small' });
   }
   float(a, text, color = '#fff') {
     if (a.isPlayer || this.visible(a.x, a.y)) this.events.push({ type: 'text', x: a.x, y: a.y, text, color });
