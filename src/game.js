@@ -1515,6 +1515,7 @@ export class Game {
   // feeds enrage, and shortens sleep.
   injure(src, a, dmg, ongoing) {
     if (a.isPlayer) this.events.push({ type: 'playerInjured' });
+    if (a.sprite !== 'final_boss' && (a.isPlayer || this.visible(a.x, a.y))) this.events.push({ type: 'injured', a });
     if (src && src.isPlayer) this.breakCharm(a);
     // hurting a merchant (you or your allies) turns them against you
     if (a.isMerchant && !ongoing && src && this.factionOf(src) === 'player' && !a.hostileMerchant) this.makeHostile(a, false);
@@ -1551,7 +1552,7 @@ export class Game {
 
   kill(src, a) {
     a.alive = false;
-    this.events.push({ type: 'death', a });
+    this.events.push({ type: 'death', a, loot: !!a.dropsLoot && a.kind === 'mob' });
     if (a.isPlayer) {
       this.events.push({ type: 'playerInjured' });
       this.msg('You have died.');

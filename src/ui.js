@@ -32,7 +32,7 @@ const EFFECT_STATS = new Set(['attack', 'defense', 'speed', 'intelligence', 'fai
 // how the original prints each stat; anything not listed is a plain number
 const STAT_FORMAT = {"invisible": "SINGLE", "invincible": "SINGLE", "spellReflect": "SINGLE", "sleep": "HIDE", "charm": "HIDE", "fear": "HIDE", "paralysis": "HIDE", "blind": "HIDE", "polymorph": "HIDE", "poison": "SINGLE", "fire": "SINGLE", "bleed": "SINGLE", "freeze_time": "SINGLE", "kills_upgrade": "SINGLE", "antivenom": "SINGLE", "flight": "SINGLE", "poisonStrike": "PERCENTAGE", "calm_enemy": "SINGLE", "lifeBoost": "PERCENTAGE", "xp": "PERCENTAGE", "healthRecovery": "PERCENTAGE", "freecast": "PERCENTAGE_COMPOUND", "detectDanger": "HIDE", "frenzyResistFlag": "SINGLE", "frenzyResist": "PERCENTAGE_COMPOUND", "reduceDamage": "PERCENTAGE", "enslave": "HIDE", "permanentAlly": "HIDE", "pickpocket": "HIDE", "flurry": "HIDE", "flurry_effect": "HIDE", "dogLink": "HIDE", "shadowFaster": "PERCENTAGE", "sneak_damage": "PERCENTAGE", "discount": "PERCENTAGE_COMPOUND", "righteous": "HIDE", "criticalHit": "PERCENTAGE", "judgementPower": "PERCENTAGE", "consecrate": "HIDE", "unconsecrate": "HIDE", "orb_drop": "PERCENTAGE", "dodge_reflex": "PERCENTAGE", "uppercut_knockback": "HIDE", "fatality": "HIDE", "daze": "SINGLE", "taunt": "HIDE", "effect_duration": "PERCENTAGE", "sweep_marker": "HIDE", "jobSatisfactionActive": "SINGLE", "magicBurn": "HIDE", "sneakWeapon": "HIDE", "heavyWeapon": "HIDE", "darkRosary": "SINGLE", "vampiric": "SINGLE", "blockAutoHealing": "SINGLE", "shatterRosary": "SINGLE", "timeslip": "PERCENTAGE", "autoCharge": "SINGLE", "polyStrike": "PERCENTAGE", "lifeLeech": "PERCENTAGE", "bleedStrike": "PERCENTAGE", "preventBlock": "SINGLE", "carapace": "HIDE", "magic_cloak": "SINGLE", "windrunning": "SINGLE", "block_sparks": "SINGLE", "wrathsong": "SINGLE", "autocharm": "PERCENTAGE", "charm_protect": "SINGLE", "metabolic": "SINGLE"};
 // events that wait for a projectile to land
-const LANDING = new Set(['text', 'hit', 'miss', 'block', 'death', 'spellBurst', 'sfx', 'playerInjured']);
+const LANDING = new Set(['text', 'injured', 'hit', 'miss', 'block', 'death', 'spellBurst', 'sfx', 'playerInjured']);
 
 export class UI {
   constructor(root, db, atlas, opts = {}) {
@@ -1081,7 +1081,10 @@ export class UI {
         delay = 0;
         continue;
       }
-      if (delay > 0 && e.type === 'death' && e.a) this.renderer.linger(e.a, delay);
+      if (e.type === 'death' && e.a) {
+        if (delay > 0) this.renderer.linger(e.a, delay);
+        this.renderer.die(e.a, e.loot, delay);
+      }
       if (delay > 0 && LANDING.has(e.type)) later(e, delay);
       else this.playEvent(e);
     }
@@ -1093,6 +1096,7 @@ export class UI {
     if (!g) return;
     {
       if (e.type === 'msg') this.addNote(e.text);
+      else if (e.type === 'injured') this.renderer.injure(e.a);
       else if (e.type === 'spellBurst') this.renderer.spellBurst(e.x, e.y, e.s);
       else if (e.type === 'text') this.renderer.addFloat(e.x, e.y, e.text, e.color);
       else if (e.type === 'hit') {

@@ -17,6 +17,7 @@ export class Renderer {
     this.fx = []; // spell burst specks
     this.shots = []; // projectiles in flight
     this.hops = new Map(); // startle hops and dodges
+    this.dying = new Map(); // actors spinning away, as the original's doDeathEffect
     this.lingering = new Map(); // actors killed by something still in flight, until it lands
     this.colorCache = new Map();
     this.shakes = 0;
@@ -237,6 +238,10 @@ export class Renderer {
     // every actor keeps gliding while out of sight, so one that steps into
     // view slides in from the tile it left instead of popping up
     const all = game.allActors();
+    for (const [a, st] of this.dying) {
+      if (performance.now() >= st.t0 + st.dur * 1000) this.dying.delete(a);
+      else if (!all.includes(a) && performance.now() >= st.t0) all.push(a);
+    }
     for (const [a, until] of this.lingering) {
       if (performance.now() >= until) this.lingering.delete(a);
       else if (!all.includes(a)) all.push(a);
@@ -259,7 +264,8 @@ export class Renderer {
         }
       }
       const [hx, hy] = this.hopOffset(a, dt);
-      this.drawActor(game, a, ox + (d.x + bx + hx) * T, oy + (d.y + by + hy) * T, T);
+      if (!a.alive && this.dying.has(a) && now >= this.dying.get(a).t0) this.drawDying(game, a, d, ox, oy, T, now);
+      else this.drawActor(game, a, ox + (d.x + bx + hx) * T, oy + (d.y + by + hy) * T, T);
     }
     this.drawFx(ctx, ox, oy, T, dt);
     // floating text
@@ -404,6 +410,67 @@ export class Renderer {
     s.y0 = s.from.y;
     this.shots.push(s);
   }
+
+  // As the original's doDeathEffect: tinted 0xFF8080, spinning at 200 to 300
+  // degrees a second either way (faster for a monster that carried loot, which
+  // also gives off a grey sparkle) and shrinking to nothing over half a second.
+  die(a, loot, delay = 0) {
+    const mult = loot ? 1.6 : 1;
+    const speed = (200 + 100 * Math.random()) * mult * (Math.random() < 0.5 ? -1 : 1);
+    this.dying.set(a, { t0: performance.now() + delay * 1000, dur: a.isPlayer ? 1 : 0.5, speed });
+    if (loot) setTimeout(() => this.particles(a.x, a.y, 20, 0.2, 'chest'), delay * 1000);
+  }
+  // As the original's injure effect: ten red droplets from whoever is hurt.
+  injure(a) {
+    this.particles(a.x, a.y, 10, 0.2, 'injure');
+  }
+  particles(x, y, n, life, kind) {
+    for (let k = 0; k < n; k++)
+      this.fx.push({ x, y, vx: (Math.random() * 2 - 1) * 100 / 32, vy: (Math.random() * 2 - 1) * 100 / 32, age: 0, life, kind,
+        s0: 1, color: kind === 'injure' ? '#dd1111' : '#e1e1e1' });
+  }
+  drawDying(game, a, d, ox, oy, T, now) {
+    const st = this.dying.get(a);
+    const t = Math.max(0, (now - st.t0) / 1000);
+    const k = Math.min(1, t / st.dur);
+    const size = T * 3;
+    if (!this._dieCanvas) {
+      this._dieCanvas = document.createElement('canvas');
+      this._dieMask = document.createElement('canvas');
+    }
+    const c = this._dieCanvas, m = this._dieMask;
+    if (c.width !== size) c.width = c.height = m.width = m.height = size;
+    const cx = c.getContext('2d'), mx = m.getContext('2d');
+    cx.imageSmoothingEnabled = false;
+    mx.imageSmoothingEnabled = false;
+    cx.clearRect(0, 0, size, size);
+    mx.clearRect(0, 0, size, size);
+    // the sprite alone, then its colour multiplied by 0xFF8080
+    const keep = this.ctx;
+    this.ctx = cx;
+    this.spriteOnly = true;
+    try {
+      this.drawActor(game, a, T, T, T);
+    } finally {
+      this.ctx = keep;
+      this.spriteOnly = false;
+    }
+    mx.drawImage(c, 0, 0);
+    cx.globalCompositeOperation = 'multiply';
+    cx.fillStyle = '#ff8080';
+    cx.fillRect(0, 0, size, size);
+    cx.globalCompositeOperation = 'destination-in';
+    cx.drawImage(m, 0, 0);
+    cx.globalCompositeOperation = 'source-over';
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(ox + (d.x + 0.5) * T, oy + (d.y + 0.5) * T);
+    ctx.rotate((st.speed * t * Math.PI) / 180);
+    ctx.scale(1 - k, 1 - k);
+    ctx.drawImage(c, -size / 2, -size / 2);
+    ctx.restore();
+  }
+
   linger(a, seconds) {
     this.lingering.set(a, performance.now() + seconds * 1000);
   }
@@ -462,6 +529,18 @@ export class Renderer {
       if (k >= 1) continue;
       ctx.globalAlpha = 1 - k;
       ctx.fillStyle = p.color;
+      if (p.kind === 'chest') {
+        const s = (6 / 32) * T;
+        ctx.globalAlpha = (1 - k) * 0.7;
+        ctx.fillRect(ox + (p.x + 0.5) * T - s / 2, oy + (p.y + 0.5) * T - s / 2, s, s);
+        continue;
+      }
+      if (p.kind === 'injure') {
+        ctx.beginPath();
+        ctx.arc(ox + (p.x + 0.5) * T, oy + (p.y + 0.5) * T, (2.5 / 32) * T, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
       const r = (p.s0 * (1 - k) * T) / 16;
       ctx.beginPath();
       ctx.arc(ox + (p.x + 0.5) * T, oy + (p.y + 0.5) * T, Math.max(0.5, r), 0, Math.PI * 2);
@@ -485,10 +564,12 @@ export class Renderer {
       else return;
     } else if (invis) alpha = 0.67;
     // shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.beginPath();
-    ctx.ellipse(dx + T / 2, dy + T * 0.88, T * 0.32, T * 0.1, 0, 0, Math.PI * 2);
-    ctx.fill();
+    if (!this.spriteOnly) {
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(dx + T / 2, dy + T * 0.88, T * 0.32, T * 0.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     const flip = a.facing < 0;
     if (a.polySprite && a.has('polymorph')) {
       this.atlas.drawNamed(ctx, 'monsters', a.polySprite, dx, dy, T, { flip, alpha, color: '#f8f' });
@@ -508,6 +589,7 @@ export class Renderer {
     } else {
       this.atlas.drawNamed(ctx, 'monsters', a.sprite, dx, dy, T, { flip, alpha, color: a.kind === 'dog' ? '#c96' : a.faction === 'player' ? '#8f8' : '#f88' });
     }
+    if (this.spriteOnly) return;
     if (flashing) {
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
       ctx.fillRect(dx + T * 0.15, dy + T * 0.1, T * 0.7, T * 0.8);
