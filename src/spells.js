@@ -513,7 +513,7 @@ export function installSpells(Game) {
         break;
       case 'sweep': {
         let hits = 0;
-        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) if (this.sweepInDirection(user, dx, dy, Math.round((0.75 + 0.75 * Math.random()) * val))) hits++;
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) if (this.sweepInDirection(user, dx, dy, Math.round((0.75 + 0.75 * R.next()) * val))) hits++;
         if (hits > 0) {
           this.events.push({ type: 'sfx', name: 'enemy_hit' });
           this.showBuff(user, hits, 'attack');
@@ -883,7 +883,7 @@ export function installSpells(Game) {
     } else if (cls === 'short_sword' || cls === 'long_sword' || cls === 'axe') {
       this.addTimer(t, { name: S.name, ticks: Math.floor(7.8 * (1 / spd + (0.5 + 0.25 * R.next()) * avg)), buffs: { bleed: -1, speed: -4 }, source: user });
     } else if (cls === 'staff' || cls === 'mace') {
-      this.addTimer(t, { name: S.name, ticks: Math.floor((0.75 + 1.5 * R.next()) * val), buffs: Math.random() < 0.5 ? { daze: 1 } : { sleep: 1 } });
+      this.addTimer(t, { name: S.name, ticks: Math.floor((0.75 + 1.5 * R.next()) * val), buffs: R.next() < 0.5 ? { daze: 1 } : { sleep: 1 } });
       if (t.kind === 'mob') t.skipNextTurn = true;
     } else if (cls === '') {
       this.addTimer(t, { name: S.name, ticks: Math.floor((1 + R.next()) * val), buffs: { speed: -4 } });

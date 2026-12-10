@@ -854,6 +854,17 @@ export class UI {
     return !this.overlay.classList.contains('hidden');
   }
 
+  // the numbers behind a special gear effect, as the game applies it
+  gearFlagNumbers(k) {
+    switch (k) {
+      case 'darkRosary': return 'Drains 1 health on 17% of your turns; at 1 health it shatters instead';
+      case 'magic_cloak': return 'Invisible for about 7 to 10 turns each time';
+      case 'block_sparks': return 'Each spark deals 1-3 damage to a creature near the blow: 67% chance beside it, 50% at 2 tiles, 25% at 3, none farther';
+      case 'wrathsong': return 'Each kill adds +1 damage (stacking) for up to 30 turns; every 2 stacks cost 1 stealth';
+    }
+    return '';
+  }
+
   itemCard(it, compare, worn, explain = false) {
     const lines = [];
     if (it.kind === 'equip') {
@@ -862,10 +873,16 @@ export class UI {
       if (desc) lines.push(h('i', { class: 'desc' }, desc));
       if (it.dmax > 0) lines.push(`Damage ${it.dmin}-${it.dmax}`);
       for (const [k, v] of Object.entries(it.buffs)) {
-        if (k === 'sneakWeapon') lines.push('Light weapon: stronger sneak attacks');
-        else if (k === 'heavyWeapon') lines.push('Heavy weapon: stronger critical hits');
+        // (the attack's multipliers: a sneak attack adds 0.5, or 1.5 with a
+        // light weapon; a critical adds 0.5, or 1 with a heavy one)
+        if (k === 'sneakWeapon') lines.push('Light weapon: sneak attacks deal 2.5× damage instead of 1.5×');
+        else if (k === 'heavyWeapon') lines.push('Heavy weapon: critical hits deal 2× damage instead of 1.5×');
         // a special effect says what it does (descriptions.txt), not just its name
-        else if (isFlagStat(k)) lines.push(this.db.descriptions.get(k) || this.statName(k));
+        else if (isFlagStat(k)) {
+          lines.push(this.db.descriptions.get(k) || this.statName(k));
+          const n = this.gearFlagNumbers(k);
+          if (n) lines.push(h('span', { class: 'effect' }, n));
+        }
         else lines.push(`${v > 0 ? '+' : ''}${v}${isPercentStat(k) ? '%' : ''} ${this.statName(k)}`);
         // inspecting: what the stat does (descriptions.txt)
         const sd = explain && k !== 'sneakWeapon' && k !== 'heavyWeapon' && !isFlagStat(k) && this.db.descriptions.get(k);
@@ -888,11 +905,7 @@ export class UI {
       const d = this.db.descriptions.get(it.id);
       if (d) lines.push(d);
       if (it.kind === 'potion') lines.push(...this.itemEffectLines(it).map((l) => h('span', { class: 'effect' }, l)));
-      if (it.kind === 'spell') {
-        const r = it.spell.row;
-        lines.push(...this.spellDamageLines(it.id));
-        for (const [b, v] of [[r.Buff1, r.Buff1Val], [r.Buff2, r.Buff2Val], [r.Buff3, r.Buff3Val]]) if (b) lines.push(`${v > 0 ? '+' : ''}${v} ${this.statName(b)}`);
-      }
+      if (it.kind === 'spell') lines.push(...[...this.spellDamageLines(it.id), ...this.spellEffectLines(it.spell)].map((l) => h('span', { class: 'effect' }, l)));
     }
     const sheet = it.kind === 'spell' ? 'spells' : 'items';
     return h('div', { class: 'card' + (it.legendary ? ' legendary' : '') },
@@ -1471,6 +1484,114 @@ export class UI {
     return out;
   }
 
+  // What a skill does, in numbers: its effect, then its stat changes with
+  // how long and on whom. Each as the game applies it (spells.js applyEffect,
+  // which follows the original's CqActor.applyEffect).
+  spellEffectLines(s) {
+    const g = this.game;
+    const p = g.player;
+    const r = s.row;
+    const v = r.EffectVal;
+    const out = [];
+    const turns = (ticks) => {
+      const n = Math.max(1, Math.round(ticks / 6));
+      return `${n} turn${n === 1 ? '' : 's'}`;
+    };
+    const span = (lo, hi) => {
+      const a = Math.max(1, Math.round(lo / 6)), b = Math.max(1, Math.round(hi / 6));
+      return a === b ? turns(lo) : `about ${a} to ${b} turns`;
+    };
+    let ticks = r.Duration > 0 ? Math.floor(r.Duration * g.diff.spellDur) : 0;
+    if ((s.id === 'SHADOW_WALK' || s.id === 'SHADOW_MASTERY') && p.buff('shadowwalk_duration') > 0) ticks = Math.floor((ticks * (100 + p.buff('shadowwalk_duration'))) / 100);
+    const hpMax = p.maxHp + p.buff('life');
+    const w = p.equip && p.equip.WEAPON;
+    switch (r.Effect) {
+      case 'heal':
+        if (r.Target === 5) out.push(`Heals the ally for ${v}% of its health`);
+        else out.push((v >= 100 ? 'Restores all your health' : `Restores ${v}% of your health`) + ` (${Math.ceil((v / 100) * hpMax)} HP)`);
+        break;
+      case 'blink': out.push('Teleports you to a random spot on this level'); break;
+      case 'teleport': out.push(`Teleports you to a spot you can see within ${r.Range} tiles`); break;
+      case 'reveal_map': out.push(`Maps the walls and shows the treasure within ${v} tiles of you`); break;
+      case 'resurrect_pet': out.push('Brings your dog back to life at full health'); break;
+      case 'sweep':
+        out.push(`Stuns each enemy beside you (not diagonally) for ${span(Math.round(0.75 * v), Math.round(1.5 * v))}` + (p.buff('sweep_knockback') > 0 ? ' and knocks it back' : ''));
+        out.push('+1 attack and +1 defense for each enemy stunned, for 10 turns');
+        break;
+      case 'aoe_blind': out.push(`Each enemy within 3 tiles has a ${v}% chance to be blinded for ${span(25, 49)}`); break;
+      case 'wrath_of_god': out.push('Strikes every creature you can see, your allies included'); break;
+      case 'form_wisp': out.push('Summons a Wisp that fights for you until it dies'); break;
+      case 'summon': out.push(`Summons an Elemental that fights for ${turns(v)}`); break;
+      case 'elemental_pact': out.push(`Two Elementals fight for you for ${span(150, 250)} each, at ${v} gold apiece (you have ${p.gold})`); break;
+      case 'craft_item': {
+        const names = g.db.potions.filter((x) => x.Craftable >= 1 && x.Craftable <= v).map((x) => g.db.str(x.ID, prettify(x.ID)));
+        out.push(`Makes one at random, at your feet: ${names.join(', ')}`);
+        break;
+      }
+      case 'combine_item': out.push('Combine shows the chance of success for the two items you pick; it rises with Intelligence'); break;
+      case 'polymorph': out.push(`Turns the target into a random creature for ${span(Math.floor(0.5 * v), v)}`); break;
+      case 'enslave': out.push('A monster below half health becomes your ally for good, healed to full (one at a time)'); break;
+      case 'charge': out.push(`Dashes up to ${r.Range} tiles and strikes the target; the blow can't miss`); break;
+      case 'teleport_away': out.push(`Throws the target up to ${v} tiles away (usually at least ${Math.floor(v / 2)})`); break;
+      case 'judgement': {
+        const jp = p.buff('judgementPower');
+        out.push(`If the target dies while marked, you heal 1` + (jp ? ` + ${jp}% of its health` : '') + ` (marked for ${turns(ticks)})`);
+        break;
+      }
+      case 'alert_all': out.push(`The noise alerts every monster within ${v} tiles, and the recoil pushes you back a step`); break;
+      case 'intimidateNear': out.push(`Every other enemy within ${v} tiles of the target flees in fear for ${span(40, 69)}`); break;
+      case 'strikeAdjacent': out.push('The target strikes everything next to it with critical blows'); break;
+      case 'recruit': out.push('Hires a smart enough monster as your ally for good, for gold'); break;
+      case 'magic_mirror': out.push(`Makes a copy of you at that spot, fighting on your side for ${turns(ticks)}`); break;
+      case 'order_pet': out.push(`Sends your dog after the target with +3 speed for ${turns(ticks)}`); break;
+      case 'uppercut': {
+        const n = 1 + p.buff('uppercut_knockback');
+        out.push(`Strikes with your weapon (can't miss) and knocks the target back ${n} tile${n === 1 ? '' : 's'}`);
+        break;
+      }
+      case 'headbutt': out.push(`A critical blow that can't miss, dazing the target for ${span(Math.floor(0.75 * v), Math.floor(2.25 * v))}`, `10% chance to daze yourself for ${turns(v)}`); break;
+      case 'leech': out.push('Heals you by the damage it deals'); break;
+      case 'dispel': out.push("Ends every magical effect on the target, and drains its Magic skills' charge"); break;
+      case 'lifeswap': out.push("Moves health from the healthier of you two to the other, up to the gap between you (up to 6 over full, for a while)"); break;
+      case 'riposte': {
+        // CqActor riposte: what follows the blow depends on your weapon
+        // (lengths against a speed 10 enemy)
+        const cls = w ? g.weaponClassOf(w) : '';
+        const avg = w ? 0.5 * (w.dmin + w.dmax) : 0;
+        out.push("Strikes back at an adjacent enemy; the blow can't miss");
+        if (cls === 'dagger') {
+          const a = 0.5 * (2.5 + avg);
+          out.push(`Dagger: it bleeds for ${span(Math.floor(6 * (0.1 + 1.5 * a)), Math.floor(6 * (0.1 + 2.5 * a)))}`);
+        } else if (cls === 'short_sword' || cls === 'long_sword' || cls === 'axe') out.push(`Blade: it bleeds and has -4 speed for ${span(Math.floor(7.8 * (0.1 + 0.5 * avg)), Math.floor(7.8 * (0.1 + 0.75 * avg)))}`);
+        else if (cls === 'staff' || cls === 'mace') out.push(`Blunt: it's dazed or put to sleep for ${span(Math.floor(0.75 * v), Math.floor(2.25 * v))}, and loses its next turn`);
+        else if (cls === '') out.push(`Unarmed: you throw it over your shoulder, and it has -4 speed for ${span(v, 2 * v - 1)} and loses its next turn`);
+        break;
+      }
+    }
+    // the stat changes, for how long and on whom
+    const FLAG = {
+      invisible: 'Invisible', charm: 'Fights on your side', sleep: 'Asleep', fear: 'Flees in fear', blind: 'Blinded',
+      taunt: 'Must fight you', flight: 'Flying', daze: 'Dazed', bleed: 'Bleeding', poison: 'Poisoned',
+    };
+    const parts = [];
+    for (const [b, val] of [[r.Buff1, r.Buff1Val], [r.Buff2, r.Buff2Val], [r.Buff3, r.Buff3Val]]) {
+      if (!b) continue;
+      if (FLAG[b]) parts.push(FLAG[b]);
+      else if (b === 'faith_thorns') {
+        const t = g.calcFaithThorns(p);
+        parts.push(t > 0 ? `attackers take ${Math.floor(0.5 * t)}-${Math.ceil(1.5 * t)} damage (from your Faith)` : 'thorns that grow with Faith (none yet: it needs 9 Faith)');
+      } else if (b === 'frenzyResistFlag') {
+        if (p.buff('frenzyResist') > 0) parts.push(`${Math.floor((100 * p.buff('frenzyResist')) / (100 + p.buff('frenzyResist')))}% less damage taken`);
+      } else parts.push(`${val > 0 ? '+' : ''}${val}${isPercentStat(b) ? '%' : ''} ${this.statName(b)}`);
+    }
+    if (parts.length) {
+      const who = r.Target === 0 ? '' : r.Target === 5 ? ' (on the ally)' : ' (on the target)';
+      const area = s.aoe > 0 ? (r.Target === 0 ? `Everyone within ${s.aoe} tiles but you: ` : `Everything within ${s.aoe} tiles of the impact: `) : '';
+      out.push(area + parts.join(', ') + (ticks ? ` for ${turns(ticks)}` : '') + (area ? '' : who));
+    }
+    return out;
+  }
+
   inspectSpell(s, slot = null) {
     const g = this.game;
     const r = s.row;
@@ -1479,9 +1600,8 @@ export class UI {
     lines.push(this.db.str(s.holy && s.unholy ? 'SKILL_DUAL' : s.holy ? 'SKILL_HOLY' : s.unholy ? 'SKILL_MAGICAL' : 'SKILL_PHYSICAL', ''));
     const d = this.db.descriptions.get(s.id);
     if (d) lines.push(d);
-    lines.push(...this.spellDamageLines(s.id));
-    for (const [b, v] of [[r.Buff1, r.Buff1Val], [r.Buff2, r.Buff2Val], [r.Buff3, r.Buff3Val]]) if (b) lines.push(`${v > 0 ? '+' : ''}${v} ${this.statName(b)}`);
-    if (r.Duration > 0) lines.push(`Lasts ${Math.round(Math.floor(r.Duration * g.diff.spellDur) / 6)} turns`);
+    // what it does, in numbers (green)
+    const numbers = [...this.spellDamageLines(s.id), ...this.spellEffectLines(s)];
     const T = r.Target;
     lines.push(T === 0 ? 'Cast on yourself' : T === 2 ? `Target an empty spot within ${r.Range}` : T === 4 ? 'Target an adjacent enemy' : T === 5 ? `Target an ally within ${r.Range}` : `Range ${r.Range}`);
     if (s.magical) lines.push('Magical: can be resisted and dispelled');
@@ -1502,7 +1622,10 @@ export class UI {
       } else lines.push('Not recharging right now');
     }
     const box = h('div', { class: 'panel' },
-      h('div', { class: 'card' }, h('img', { src: this.atlas.iconUrl('spells', s.sprite, 48) }), h('div', {}, h('div', { class: 'name' }, s.name), ...lines.map((l) => h('div', { class: 'line' }, l)))),
+      h('div', { class: 'card' }, h('img', { src: this.atlas.iconUrl('spells', s.sprite, 48) }), h('div', {}, h('div', { class: 'name' }, s.name),
+        ...lines.slice(0, d ? 2 : 1).map((l) => h('div', { class: 'line' }, l)),
+        ...numbers.map((l) => h('div', { class: 'line' }, h('span', { class: 'effect' }, l))),
+        ...lines.slice(d ? 2 : 1).map((l) => h('div', { class: 'line' }, l)))),
       h('div', { class: 'row' },
         h('button', { onclick: () => this.closeOverlay() }, 'Close'),
         slot != null && !s.locked && g.state === 'ready' ? h('button', { onclick: () => { g.dropHere('spell', slot); this.closeOverlay(); this.cancelMode(); this.updateHud(); } }, this.db.str('UI_DROP', 'Drop')) : null));

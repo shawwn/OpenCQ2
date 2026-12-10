@@ -2896,7 +2896,9 @@ export class Game {
     const ai = this.diff.aiLevel;
     // (the original's packless monsters all carry pack ID -1, so on Hard one
     // that spots you treats every other packless monster, and merchant, as its
-    // pack; an accident we don't copy: see docs/todo.md)
+    // pack, wherever they are. Ours instead: on Hard a packless monster's
+    // alarm spreads to monsters near it, and on from them: see cascadeAlarm)
+    if (m.packId == null && ai > 1) this.cascadeAlarm(m, target);
     if (m.packId == null && ai <= 1) return;
     for (const o of this.mobs) {
       if (o === m || !o.alive || o.kind !== 'mob') continue;
@@ -2912,6 +2914,34 @@ export class Game {
         o.neverSeen = false;
       }
       this.alert(o, target, false);
+    }
+  }
+
+  // Ours (see docs/todo.md): a packless monster that spots you on Hard has a
+  // 70% chance (the original's Hard pack chance) to alert each monster within
+  // 6 tiles of it, and each one alerted passes it on the same way, the news of
+  // where you were growing staler (3 turns) with each step. Merchants and
+  // allies aren't told; a boss that hasn't appeared yet stays put.
+  cascadeAlarm(m, target) {
+    const told = new Set([m]);
+    const queue = [m];
+    while (queue.length) {
+      const src = queue.shift();
+      for (const o of this.mobs) {
+        if (told.has(o) || !o.alive || o.kind !== 'mob' || o.isMerchant || o.faction !== 'monster') continue;
+        if (this.distance(src, o) > 6) continue;
+        if (o.behaviour === 'Boss' && o.neverSeen) continue;
+        if (R.next() >= 0.7) continue;
+        told.add(o);
+        if ((o.lastSawTimer || 0) < src.lastSawTimer) {
+          o.lastSawActor = src.lastSawActor;
+          o.lastSaw = src.lastSaw ? src.lastSaw.slice() : null;
+          o.lastSawTimer = src.lastSawTimer - 3;
+          o.neverSeen = false;
+        }
+        this.alert(o, target, false);
+        queue.push(o);
+      }
     }
   }
 
