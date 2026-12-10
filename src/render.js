@@ -553,6 +553,7 @@ export class Renderer {
     if (this.title) {
       this.title.t += dt;
       const t = this.title.t;
+      this.titleBox = null;
       if (t > 3) this.title = null;
       else if (t >= 0) {
         ctx.globalAlpha = Math.min(1, t * 3, (3 - t) * 2);
@@ -562,6 +563,9 @@ export class Renderer {
         // below the notice column when that reaches this far down
         const ty = Math.max(this.cssH * 0.3, this.noticeBottom ? this.noticeBottom + 34 : 0);
         ctx.strokeText(this.title.text, this.cssW / 2, ty);
+        // where it sits, so the message log can keep clear of it
+        const tw = ctx.measureText(this.title.text).width;
+        this.titleBox = { left: this.cssW / 2 - tw / 2, right: this.cssW / 2 + tw / 2, top: ty - 30, bottom: ty + (this.title.sub ? 36 : 8) };
         ctx.fillStyle = '#f2d28a';
         ctx.fillText(this.title.text, this.cssW / 2, ty);
         if (this.title.sub) {
@@ -580,6 +584,7 @@ export class Renderer {
       const b = this.bossName;
       b.t += dt;
       const a = b.t < b.hold ? 1 : 1 - (b.t - b.hold) / 0.5;
+      this.bossBox = null;
       if (a <= 0) this.bossName = null;
       else {
         ctx.globalAlpha = a;
@@ -589,6 +594,8 @@ export class Renderer {
         ctx.strokeStyle = '#000';
         const ty = Math.max(this.cssH * 0.28, this.noticeBottom ? this.noticeBottom + 42 : 0);
         ctx.strokeText(b.text, this.cssW / 2, ty);
+        const bw = ctx.measureText(b.text).width;
+        this.bossBox = { left: this.cssW / 2 - bw / 2, right: this.cssW / 2 + bw / 2, top: ty - 40, bottom: ty + 10 };
         ctx.fillStyle = '#fff';
         ctx.fillText(b.text, this.cssW / 2, ty);
         ctx.globalAlpha = 1;

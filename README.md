@@ -30,6 +30,10 @@ On iPhone: download the SWF in Safari, then open OpenCQ2 and pick the file from 
 
 Actions are limited to one every 0.3 seconds; a tap made during the cooldown is queued. The arrow pad can be moved to the left or hidden from the menu. The magnifying glass at the top switches to inspect mode: tap anything on the map, or any spell or belt item, to see what it is.
 
+## Changes
+
+CHANGELOG.md lists what changed, newest first; the game shows it under *What's new* on the title screen. docs/todo.md lists what still differs from the original, and docs/worklog.md tells the story of each day's work.
+
 ## What is implemented
 
 - In-browser SWF reader (zlib SWFs), IndexedDB asset cache

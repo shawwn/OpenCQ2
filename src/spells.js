@@ -1272,7 +1272,9 @@ export function installSpells(Game) {
     const xp = user.xp;
     const lv = (2 * Math.log(0.01 * xp + 2)) / Math.log(2) - 1;
     const next = 100 * Math.pow(2, 0.5 * (lv + 2)) - 200;
-    this.gainXp(Math.ceil(next - xp) / (this.diff.xp * ((100 + user.buff('xp')) / 100)));
+    // the gap to the next level, as ordinary XP: the Tower's XP scale and any
+    // XP bonus still apply to it, as the original's gainExperience does
+    this.gainXp(Math.ceil(next - xp));
     const life = user.buff('life');
     if (user.hp + life < 1) user.hp = 1 - life;
   };

@@ -2094,12 +2094,10 @@ export class Game {
     if (def.has('sleep') || def.has('paralysis')) forced = true;
     if (att.has('preventBlock') || def.has('preventBlock')) forced = true;
     let missed = true;
-    const dazedTarget = def.has('sleep') || def.has('blind');
     let dmg = 0;
     if ((forced || sneak || 100 * R.next() < hitChance(atk, dfn)) && !def.has('invincible')) {
       let mult = 1 + att.buff('damageMultiplier');
       const sneakDaze = att.buff('sneak_daze');
-      if (sneak && att.isPlayer && att.classId === 'THIEF') this.ach('ACH_THIEF_SNEAKATTACK');
       if (sneak && !sneakDaze) {
         mult += 0.5;
         if (att.has('sneakWeapon')) mult += 1;
@@ -2180,18 +2178,19 @@ export class Game {
       if (dmg > 0 && def.isPlayer) {
         if (def.hasDodged) dmg = 0;
         else if (100 * R.next() < def.buff('dodge_reflex') + (this.hasSpy(this.spyGroup(att), 'dodge') ? 30 : 0)) {
-          const sides = att.x === def.x ? [[def.x - 1, def.y], [def.x + 1, def.y]] : [[def.x, def.y - 1], [def.x, def.y + 1]];
-          if (R.next() < 0.5) sides.reverse();
+          // a sidestep across the line of the blow: none from a diagonal attacker
+          const sides = att.x === def.x ? [[def.x - 1, def.y], [def.x + 1, def.y]] : att.y === def.y ? [[def.x, def.y - 1], [def.x, def.y + 1]] : [];
+          if (sides.length && R.next() < 0.5) sides.reverse();
           const spot = sides.find(([x, y]) => this.map.passable(x, y) && !this.actorAt(x, y));
           if (spot) {
             [def.x, def.y] = spot;
             def.hasDodged = true;
             dmg = 0;
-            this.float(def, this.db.str('POPUP_DODGE', 'Dodged'), '#9cf');
+            this.float(def, this.db.str('POPUP_DODGE', 'Dodged'), '#fff');
+            this.updateFov();
             if (this.metaRun && ++this.metaRun.dodgeStreak >= 3 && def.classId === 'PUGILIST') this.ach('ACH_PUGILIST_DODGE');
           }
-        }
-        if (dmg > 0 && this.metaRun) this.metaRun.dodgeStreak = 0;
+        } else if (this.metaRun) this.metaRun.dodgeStreak = 0;
         if (dmg >= def.totalHp && def.buff('charm_protect') > 0) {
           dmg = 0;
           this.shatterLoversNecklace(def, att);
@@ -2208,7 +2207,7 @@ export class Game {
             total = def.minHp;
           }
           if (total <= 0 && total + dmg > 1 && sneak) {
-            def.hp = 1 - def.buff('life');
+            def.hp = 1;
             total = 1;
           }
         }
@@ -2246,6 +2245,8 @@ export class Game {
         } else {
           if (att.isPlayer && att.has('wrathsong')) this.wrathsongKill(att);
           if (att.isPlayer) this.metaPlayerKillBlow(def, sneak);
+          // Backstab!: a Thief's kill with a sneak attack
+          if (sneak && att.isPlayer && att.classId === 'THIEF') this.ach('ACH_THIEF_SNEAKATTACK');
           this.kill(att, def);
         }
         const leech = att.buff('lifeLeech');
@@ -2266,7 +2267,8 @@ export class Game {
     if (def.kind === 'mob' && def.alive && this.factionOf(att) === 'player' && def.aware <= 0) this.alert(def, att);
     // a sneak attack, or a blow on a sleeping or blinded monster, knocks loose
     // what it carries (a lieutenant's key, say) (CqActor.attackOther)
-    if (!missed && def.kind === 'mob' && def.alive && (sneak || dazedTarget)) this.forceDropItem(def, false);
+    // (asleep or blind as the blow leaves it: a hit that wakes a sleeper doesn't)
+    if (!missed && def.kind === 'mob' && def.alive && (sneak || def.has('sleep') || def.has('blind'))) this.forceDropItem(def, false);
     if (missed) {
       this.blockSparks(att, def);
       this.events.push({ type: dmg === 0 && !def.has('invincible') ? 'miss' : 'block', a: att, d: def });
@@ -2386,6 +2388,17 @@ export class Game {
       return;
     }
     this.float(a, a.name + ' dies', '#ff9a9a');
+    // Judgement (CqActor.doKill): whoever lands the blow, a marked monster's
+    // death heals you by its mark, up to your full health, and rerolls your
+    // health floor
+    const judged = a.buff('judgement');
+    if (judged > 0 && this.player && this.player.alive) {
+      const p = this.player;
+      p.hp = Math.min(p.hp + judged, p.maxHp);
+      this.float(a, this.db.str('POPUP_JUDGEMENT', 'Judgement'), '#0080ff');
+      this.events.push({ type: 'sfx', name: 'pickup' });
+      this.updateMinHp(p);
+    }
     if (a.isMerchant) {
       this.merchantsKilled = (this.merchantsKilled || 0) + 1;
       if (this.merchantsKilled >= 1) this.ach('ACH_MISC_KILLSCV');

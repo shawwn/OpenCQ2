@@ -95,7 +95,8 @@ export function installEffects(Game) {
   P.blockSparks = function (att, def) {
     const cause = att.buff('block_sparks') > 0 ? att : def.buff('block_sparks') > 0 ? def : null;
     if (!cause) return;
-    for (const m of this.allActors()) {
+    // the level's monsters (and allies) only: never the hero or the dog
+    for (const m of this.mobs) {
       if (m === att || m === def || !m.alive) continue;
       const d = Math.hypot(m.x - def.x, m.y - def.y);
       if (R.next() >= Math.min(0.67, 1 - 0.25 * d)) continue;

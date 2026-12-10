@@ -16,6 +16,10 @@ Where the original's mobile and desktop builds differ (Configuration.shouldUseMo
 - The Hero tab's inspect lens and stat explanations are ours; the original has no drop or unequip for worn gear, so neither do we.
 - Item cards show a few stats the original hides (STAT_FORMAT HIDE), such as the Consecrate marker.
 - Footsteps play at a quarter of the original's volume, by choice.
+- A melee miss floats "Missed" or "Blocked" over the defender. That text is ours: the original shows only the block mark and the block sound for a melee miss, and uses those words for spells and items that fail.
+- Notices and panels: in the original the toaster draws over everything. Ours stacks hints, the banner and toasts in one column and never lets them overlap a panel: during play a toast waits until the open panel closes, and on the menus the panel moves down while a toast shows.
+- The message log trims its oldest lines to stay clear of the top bar, the notices and the level's name, and the level's name waits until Area Cleared has gone. The original clears Area Cleared before the next level begins, so the two never meet there either.
+- An orb's extra healing for your dog (with Dog Link) shows no "Healed" text on the dog, as the original's does.
 
 ## Original bugs we fixed on purpose
 - The dog's tick count (CqLevel.tick): with the Ranger's dog along, once the dog or any monster takes its turn in a world tick, the original recounts the actors as mobs.length + 1 instead of + 2, so the last monster in the level's list sits out the rest of that tick and gets roughly half its turns. We fixed it: every monster gets every tick, dog or no dog.

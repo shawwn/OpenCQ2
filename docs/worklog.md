@@ -67,3 +67,15 @@ Found by comparing each system with the decompiled original, line by line.
 - **Unseen tiles are black.** The original covers every tile you have never seen in solid black, an eighth of a tile past its edge, so light from a seen bush no longer shows the wall behind it. What the screen shows now matches the minimap: the wall appears on both once you step into the bush. The light layer also stops at the map's edge, as the original's does.
 - **Smoke:** eight puffs each time something burns, fifteen as the dragon's fires go out, and seven (40% of the time) as a tile catches. That last one is an original bug we fixed (see docs/todo.md).
 
+## 10 December 2026 (afternoon): new kinds of audit
+
+Systems not yet compared line by line, and new kinds of problem.
+
+- **Combat (CqActor.attackOther), line by line.** The hit, crit and damage spread tables and the damage formula matched. Fixed: a dodge sidesteps only a blow along a row or column; the dodge streak resets only when the dodge roll fails; "Dodged" is white; block sparks strike only the level's monsters; the knocked loose item checks sleep and blindness after the blow; Backstab! needs a sneak attack kill; the instakill guard leaves you at 1 hp as the original.
+- **Kills (CqActor.doKill).** Judgement was missing: a marked monster's death now heals you by its mark and rerolls your health floor.
+- **XP and leveling.** The curve, XP scaling and XP charged spells matched. Renewal now passes the gap through the normal XP gain, as the original, so the Tower's 0.4 scale and XP bonuses apply.
+- **Item generation, prices, stock, potions and the bag.** Enchanting, plus points, weapon damage growth, the stat format sets, shop prices, discounts, merchant stock and gold, potion durations, orb pickup and difficulty values all matched. All 49 special effects of the original's applyEffect exist in ours.
+- **Timers across runs.** Delayed death and victory screens, their stings, delayed music and projectile landings no longer fire after you have left the run or continued. A held direction is let go when the app is hidden or loses focus.
+- **Layout on every screen size.** A new automatic check (tools/test_layout.py, outside the repo) opens every screen at 320x568, 375x667, 390x844, 430x932, landscape 844x390 and 768x1024 and reports buttons off screen, tappable buttons on top of one another, sideways scrolling, and HUD regions running into each other. It found notices drawn over panels, the log running into the top bar on short screens and into the level's name, and the belt too wide for 320 px. All fixed; the check now reports nothing.
+- **A changelog.** CHANGELOG.md, also shown in the game under What's new.
+

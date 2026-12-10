@@ -1,0 +1,36 @@
+# Changelog
+
+What changed in OpenCQ2, newest first. The game shows this under **What's new** on the title screen. Differences from the original that remain, and the original's bugs we fixed on purpose, are listed in docs/todo.md; docs/worklog.md has the fuller story of each day's work.
+
+## 10 December 2026 (afternoon)
+
+- **Combat, checked line by line against the original:** a hero's dodge only sidesteps a blow that comes along a row or column, and the dodge streak resets only when the dodge roll fails. Block sparks strike monsters only, never you or your dog. A sneak attack, or a blow on a sleeping or blinded monster, knocks its item loose only if it is still asleep or blind after the blow. **Backstab!** now needs a Thief to kill with a sneak attack, not just land one.
+- **Judgement works:** killing a marked monster heals you by its mark and rerolls your health floor, as the original.
+- **Renewal** gives the gap to your next level as ordinary XP, so the Tower's lower XP rate and XP bonuses apply to it, as the original.
+- **No more screens appearing late:** the death and victory screens, their stings and delayed music changes are dropped if you have left the run or continued meanwhile. A direction held as you switch apps no longer keeps walking when you come back.
+- **Layout on every screen size,** checked automatically on small and large iPhones, landscape and iPad: panels now sit above notices, and a toast that arrives while a panel is open waits for it to close. On the menus the panel moves down for a toast. The message log stops below the top bar, the notices and the level's name, dropping whole old lines. The belt fits on 320 px wide phones.
+- **What's new** on the title screen shows this changelog.
+
+## 10 December 2026 (morning)
+
+- **Unseen tiles are solid black,** as the original draws them, so the screen and the minimap agree: a wall behind a bush shows on neither until you step into the bush.
+- **Animations from the original:** health orbs and loot fly to where they land, monsters fade in and out of sight, hits tint red and knock the target back, blocks show a mark on the side of the blow, walking bobs, and burning gives off smoke.
+- **Notices never overlap:** hints, the banner and toasts stack in one column; toasts queue one at a time, and only your highest new rank is announced. The level's name waits until Area Cleared has gone.
+- **Music and sound effect volume** sliders in Options.
+- **Gameplay matched to the original:** health orbs fade in about a dozen turns; Easy starts with a free Ankh; doors take half a turn; walking into a wall slides you toward an opening; dazed heroes stumble; only alert monsters open doors; your timers run at the end of a wait; the iOS build's slower monsters and sight; where monster loot lands; civilians leave only coin; the spell pool is rolled once per run.
+- **The original's dog bug fixed on purpose:** with the dog along, the last monster on a level no longer loses half its turns.
+
+## 9 December 2026
+
+- **The original's levels:** a rewritten level generator running the original level scripts for all three acts, the Labyrinth with its keys and lieutenants, and the endless Tower.
+- **Bosses as the original:** Asterion, Xiatol the dragon and Shiurath, with their entrances, camera pans and their own AI.
+- **Meta progression:** achievements, ranks, morale, unlocks, continues and the Ankh, high scores per act and for the Tower, and the score formula.
+- **Look:** the original's lighting with fog over remembered ground, tiles composited with the original's depth images, characters hidden behind tall scenery, floor decorations, damage numbers, glows and bursts.
+- **Perks and traits:** item prefixes, standard enchantments, perk spells, Ghost Run, Transmute, Noncombatant, the Alchemist's combine screen, flight over pits and falling.
+- **Screens:** item details with drop and use, the death and victory screens, Restart and Share, Options, Credits and tutorial hints.
+
+## 8 December 2026
+
+- **A playable game:** the SWF reader, the original's data tables, field of view, combat, monster AI, spells, potions and timed effects, the merchant and shop, the spyglass and the talent inspector.
+- **Saving** after every action, continuing mid level.
+- **Controls:** arrow pad with hold to walk, tap to walk, long press to inspect, a short cooldown with one queued tap.

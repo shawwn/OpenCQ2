@@ -3,6 +3,7 @@ import { Renderer } from './render.js';
 import { bumpActorIds, Game, Actor } from './game.js';
 import { getJson, setJson } from './store.js';
 import { xpForNext, xpForLevel, DIFFICULTY, EQUIP_SLOTS, hitChance as hitChanceUi, critChance, resistChance, effectiveSpeed } from './rules.js';
+import { CHANGELOG } from './changelog.js';
 import { prettify } from './tables.js';
 import { playerFrame } from './sprites.js';
 import { isFlagStat, isPercentStat } from './loot.js';
@@ -86,8 +87,14 @@ export class UI {
     this.bindInput();
     // save right away when the page is hidden or closed
     const flush = () => this.game && this.autosave(true);
-    document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'hidden') return;
+      flush();
+      // a press held as you leave never sees its release: don't walk on alone
+      this.held = null;
+    });
     window.addEventListener('pagehide', flush);
+    window.addEventListener('blur', () => (this.held = null));
     this.last = performance.now();
     requestAnimationFrame((t) => this.frame(t));
   }
@@ -178,6 +185,7 @@ export class UI {
       h('div', { class: 'row center' }, this.moraleBadge(), this.meta.highestRank ? h('span', { class: 'rank-badge' }, `${this.db.str('RANK', 'Rank')}: ${this.db.str('RANK' + this.meta.highestRank, String(this.meta.highestRank))}`) : null),
       h('button', { onclick: () => this.showOptions(() => this.showTitle()) }, this.db.str('MENU_OPTIONS', 'Options')),
       h('button', { onclick: () => this.showHelp() }, 'How to play'),
+      h('button', { onclick: () => this.showChanges() }, "What's new"),
       h('button', { onclick: () => this.showCredits() }, this.db.str('MENU_CREDITS', 'Credits')),
       h('button', { class: 'subtle', onclick: () => this.opts.onResetAssets && this.opts.onResetAssets() }, 'Load a different SWF'),
     );
@@ -246,6 +254,29 @@ export class UI {
   }
 
   // CreditsState: the original's credits, word for word
+  // What's new: CHANGELOG.md, newest first (headings, bullets and bold only)
+  showChanges() {
+    const inline = (t) => t.split(/(\*\*[^*]+\*\*)/).map((part) => (part.startsWith('**') ? h('b', {}, part.slice(2, -2)) : part));
+    const body = [];
+    let list = null;
+    for (const line of CHANGELOG.split('\n')) {
+      if (line.startsWith('# ')) continue;
+      if (line.startsWith('## ')) {
+        list = null;
+        body.push(h('h3', {}, line.slice(3)));
+      } else if (line.startsWith('- ')) {
+        if (!list) body.push((list = h('ul', { class: 'changes' })));
+        list.append(h('li', {}, ...inline(line.slice(2))));
+      } else if (line.trim()) {
+        list = null;
+        body.push(h('p', { class: 'small' }, ...inline(line)));
+      }
+    }
+    const box = h('div', { class: 'panel' }, h('h2', {}, "What's new"), ...body,
+      h('button', { class: 'big', onclick: () => this.showTitle() }, this.db.str('UI_MENU', 'Menu')));
+    this.openOverlay(box, false);
+  }
+
   showCredits() {
     const T = (t) => h('div', { class: 'ctitle' }, t);
     const C = (...names) => h('div', { class: 'cnames' }, ...names.map((n) => h('div', {}, n)));
@@ -544,6 +575,13 @@ export class UI {
   }
 
   nextToast() {
+    // in play, a toast waits while a panel is open and shows once it closes,
+    // rather than slide in behind it
+    if (this.game && this.overlayOpen && this.toastQueue.length) {
+      this.toastBusy = true;
+      setTimeout(() => this.nextToast(), 300);
+      return;
+    }
     const t = this.toastQueue.shift();
     if (!t) {
       this.toastBusy = false;
@@ -567,13 +605,26 @@ export class UI {
     // unlock box) chimes with MenuClear
     const brief = t.kind === 'achievement' ? this.db.descriptions.get(t.id + '_BRF') : null;
     const el = h('div', { class: 'toast gone' }, t.kind === 'achievement' ? h('img', { src: this.achIconUrl(t.sprite) }) : null, h('div', {}, h('div', {}, text), brief ? h('div', { class: 'small' }, brief) : null));
-    this.noticeBox().append(el);
+    const box = this.noticeBox();
+    // on the menus (themselves panels) the toast takes the top of the screen
+    // and the panel moves down out of its way until it has gone
+    const menu = !this.game;
+    if (menu) {
+      box.classList.add('above');
+      Object.assign(box.style, { top: 'calc(8px + var(--safe-top))', left: '50%', maxWidth: '92vw' });
+    }
+    box.append(el);
+    if (menu) requestAnimationFrame(() => {
+      if (el.isConnected && !this.game) this.overlay.style.paddingTop = `${Math.round(el.getBoundingClientRect().bottom + 20)}px`;
+    });
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('gone')));
     if (t.kind !== 'achievement') this.audio && this.audio.sfx('menu_clear', 0.85);
     const end = () => {
       el.classList.add('gone');
+      if (menu) this.overlay.style.paddingTop = '';
       setTimeout(() => {
         el.remove();
+        box.classList.remove('above');
         this.nextToast();
       }, 650);
     };
@@ -1227,11 +1278,14 @@ export class UI {
     const now = performance.now();
     this.notes = (this.notes || []).filter((n) => now - n.t0 < 2000);
     this.logEl.innerHTML = '';
+    this.fitLog();
     for (const n of this.notes) {
       const age = (now - n.t0) / 1000;
       const alpha = age <= 1.5 ? 1 : Math.max(0, 1 - (age - 1.5) / 0.5);
       this.logEl.append(h('div', { style: `opacity:${alpha.toFixed(3)}` }, n.text));
     }
+    // whole lines only: the oldest that don't fit go, rather than half a line
+    while (this.logEl.lastChild && this.logEl.childElementCount > 1 && this.logEl.scrollHeight > (this.logMax || Infinity) + 1) this.logEl.lastChild.remove();
     if (!this.notes.length && this.noteTimer) {
       clearInterval(this.noteTimer);
       this.noteTimer = null;
@@ -1714,7 +1768,8 @@ export class UI {
     if (!g) return;
     const evs = g.events.splice(0);
     let delay = 0; // seconds until the projectile in flight lands
-    const later = (e, d) => setTimeout(() => this.playEvent(e), d * 1000);
+    // a landing waits for its projectile, unless the run has ended meanwhile
+    const later = (e, d) => setTimeout(() => this.game === g && this.playEvent(e), d * 1000);
     for (const e of evs) {
       if (e.type === 'flyStart' || e.type === 'flyBounce') {
         delay += this.renderer.launch(e.a, e.v, e.s, delay);
@@ -1744,7 +1799,7 @@ export class UI {
     if (!g) return;
     {
       if (e.type === 'msg') {
-        if (e.delay) setTimeout(() => this.addNote(e.text), e.delay * 1000);
+        if (e.delay) setTimeout(() => this.game === g && this.addNote(e.text), e.delay * 1000);
         else this.addNote(e.text);
       }
       else if (e.type === 'injured') this.renderer.injure(e.a);
@@ -1785,7 +1840,8 @@ export class UI {
       }
       else if (e.type === 'save') this.autosave(true);
       else if (e.type === 'pan') this.startPan(e);
-      else if (e.type === 'music') setTimeout(() => this.audio && (e.name ? this.audio.playMusic(e.name) : this.audio.stopMusic && this.audio.stopMusic()), (e.delay || 0) * 1000);
+      // (a change of music due later is dropped if you've left the run by then)
+      else if (e.type === 'music') setTimeout(() => this.game === g && this.audio && (e.name ? this.audio.playMusic(e.name) : this.audio.stopMusic && this.audio.stopMusic()), (e.delay || 0) * 1000);
       else if (e.type === 'fadeOut') this.renderer.die(e.a, false, 0);
       else if (e.type === 'newLevel') {
         this.snapCam = true;
@@ -1848,13 +1904,16 @@ export class UI {
     const g = this.game;
     if (g.state === 'dead') {
       this.autoPath = null;
-      this.audio && (this.audio.stopMusic(), setTimeout(() => this.audio.sfx('lose'), 1700));
-      setTimeout(() => this.showDeath(), 600);
+      // the death screen and its sting belong to this death: not if you've
+      // left for the title meanwhile, nor once a continue has you back up
+      const still = () => this.game === g && g.state === 'over' && !g.player.alive;
+      this.audio && (this.audio.stopMusic(), setTimeout(() => still() && this.audio.sfx('lose'), 1700));
+      setTimeout(() => still() && this.showDeath(), 600);
       g.state = 'over';
     } else if (g.state === 'won') {
       this.autoPath = null;
-      this.audio && (this.audio.stopMusic(), setTimeout(() => this.audio.sfx('win', 0.75), 2200));
-      setTimeout(() => this.showVictory(g.chapter), 800);
+      this.audio && (this.audio.stopMusic(), setTimeout(() => this.game === g && this.audio.sfx('win', 0.75), 2200));
+      setTimeout(() => this.game === g && this.showVictory(g.chapter), 800);
       g.state = 'over';
     }
     if (g.turns !== this.savedTurn || g.levelIndex !== this.savedLevel) {
@@ -1986,6 +2045,36 @@ export class UI {
     ctx.fillRect(g.player.x * s, g.player.y * s, s, s);
     const box = h('div', { class: 'panel' }, h('h3', {}, g.levelTitle()), c, h('button', { onclick: () => this.closeOverlay() }, 'Close'));
     this.openOverlay(box);
+  }
+
+  // The message log grows up from above the pad; on a short or narrow screen
+  // a burst of lines stops below the top bar and any notice beside it, the
+  // newest lines kept.
+  fitLog() {
+    const L = this.logEl;
+    if (!L || !L.isConnected) return;
+    L.style.maxWidth = '';
+    const lr = L.getBoundingClientRect();
+    let top = 0;
+    const btns = this.hudTop && this.hudTop.querySelector('.topbtns');
+    if (this.hudTop) for (const el of this.hudTop.children) if (el !== btns) top = Math.max(top, el.getBoundingClientRect().bottom);
+    if (this.notices) for (const el of this.notices.children) {
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.right > lr.left && r.left < lr.right) top = Math.max(top, r.bottom);
+    }
+    // the level's or a boss's name across the middle, while it shows
+    const cv = this.renderer.canvas && this.renderer.canvas.getBoundingClientRect();
+    if (this.renderer.title === null) this.renderer.titleBox = null;
+    if (this.renderer.bossName === null) this.renderer.bossBox = null;
+    for (const b of cv ? [this.renderer.titleBox, this.renderer.bossBox] : []) {
+      if (!b || cv.left + b.right <= lr.left || cv.left + b.left >= lr.right) continue;
+      // above the log's foot it caps the height; level with it (a wide,
+      // short screen), the lines stop short of it instead
+      if (cv.top + b.bottom < lr.bottom - 20) top = Math.max(top, cv.top + b.bottom);
+      else if (cv.top + b.top < lr.bottom) L.style.maxWidth = `${Math.max(80, Math.floor(cv.left + b.left - lr.left - 8))}px`;
+    }
+    this.logMax = Math.max(0, Math.floor(lr.bottom - top - 6));
+    L.style.maxHeight = `${this.logMax}px`;
   }
 
   // The level's name, a boss's name and the Area Cleared lines sit below the
