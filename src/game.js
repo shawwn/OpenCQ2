@@ -244,7 +244,10 @@ export class Game {
     if (p.buff('hellhound') > 0) {
       d.sprite = 'hellhound';
       const poly = this.makeSpell('POLYSELF');
-      if (poly) d.spells.push(poly);
+      if (poly) {
+        poly.intrinsic = true;
+        d.spells.push(poly);
+      }
     }
     this.events.push({ type: 'sfx', name: 'dog_bark', vol: 0.6 });
   }
@@ -350,7 +353,9 @@ export class Game {
     const seed0 = (this.runSeed + index * 7919 + this.chapter * 104729) >>> 0;
     // the original's staged level scripts where they are ported; the start is
     // the entry tile nearest where the player left the last level
-    const lastTile = index > 0 && this.player ? { x: this.player.x, y: this.player.y } : null;
+    // (on the first level the player has no tile yet: the original's -1, -1
+    // makes the entry tile nearest the top left corner the start)
+    const lastTile = index > 0 && this.player && Number.isFinite(this.player.x) ? { x: this.player.x, y: this.player.y } : { x: -1, y: -1 };
     // as the original's goToNextLevel: permanent allies come along, healed in full
     const allies = (this.mobs || []).filter((m) => m.alive && m.has('permanentAlly'));
     for (const m of allies) this.healPct(m, 1);
@@ -372,7 +377,7 @@ export class Game {
       this.bossScriptFlag = false;
       this.inCutscene = false;
       this.bossMusic = null;
-      this.vision = 8.2 * (row.Vision || 65) / 100;
+      this.vision = 8.2 * this.visionMult();
       const p = this.player;
       p.x = map.start[0];
       p.y = map.start[1];
@@ -579,6 +584,8 @@ export class Game {
     m.defense = r.Defense;
     m.spellResist = r.SpellResist;
     m.speed = r.Speed;
+    // the original's mobile build makes every monster a step slower (CqMobFactory)
+    m.speed -= 1;
     if (this.player && this.hasSpy(r.SpyglassGroup || '', 'speed')) m.speed -= 3;
     m.intelligence = r.Intelligence;
     m.faith = r.Faith;
@@ -601,11 +608,16 @@ export class Game {
         continue;
       }
       const sp = this.makeSpell(sid);
-      if (sp) m.spells.push(sp);
+      if (sp) {
+        sp.intrinsic = true;
+        m.spells.push(sp);
+      }
     }
-    if (m.behaviour === 'Trap' || m.behaviour === 'Tentacle') {
+    // traps and tentacles start watching (setAware(false)), unless you calm enemies
+    if ((m.behaviour === 'Trap' || m.behaviour === 'Tentacle') && !(this.player && this.player.buff('calm_enemy') !== 0)) {
       m.aware = m.maxAware;
       m.neverSeen = false;
+      if (this.metaRun) this.metaRun.numEnemiesAlerted++;
     }
     // the tower's tiers: stronger, tougher, harder hitting (CqMobFactory)
     if (tier == null) tier = (this.plotRow && this.plotRow.Tier) || 0;
@@ -2304,7 +2316,9 @@ export class Game {
       this.kills++;
       return;
     }
-    if (a.faction === 'monster' || (src && this.factionOf(src) === 'player')) {
+    // XP for anything not on your side, whoever killed it, save mirror images
+    // (CqActor.doKill); your own allies give none, even by your hand
+    if (a.faction !== 'player' && !a.has('magicMirror')) {
       this.kills++;
       this.killXp(a);
     }
@@ -2552,8 +2566,11 @@ export class Game {
     }
   }
 
+  // the level's sight (CqLevel.visionMultiplier); the mobile build stretches
+  // anything over 40% toward a 65% ceiling
   visionMult() {
-    return (this.plotRow.Vision || 65) / 100;
+    const v = (this.plotRow.Vision || 65) / 100;
+    return v > 0.4 ? Math.min(0.65, v + (v - 0.4) * 0.625) : v;
   }
 
   // What the monster can currently see of its enemies.

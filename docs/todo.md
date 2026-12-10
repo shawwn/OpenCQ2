@@ -2,6 +2,8 @@
 
 Things that differ from the original, found in the audits. Remove an entry once it is done.
 
+Where the original's mobile and desktop builds differ (Configuration.shouldUseMobileUI), we follow the mobile build: level sight stretched toward 65%, every monster one speed slower, the stealth distance of 9, and walking into a friendly merchant to swap places.
+
 ## Meta progression
 - Done: achievements and play stats, challenge ranks, morale, class and trait unlocks, the Alchemist's blood samples, act and Tower unlocks, continue costs, the Tower's squire chest. Achievements, Unlocks and the morale tally are our own layouts.
 - Hardcore mode exists in the original only when the morale system is off, so it does not apply to this edition.

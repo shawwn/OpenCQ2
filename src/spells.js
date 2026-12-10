@@ -19,7 +19,10 @@ export function installSpells(Game) {
   P.srcFromSpell = function (s, owner) {
     const row = s.row;
     const T = row.Target;
-    const playerOwned = owner && (owner.isPlayer || owner.kind === 'dog' || owner.isMerchant);
+    // the difficulty's duration scale is set on the spells the player finds,
+    // buys or learns (CqSpellFactory's flag), not a monster's own, a
+    // polymorph's borrowed ones or the dog's
+    const playerOwned = !!owner && (owner.isPlayer || owner.kind === 'dog') && !s.intrinsic;
     const buffs = [];
     for (const [b, v] of [[row.Buff1, row.Buff1Val], [row.Buff2, row.Buff2Val], [row.Buff3, row.Buff3Val]]) if (b) buffs.push([b, v]);
     return {
@@ -1467,7 +1470,10 @@ export function installSpells(Game) {
     for (const sid of [row.Spell1, row.Spell2, row.Spell3]) {
       if (!sid || sid === 'ALLY') continue;
       const sp = this.makeSpell(sid);
-      if (sp) a.polySpells.push(sp);
+      if (sp) {
+        sp.intrinsic = true;
+        a.polySpells.push(sp);
+      }
     }
     this.addTimer(a, {
       name: this.db.str('TIMER_POLYMORPH', 'Polymorph'), ticks: ticks < 0 ? FOREVER : ticks, magical: true,
