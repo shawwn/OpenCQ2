@@ -9,6 +9,9 @@ import { isFlagStat, isPercentStat } from './loot.js';
 import { scoreOf } from './effects.js';
 import { Meta } from './meta.js';
 
+// continues cost no morale for now (the original charges 2000/3500/5000)
+const FREE_CONTINUES = true;
+
 const $ = (sel, root = document) => root.querySelector(sel);
 const h = (tag, attrs = {}, ...kids) => {
   const el = document.createElement(tag);
@@ -401,7 +404,9 @@ export class UI {
 
   // The game over screen's Continue (the original's ContinueState.continueGame)
   // ContinueState.getContinueCost: by difficulty, half again for each continue
+  // Free for now (FREE_CONTINUES); the original's cost is kept below.
   continueCost(g) {
+    if (FREE_CONTINUES) return 0;
     return Math.floor([2000, 3500, 5000][g.difficulty || 0] * (1 + 0.5 * (g.continueCount || 0)));
   }
 
@@ -831,8 +836,8 @@ export class UI {
     const box = h('div', { class: 'panel' },
       h('h2', {}, 'You have fallen'),
       this.scoreTable(g, false),
-      h('button', { class: 'big', disabled: this.meta.morale < this.continueCost(g), onclick: () => this.doContinue() }, `Continue (${this.continueCost(g)} morale)`),
-      h('p', { class: 'sub' }, `You have ${this.meta.morale} morale. Continuing puts you back at the start of this level with the map forgotten, and costs 10% of your score.`),
+      h('button', { class: 'big', disabled: this.meta.morale < this.continueCost(g), onclick: () => this.doContinue() }, this.continueCost(g) ? `Continue (${this.continueCost(g)} morale)` : 'Continue'),
+      h('p', { class: 'sub' }, (this.continueCost(g) ? `You have ${this.meta.morale} morale. ` : '') + 'Continuing puts you back at the start of this level with the map forgotten, and costs 10% of your score.'),
       this.moraleTable(g, false),
       h('button', { onclick: () => { const at = this.recordHighScore(g, false); setJson('save', undefined); this.showHighScores(at); } }, 'Give up'));
     this.openOverlay(box, false);
