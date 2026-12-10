@@ -855,10 +855,11 @@ export class UI {
       for (const [k, v] of Object.entries(it.buffs)) {
         if (k === 'sneakWeapon') lines.push('Light weapon: stronger sneak attacks');
         else if (k === 'heavyWeapon') lines.push('Heavy weapon: stronger critical hits');
-        else if (isFlagStat(k)) lines.push(this.statName(k));
+        // a special effect says what it does (descriptions.txt), not just its name
+        else if (isFlagStat(k)) lines.push(this.db.descriptions.get(k) || this.statName(k));
         else lines.push(`${v > 0 ? '+' : ''}${v}${isPercentStat(k) ? '%' : ''} ${this.statName(k)}`);
         // inspecting: what the stat does (descriptions.txt)
-        const sd = explain && k !== 'sneakWeapon' && k !== 'heavyWeapon' && this.db.descriptions.get(k);
+        const sd = explain && k !== 'sneakWeapon' && k !== 'heavyWeapon' && !isFlagStat(k) && this.db.descriptions.get(k);
         if (sd) lines.push(h('small', { class: 'statdesc' }, sd));
       }
       // what changes if you swap: green for gains, red for losses
@@ -877,6 +878,7 @@ export class UI {
     } else if (it.kind === 'potion' || it.kind === 'spell') {
       const d = this.db.descriptions.get(it.id);
       if (d) lines.push(d);
+      if (it.kind === 'potion') lines.push(...this.itemEffectLines(it).map((l) => h('span', { class: 'effect' }, l)));
       if (it.kind === 'spell') {
         const r = it.spell.row;
         lines.push(...this.spellDamageLines(it.id));
@@ -887,6 +889,82 @@ export class UI {
     return h('div', { class: 'card' + (it.legendary ? ' legendary' : '') },
       h('img', { src: this.atlas.iconUrl(sheet, it.sprite, 48) }),
       h('div', {}, h('div', { class: 'name' }, it.name + (it.count > 1 ? ` ×${it.count}` : ''), compare ? h('span', { class: 'tag' }, compare) : null), ...lines.map((l) => h('div', { class: 'line' }, l))));
+  }
+
+  // What a consumable does, in plain words, from the same numbers that using
+  // it applies: damage, its special effect, and each buff with how long it
+  // lasts (your item duration bonus included) and on whom.
+  itemEffectLines(it) {
+    const g = this.game;
+    if (!g || !g.player || !it.row) return [];
+    const p = g.player;
+    const S = g.srcFromItem(it);
+    const T = it.row.Target;
+    const out = [];
+    const turns = (ticks) => {
+      const n = Math.max(1, Math.round(ticks / 6));
+      return `${n} turn${n === 1 ? '' : 's'}`;
+    };
+    let dmg = g.spellDamageRange(it.id, p);
+    if (!(dmg.start || dmg.end) && S.damageMax) dmg = { start: S.damageMin, end: S.damageMax };
+    if (dmg.start || dmg.end) out.push(`${dmg.start}-${dmg.end} damage` + (S.targetsArea ? ' to everyone in the blast' : ''));
+    const v = S.effectVal;
+    const w = p.equip && p.equip.WEAPON, arm = p.equip && p.equip.ARMOR;
+    switch (S.effect) {
+      case 'heal': out.push(v >= 100 ? 'Restores all your health' : `Restores ${v}% of your health`); break;
+      case 'recharge':
+        out.push(v === 1 ? 'Fully charges your Holy skills and restores 25% of your health' : 'Fully charges your Magic skills' + (p.buff('classicist') > 0 ? ' and refills your mana' : ''));
+        break;
+      case 'blink': out.push('Teleports you to a random spot on this level, and you forget the map'); break;
+      case 'summon': out.push(`Summons an Elemental to fight for you for ${turns(v)}`); break;
+      case 'enchant_weapon':
+        if (w && w.dmax) {
+          const c = { ...w, buffs: { ...w.buffs } };
+          g.buffWeaponDamage(c);
+          out.push(`Your ${w.name}: ${w.dmin}-${w.dmax} becomes ${c.dmin}-${c.dmax} damage, for good`);
+        } else out.push('Needs a weapon to sharpen');
+        break;
+      case 'enchant_armour': out.push(arm ? `Your ${arm.name} gains +1 defense, for good` : 'Needs armor to patch'); break;
+      case 'reveal_loot': out.push('Shows where the treasure on this level lies'); break;
+      case 'reveal_walls': out.push(v >= 50 ? 'Maps the walls of this level' : `Maps the walls within ${v} tiles`); break;
+      case 'calm_enemies': out.push('Monsters that noticed you forget you, and any fear or paralysis on them ends'); break;
+      case 'tome': {
+        const c = p.classId;
+        const st = c === 'FIGHTER' ? ['life', 'attack', 'speed', 'defense'] : c === 'WIZARD' || c === 'PALADIN' ? ['life', 'attack', 'defense', 'speed', 'faith', 'stealth', 'spellResist'] : c === 'ALCHEMIST' ? ['life', 'attack', 'defense', 'speed', 'intelligence', 'stealth'] : ['life', 'attack', 'defense', 'speed', 'intelligence', 'faith', 'stealth'];
+        out.push('Permanently raises one of ' + st.map((k) => this.statName(k)).join(', ') + ` (${this.statName('life')} by 2, the rest by 1)` + (c === 'WIZARD' ? `; half the time also +1 ${this.statName('intelligence')}` : ''));
+        break;
+      }
+      case 'spellbook': out.push("Teaches a random skill from another class: it lands at your feet"); break;
+      case 'nova': out.push(`Right now: ${Math.max(0, p.hp + p.buff('life') - 1)} damage to everyone in sight, you included`); break;
+      case 'renewal': out.push('Refunds all your talent points and grants experience toward your next level'); break;
+      case 'drop_clone': out.push('Lands where it hits: pick it up to throw it again'); break;
+    }
+    // the buffs, for how long, on whom
+    const FLAG = {
+      invisible: 'Invisible', invincible: 'Immune to physical blows', spellReflect: 'Reflects magic back at its caster',
+      freeze_time: 'Time stops for everyone but you', antivenom: 'Cures poison and wards it off', blind: 'Blinds the target',
+      sleep: 'Puts the target to sleep', calm_enemy: 'Monsters stay calm unless attacked directly', metabolic: 'Doubles all your status effects',
+    };
+    const parts = [];
+    let grows = false;
+    for (const [b, val] of S.buffs) {
+      if (b === 'kills_upgrade') grows = true;
+      else if (FLAG[b]) parts.push(FLAG[b]);
+      else if (b === 'poisonStrike') parts.push(`${val}% chance to poison with each hit`);
+      else if (b === 'thorns') parts.push(`Melee attackers take ${val} damage`);
+      else if (isFlagStat(b)) parts.push(this.statName(b));
+      else parts.push(`${val > 0 ? '+' : ''}${val}${isPercentStat(b) ? '%' : ''} ${this.statName(b)}`);
+    }
+    if (parts.length) {
+      const ticks = S.duration > 0 ? Math.round((S.duration * (100 + p.buff('effect_duration'))) / 100) : 0;
+      out.push(parts.join(', ') + (ticks ? ` for ${turns(ticks)}` : '') + (grows ? ', growing by 1 with each kill' : '') + (T === 1 && !parts.some((x) => /target/.test(x)) ? ' (on the target)' : ''));
+    }
+    // how it's used
+    if (T === 1) out.push('Throw at a creature you can see');
+    else if (T === 4) out.push('Use on a creature next to you');
+    else if (T === 6) out.push('Throw at a spot you can see');
+    if (T !== 7 && p.buff('energize') > 0) out.push(`Also heals you ${p.buff('energize')} (Energize)`);
+    return out;
   }
 
   statName(k) {

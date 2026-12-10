@@ -15,6 +15,7 @@ Where the original's mobile and desktop builds differ (Configuration.shouldUseMo
 - Two floats are ours by choice: "+N stat" when a spell changes a stat (in showBuff's wording), and "Carapace!" when transforming.
 - The Hero tab's inspect lens and stat explanations are ours; the original has no drop or unequip for worn gear, so neither do we.
 - Item cards show a few stats the original hides (STAT_FORMAT HIDE), such as the Consecrate marker.
+- Consumables also list what they do in plain words (effect, buffs with their duration in turns, damage, how they're used). That text is ours: the original's popup shows the description and each buff as a stat line only. Special effects on gear show their descriptions.txt line instead of just the stat's name.
 - Footsteps play at a quarter of the original's volume, by choice.
 - A melee miss floats "Missed" or "Blocked" over the defender. That text is ours: the original shows only the block mark and the block sound for a melee miss, and uses those words for spells and items that fail.
 - Notices and panels: in the original the toaster draws over everything. Ours stacks hints, the banner and toasts in one column and never lets them overlap a panel: during play a toast waits until the open panel closes, and on the menus the panel moves down while a toast shows.
