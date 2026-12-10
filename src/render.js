@@ -63,6 +63,41 @@ export class Renderer {
     return c;
   }
 
+  // Multiplies the map by a smooth light map (one pixel per tile, stretched
+  // with smoothing so light blends between tile centres), then lays the
+  // original's remembered-ground fog: 0x404040 at 0.664 * (1 - brightness).
+  drawLighting(ctx, m, lv, ox, oy, T) {
+    const W = m.w + 2, H = m.h + 2;
+    if (!this.lightC || this.lightC.width !== W || this.lightC.height !== H) {
+      this.lightC = Object.assign(document.createElement('canvas'), { width: W, height: H });
+      this.fogC = Object.assign(document.createElement('canvas'), { width: W, height: H });
+      this.lightD = new ImageData(W, H);
+      this.fogD = new ImageData(W, H);
+    }
+    const L = this.lightD.data, F = this.fogD.data;
+    for (let py = 0; py < H; py++)
+      for (let px = 0; px < W; px++) {
+        const x = Math.min(m.w - 1, Math.max(0, px - 1)), y = Math.min(m.h - 1, Math.max(0, py - 1));
+        const i = m.i(x, y);
+        const c = m.seen[i] ? Math.max(0, Math.min(255, lv(i))) : 0;
+        const o = (py * W + px) * 4;
+        L[o] = L[o + 1] = L[o + 2] = c;
+        L[o + 3] = 255;
+        F[o] = F[o + 1] = F[o + 2] = 64;
+        F[o + 3] = m.seen[i] && !m.vis[i] ? Math.floor(0.6640625 * (255 - c)) : 0;
+      }
+    this.lightC.getContext('2d').putImageData(this.lightD, 0, 0);
+    this.fogC.getContext('2d').putImageData(this.fogD, 0, 0);
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'low';
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.drawImage(this.lightC, ox - T, oy - T, W * T, H * T);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(this.fogC, ox - T, oy - T, W * T, H * T);
+    ctx.restore();
+  }
+
   // Tile brightness eases toward its target over a step, as the original tweens it.
   stepLight(m, dt, snap) {
     const target = m.light;
@@ -212,7 +247,7 @@ export class Renderer {
         const dx = ox + x * T, dy = oy + y * T;
         if (img) {
           const u = m.under[i];
-          if (u) ctx.drawImage(this.shade(img, lv(i)), u[0] * 64 + 8, u[1] * 32 + 8, 16, 16, dx, dy, T, T);
+          if (u) ctx.drawImage(img, u[0] * 64 + 8, u[1] * 32 + 8, 16, 16, dx, dy, T, T);
         } else {
           ctx.fillStyle = '#2a2a2a';
           ctx.fillRect(dx, dy, T, T);
@@ -225,13 +260,13 @@ export class Renderer {
         const g = m.gfx[i];
         const dx = ox + x * T, dy = oy + y * T;
         if (img && g) {
-          ctx.drawImage(this.shade(img, lv(i)), g[0] * 64, g[1] * 32, 32, 32, dx - T / 2, dy - T / 2, T * 2, T * 2);
+          ctx.drawImage(img, g[0] * 64, g[1] * 32, 32, 32, dx - T / 2, dy - T / 2, T * 2, T * 2);
           // its decoration, drawn only over the tile's own art (the original
           // depth-tests it against the tile)
           const dc = m.deco ? m.deco[i] : -1;
           if (dc >= 0) {
             const dimg = this.decoFor(img, g, dc);
-            if (dimg) ctx.drawImage(this.shade(dimg, lv(i)), 0, 0, 32, 32, dx - T / 2, dy - T / 2, T * 2, T * 2);
+            if (dimg) ctx.drawImage(dimg, 0, 0, 32, 32, dx - T / 2, dy - T / 2, T * 2, T * 2);
           }
         }
         else if (!img) {
@@ -248,9 +283,13 @@ export class Renderer {
           const i = m.i(x, y);
           const pr = m.prop[i];
           if (!pr || !m.seen[i]) continue;
-          ctx.drawImage(this.shade(pimg, lv(i)), pr[0] * 64, pr[1] * 32, 32, 32, ox + x * T - T / 2, oy + y * T - T / 2, T * 2, T * 2);
+          ctx.drawImage(pimg, pr[0] * 64, pr[1] * 32, 32, 32, ox + x * T - T / 2, oy + y * T - T / 2, T * 2, T * 2);
         }
     }
+    // the light over the whole map, as the original's FlxCqTilemap: each tile's
+    // brightness at its centre, blended smoothly between neighbours, with a grey
+    // fog over what you remember but can't see
+    this.drawLighting(ctx, m, lv, ox, oy, T);
     // loot
     for (const l of game.loot) {
       const i = m.i(l.x, l.y);
