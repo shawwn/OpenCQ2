@@ -297,8 +297,8 @@ export class Game {
   }
   // Is this the act's last level? (The tower has none.)
   // CqWorld.hasRouteToExit: a walkable path (doors count) from start to stairs
-  hasRouteToExit(m) {
-    const [sx, sy] = m.start, [ex, ey] = m.exit;
+  hasRouteToExit(m, to = m.exit) {
+    const [sx, sy] = m.start, [ex, ey] = to;
     const seen = new Uint8Array(m.w * m.h);
     const q = [sy * m.w + sx];
     seen[q[0]] = 1;
@@ -345,49 +345,60 @@ export class Game {
     this.levelCleared = false;
     if (this.isTower) this.towerFloorStart(index + 1);
     const isLast = this.isLastLevel(index);
-    const seed = (this.runSeed + index * 7919 + this.chapter * 104729) >>> 0;
+    const seed0 = (this.runSeed + index * 7919 + this.chapter * 104729) >>> 0;
     // the original's staged level scripts where they are ported; the start is
     // the entry tile nearest where the player left the last level
     const lastTile = index > 0 && this.player ? { x: this.player.x, y: this.player.y } : null;
-    let map = buildLevel(row, seed, { lastTile, lastLevel: isLast }) || generateLevel(row, seed, { noExit: isLast });
-    // CqWorld.runRouteToExitFailsafe: a level with no way from the start to
-    // the stairs is made again
-    for (let k = 1; k <= 10 && !isLast && map.exit && !this.hasRouteToExit(map); k++) {
-      const s2 = (seed + k * 2654435761) >>> 0;
-      map = buildLevel(row, s2, { lastTile, lastLevel: isLast }) || generateLevel(row, s2, { noExit: isLast });
-    }
-    this.map = map;
     // as the original's goToNextLevel: permanent allies come along, healed in full
     const allies = (this.mobs || []).filter((m) => m.alive && m.has('permanentAlly'));
     for (const m of allies) this.healPct(m, 1);
-    this.mobs = [];
-    this.loot = [];
-    this.boss = null;
-    this.hiddenBoss = null;
-    this.bossScriptFlag = false;
-    this.inCutscene = false;
-    this.bossMusic = null;
-    this.vision = 8.2 * (row.Vision || 65) / 100;
-    const p = this.player;
-    p.x = map.start[0];
-    p.y = map.start[1];
-    p.ap = AP_TURN;
-    // buffs, their countdowns and spell charges all carry over, as in the original
-    for (const s of p.spells) if (s) s.points = Math.max(s.points, 0);
-    const lrng = new Rng(seed ^ 0x5bd1e995);
-    this.lrng = lrng;
-    // the dog follows you down; a ranger without one gets a new, wounded dog
-    if (this.dog && this.dog.alive) this.placeAlly(this.dog);
-    else {
-      this.dog = null;
-      if (this.hasPet(p)) this.resurrectDog(!!this.freshRun); // new run: full health; died earlier: half
+    // the whole level is made again if the failsafe below finds it unfit
+    for (let attempt = 0; ; attempt++) {
+      const seed = attempt ? (seed0 + attempt * 40503 * 65537) >>> 0 : seed0;
+      let map = buildLevel(row, seed, { lastTile, lastLevel: isLast }) || generateLevel(row, seed, { noExit: isLast });
+      // CqWorld.runRouteToExitFailsafe: a level with no way from the start to
+      // the stairs is made again
+      for (let k = 1; k <= 10 && !isLast && map.exit && !this.hasRouteToExit(map); k++) {
+        const s2 = (seed + k * 2654435761) >>> 0;
+        map = buildLevel(row, s2, { lastTile, lastLevel: isLast }) || generateLevel(row, s2, { noExit: isLast });
+      }
+      this.map = map;
+      this.mobs = [];
+      this.loot = [];
+      this.boss = null;
+      this.hiddenBoss = null;
+      this.bossScriptFlag = false;
+      this.inCutscene = false;
+      this.bossMusic = null;
+      this.vision = 8.2 * (row.Vision || 65) / 100;
+      const p = this.player;
+      p.x = map.start[0];
+      p.y = map.start[1];
+      p.ap = AP_TURN;
+      // buffs, their countdowns and spell charges all carry over, as in the original
+      for (const s of p.spells) if (s) s.points = Math.max(s.points, 0);
+      const lrng = new Rng(seed ^ 0x5bd1e995);
+      this.lrng = lrng;
+      // the dog follows you down; a ranger without one gets a new, wounded dog
+      if (this.dog && this.dog.alive) this.placeAlly(this.dog);
+      else {
+        this.dog = null;
+        if (this.hasPet(p)) this.resurrectDog(!!this.freshRun); // new run: full health; died earlier: half
+      }
+      // levels from the ported scripts are populated as the original does
+      if (map.script) {
+        this.populateOriginal(row, lrng);
+        // the dragon and the final boss make scripted entrances (bosses.js)
+      }
+      else this.populate(row, lrng, isLast);
+      // CqWorld.runRouteToExitFailsafe, Act 1's last level: at least two
+      // minotaurs must have a way to you
+      if (this.chapter === 1 && !this.isTower && isLast && attempt < 10) {
+        const mins = this.mobs.filter((m) => m.alive && m.sprite !== 'minotaur_boss' && /minotaur/.test(m.sprite || ''));
+        if (mins.filter((m) => this.hasRouteToExit(map, [m.x, m.y])).length < 2) continue;
+      }
+      break;
     }
-    // levels from the ported scripts are populated as the original does
-    if (map.script) {
-      this.populateOriginal(row, lrng);
-      // the dragon and the final boss make scripted entrances (bosses.js)
-    }
-    else this.populate(row, lrng, isLast);
     for (const m of allies) {
       this.placeAlly(m);
       this.mobs.push(m);

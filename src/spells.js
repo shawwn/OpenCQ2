@@ -1135,10 +1135,12 @@ export function installSpells(Game) {
       return;
     }
     let x = t.x, y = t.y;
+    // a spot that you can stand on and see across (the original's flag 256),
+    // with ground under it (flag 32 is a drop), away from where it started
     let minR = Math.floor(0.5 * val);
     for (let k = 0; k < 30; k++) {
       const nx = R.int(t.x - val, t.x + val + 1), ny = R.int(t.y - val, t.y + val + 1);
-      if ((nx - t.x) ** 2 + (ny - t.y) ** 2 >= minR * minR && this.map.inb(nx, ny) && this.map.passable(nx, ny) && !this.actorAt(nx, ny) && !this.map.isDoor(nx, ny)) {
+      if ((nx - t.x) ** 2 + (ny - t.y) ** 2 >= minR * minR && this.map.inb(nx, ny) && this.map.passable(nx, ny) && !this.actorAt(nx, ny) && !this.map.opaque(nx, ny) && !(this.map.drop && this.map.drop[this.map.i(nx, ny)])) {
         const l = this.lootAt(nx, ny);
         if (!l || l.kind !== 'chest') {
           x = nx;
