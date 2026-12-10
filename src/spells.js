@@ -372,6 +372,11 @@ export function installSpells(Game) {
         if (!(S.isSpell && S.magical) && !poisonous) this.float(t, S.effect === 'drop_clone' ? 'Blocked' : 'Missed', '#edd012');
         else this.float(t, this.db.str('POPUP_RESISTED', 'Resisted'), '#edd012');
       } else {
+        // ours, not the original's: what a spell does to each stat
+        for (const [b, v] of S.buffs) {
+          if (!['life', 'attack', 'defense', 'speed', 'stealth', 'intelligence', 'faith', 'spellResist'].includes(b)) continue;
+          this.showBuff(t, v, b);
+        }
         if (im.damage > 0 && t.alive && !t.has('invincible')) {
           const dmg = Math.min(im.damage, t.hp + t.buff('life'));
           const wasFull = t.hp >= t.maxHp;
@@ -1287,6 +1292,7 @@ export function installSpells(Game) {
         user.equip[it.slot] = it;
       }
       user.talentBuffs.carapace = (user.talentBuffs.carapace || 0) + 1;
+      this.float(user, 'Carapace!', '#9f9'); // ours
     }
   };
 
