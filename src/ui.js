@@ -7,6 +7,7 @@ import { prettify } from './tables.js';
 import { playerFrame } from './sprites.js';
 import { isFlagStat, isPercentStat } from './loot.js';
 import { scoreOf } from './effects.js';
+import { Meta } from './meta.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const h = (tag, attrs = {}, ...kids) => {
@@ -53,6 +54,14 @@ export class UI {
     this.atlas = atlas;
     this.opts = opts;
     this.game = null;
+    // the meta game: achievements, ranks, morale and unlocks
+    this.meta = new Meta(db);
+    // acts beaten before meta progression existed stay open
+    const was = getJson('unlocked', 1);
+    if (was >= 2) this.meta.buyUnlock(0, 'ACT2');
+    if (was >= 3) this.meta.buyUnlock(0, 'ACT3');
+    if (was > 1) setJson('unlocked', 1);
+    this.meta.onToast = (t) => this.showToast(t);
     this.mode = null; // null | {type:'cast', slot} | {type:'use', slot}
     this.autoPath = null;
     this.nextActionAt = 0;
@@ -144,6 +153,9 @@ export class UI {
       save ? h('button', { class: 'big', onclick: () => this.continueRun(save) }, `Continue (${this.db.str(save.player.classId, save.player.classId)}, Act ${save.chapter} level ${save.levelIndex + 1})`) : null,
       h('button', { class: 'big', onclick: () => this.showNewGame(unlocked) }, 'New game'),
       h('button', { onclick: () => this.showHighScores() }, 'High scores'),
+      h('button', { onclick: () => this.showAchievements() }, 'Achievements'),
+      h('button', { onclick: () => this.showUnlockSettings() }, 'Unlocks'),
+      h('div', { class: 'row center' }, this.moraleBadge()),
       h('button', { onclick: () => this.showHelp() }, 'How to play'),
       h('button', { class: 'subtle', onclick: () => this.opts.onResetAssets && this.opts.onResetAssets() }, 'Load a different SWF'),
     );
@@ -188,28 +200,53 @@ export class UI {
       setJson('create', sel);
       box.innerHTML = '';
       const chapters = db.chapters().filter((c) => c <= 3);
-      put(box, 
-        h('h2', {}, 'New adventure'),
-        h('div', { class: 'row' }, ...chapters.map((c) => h('button', { class: 'chip' + (sel.chapter === c ? ' on' : '') + (c > unlocked ? ' locked' : ''), onclick: () => { sel.chapter = c; render(); } }, db.str('ACT' + c, 'Act ' + c))),
-          h('button', { class: 'chip' + (sel.chapter === 4 ? ' on' : ''), onclick: () => { sel.chapter = 4; render(); } }, db.str('TOWER', 'The Tower'))),
-        sel.chapter > unlocked && sel.chapter <= 3 ? h('p', { class: 'small' }, 'You have not beaten the previous act yet. It is open anyway.') : null,
+      const meta = this.meta;
+      // what is locked, as the original's character creation: acts and the
+      // Tower by achievements, classes and perks by morale, the Alchemist by
+      // blood samples
+      const actOpen = (c) => c === 1 || meta.isUnlocked(c === 4 ? 'TOWER' : 'ACT' + c);
+      const clsRow = (id) => db.classes.find((c) => c.ID === id) || {};
+      const clsOpen = (id) => clsRow(id).Cost === 0 || meta.isUnlocked(id);
+      const perkOpen = (r) => !(r.Cost > 0) || meta.isUnlocked(r.ID);
+      const buy = (id, cost) => {
+        if (meta.morale < cost) return;
+        meta.buyUnlock(cost, id);
+        this.audio && this.audio.sfx('levelup');
+        render();
+      };
+      const lockNote = (text) => h('p', { class: 'small locknote' }, '🔒 ', text);
+      const chosenPerks = [0, 1].map((slot) => {
+        const opts = db.perks.filter((r) => r.ClassID === sel.classId && String(r.Slot) === String(slot) && r.MoraleStatus !== 2);
+        const cur = sel.perkSel[sel.classId + ':' + slot];
+        return opts.find((r) => r.ID === cur) || opts[0];
+      }).filter(Boolean);
+      const ready = actOpen(sel.chapter) && clsOpen(sel.classId) && chosenPerks.every(perkOpen);
+      put(box,
+        h('div', { class: 'row spread' }, h('h2', {}, 'New adventure'), this.moraleBadge()),
+        h('div', { class: 'row' }, ...chapters.map((c) => h('button', { class: 'chip' + (sel.chapter === c ? ' on' : '') + (actOpen(c) ? '' : ' locked'), onclick: () => { sel.chapter = c; render(); } }, (actOpen(c) ? '' : '🔒 ') + db.str('ACT' + c, 'Act ' + c))),
+          h('button', { class: 'chip' + (sel.chapter === 4 ? ' on' : '') + (actOpen(4) ? '' : ' locked'), onclick: () => { sel.chapter = 4; render(); } }, (actOpen(4) ? '' : '🔒 ') + db.str('TOWER', 'The Tower'))),
+        !actOpen(sel.chapter) ? lockNote(sel.chapter === 4 ? `Unlocks at 15 achievements (you have ${meta.countAchievements()}).` : `Complete Act ${sel.chapter - 1} to unlock.`) : null,
         h('div', { class: 'classes' }, ...db.classes.map((c) => {
           const f = playerFrame(c.Sprite, sel.female, sel.skin, '');
-          return h('button', { class: 'cls' + (sel.classId === c.ID ? ' on' : ''), onclick: () => { sel.classId = c.ID; render(); } },
-            h('img', { src: this.atlas.iconUrl('player', f, 48) }), h('span', {}, db.str(c.ID, prettify(c.ID))));
+          return h('button', { class: 'cls' + (sel.classId === c.ID ? ' on' : '') + (clsOpen(c.ID) ? '' : ' locked'), onclick: () => { sel.classId = c.ID; render(); } },
+            h('img', { src: this.atlas.iconUrl('player', f, 48) }), h('span', {}, (clsOpen(c.ID) ? '' : '🔒 ') + db.str(c.ID, prettify(c.ID))));
         })),
+        !clsOpen(sel.classId) ? (clsRow(sel.classId).MoraleUnlock === 1
+          ? h('div', { class: 'row' }, lockNote(`Costs ${clsRow(sel.classId).Cost} morale.`), h('button', { class: 'big', disabled: meta.morale < clsRow(sel.classId).Cost, onclick: () => buy(sel.classId, clsRow(sel.classId).Cost) }, `Unlock (${clsRow(sel.classId).Cost})`))
+          : lockNote(`Collect blood samples from bosses with the Sample Vial (${Math.min(5, meta.vials)}/5).`)) : null,
         h('p', { class: 'desc' }, db.descriptions.get(sel.classId) || ''),
         this.classStatLine(sel.classId, sel.difficulty),
         ...[0, 1].map((slot) => {
-          const opts = db.perks.filter((r) => r.ClassID === sel.classId && String(r.Slot) === String(slot) && r.MoraleStatus !== 1);
+          const opts = db.perks.filter((r) => r.ClassID === sel.classId && String(r.Slot) === String(slot) && r.MoraleStatus !== 2);
           if (!opts.length) return null;
           const key = sel.classId + ':' + slot;
           const cur = sel.perkSel[key] || opts[0].ID;
           const row = opts.find((r) => r.ID === cur) || opts[0];
           return h('div', { class: 'perks' },
             h('div', { class: 'small' }, slot === 0 ? 'Trait' : 'Starting kit'),
-            h('div', { class: 'row' }, ...opts.map((r) => h('button', { class: 'chip perk' + (r.ID === cur ? ' on' : ''), title: db.str(r.ID, r.ID), onclick: () => { sel.perkSel[key] = r.ID; render(); } }, h('img', { src: this.atlas.iconUrl('perks', r.Sprite, 28) })))),
-            h('div', { class: 'small' }, h('b', {}, db.str(row.ID, prettify(row.ID))), ' · ', db.descriptions.get(row.ID) || ''));
+            h('div', { class: 'row' }, ...opts.map((r) => h('button', { class: 'chip perk' + (r.ID === cur ? ' on' : '') + (perkOpen(r) ? '' : ' locked'), title: db.str(r.ID, r.ID), onclick: () => { sel.perkSel[key] = r.ID; render(); } }, h('img', { src: this.atlas.iconUrl('perks', r.Sprite, 28) })))),
+            h('div', { class: 'small' }, h('b', {}, db.str(row.ID, prettify(row.ID))), ' · ', db.descriptions.get(row.ID) || ''),
+            perkOpen(row) ? null : h('div', { class: 'row' }, lockNote(`Costs ${row.Cost} morale.`), h('button', { disabled: meta.morale < row.Cost || !clsOpen(sel.classId), onclick: () => buy(row.ID, row.Cost) }, `Unlock (${row.Cost})`)));
         }),
         h('div', { class: 'row' },
           h('button', { class: 'chip' + (!sel.female ? ' on' : ''), onclick: () => { sel.female = false; render(); } }, 'Male'),
@@ -221,7 +258,7 @@ export class UI {
           : h('div', { class: 'row' }, ...DIFFICULTY.map((d, k) => h('button', { class: 'chip' + (sel.difficulty === k ? ' on' : ''), onclick: () => { sel.difficulty = k; render(); } }, d.name))),
         h('div', { class: 'row' },
           h('button', { onclick: () => this.showTitle() }, 'Back'),
-          h('button', { class: 'big', onclick: () => this.startRun({ ...sel, perks: [0, 1].map((s) => sel.perkSel[sel.classId + ':' + s]).filter(Boolean) }) }, 'Begin'),
+          h('button', { class: 'big', disabled: !ready, onclick: () => ready && this.startRun({ ...sel, perks: chosenPerks.map((r) => r.ID) }) }, ready ? 'Begin' : '🔒 Locked'),
         ),
       );
     };
@@ -240,7 +277,11 @@ export class UI {
   startRun(sel) {
     const g = new Game(this.db);
     this.game = g;
+    // set first: the first floor's generation reads the challenge rank
+    g.challengeRank = this.meta.highestRank;
     g.newRun(sel);
+    g.attachMeta(this.meta);
+    g.metaRunStart();
     g.state = 'ready';
     this.afterLoad();
   }
@@ -264,14 +305,111 @@ export class UI {
       return;
     }
     g.state = 'ready';
+    g.attachMeta(this.meta);
     // going back after a death counts as a continue, which costs score
     if (continued) g.continueCount = (g.continueCount || 0) + 1;
     this.afterLoad();
   }
 
+  // Morale this run has earned (HighScoreState's tally): kills, gold,
+  // perks, achievements, and the score's share once the run is recorded.
+  moraleTable(g, recorded) {
+    const r = g.metaRun;
+    if (!r) return null;
+    const row = (a, b) => h('tr', {}, h('td', {}, a), h('td', { class: 'num' }, b));
+    const total = r.moraleEarnedKills + r.moraleEarnedGold + r.moraleEarnedPerk + r.moraleEarnedAchievements + (recorded ? r.moraleEarnedScore : 0);
+    return h('table', { class: 'score morale' },
+      row('Morale from kills', r.moraleEarnedKills),
+      row('Morale from gold', r.moraleEarnedGold),
+      r.moraleEarnedPerk ? row('Morale from your trait', r.moraleEarnedPerk) : null,
+      r.moraleEarnedAchievements ? row('Morale from achievements', r.moraleEarnedAchievements) : null,
+      recorded ? row('Morale for a new best score', r.moraleEarnedScore) : null,
+      h('tr', { class: 'total' }, h('td', {}, recorded ? 'Morale earned' : 'Morale so far (kills and gold count when the run ends)'), h('td', { class: 'num' }, total)));
+  }
+
+  moraleBadge() {
+    return h('span', { class: 'morale-badge', title: 'Morale' }, '✦ ', String(this.meta.morale));
+  }
+
+  // an achievement or rank, announced over play (the original's toaster)
+  showToast(t) {
+    const name = this.db.str(t.id, t.id);
+    const text = (t.kind === 'rank' ? 'Rank reached: ' : 'Achievement: ') + name + (t.morale ? ` (+${t.morale} morale)` : '');
+    if (this.game && this.addNote) this.addNote(text);
+    const el = h('div', { class: 'toast' }, t.kind === 'achievement' ? h('img', { src: this.achIconUrl(t.sprite) }) : null, h('span', {}, text));
+    this.root.append(el);
+    setTimeout(() => el.classList.add('gone'), 3200);
+    setTimeout(() => el.remove(), 4000);
+    this.audio && this.audio.sfx('levelup');
+  }
+
+  // a 16px icon from the achievements sheet
+  achIconUrl(i) {
+    this.achIcons = this.achIcons || new Map();
+    if (this.achIcons.has(i)) return this.achIcons.get(i);
+    const img = this.atlas.images.achievements_icons_png;
+    const c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const x = c.getContext('2d');
+    x.imageSmoothingEnabled = false;
+    if (img) x.drawImage(img, (i % 10) * 16, Math.floor(i / 10) * 16, 16, 16, 0, 0, 32, 32);
+    const url = c.toDataURL();
+    this.achIcons.set(i, url);
+    return url;
+  }
+
+  // Achievements, by challenge rank, with progress where there is any
+  showAchievements() {
+    const meta = this.meta, db = this.db;
+    const byRank = new Map();
+    for (const a of meta.achs) if (a.rank > 0) {
+      if (!byRank.has(a.rank)) byRank.set(a.rank, []);
+      byRank.get(a.rank).push(a);
+    }
+    const ranks = [...byRank.keys()].sort((a, b) => a - b);
+    const box = h('div', { class: 'panel achievements' },
+      h('div', { class: 'row spread' }, h('h2', {}, 'Achievements'), this.moraleBadge()),
+      h('p', { class: 'small' }, `${meta.countAchievements()} earned (${meta.achievementPercentage()}%). Rank: ${meta.highestRank ? db.str('RANK' + meta.highestRank, 'Rank ' + meta.highestRank) : 'none yet'}.`),
+      h('div', { class: 'achlist' }, ...ranks.map((r) => {
+        const R = meta.ranks[r - 1];
+        const blocked = r > 1 && !meta.ranks[r - 2].passed;
+        return h('div', { class: 'rank' + (R.passed ? ' passed' : '') + (blocked ? ' blocked' : '') },
+          h('div', { class: 'rankhead' }, h('b', {}, `${r}. ${db.str('RANK' + r, 'Rank ' + r)}`), R.special ? ' (special)' : '', ` · ${R.row.Morale} morale`, R.passed ? ' ✓' : blocked ? ' · earn two from the rank above first' : ''),
+          ...byRank.get(r).map((a) => {
+            const thr = meta.achievementThreshold(a);
+            const prog = thr > 1 && !a.cleared ? ` (${meta.achievementProgress(a)}/${thr})` : '';
+            return h('div', { class: 'ach' + (a.cleared ? ' done' : '') },
+              h('img', { src: this.achIconUrl(a.row.SpriteIndex) }),
+              h('div', {}, h('div', {}, h('b', {}, db.str(a.id, a.id)), a.morale ? ` · ${a.morale}` : ''), h('div', { class: 'small' }, (db.descriptions.get(a.id) || '') + prog)));
+          }));
+      })),
+      h('button', { class: 'big', onclick: () => this.showTitle() }, 'Title screen'));
+    this.openOverlay(box, false);
+  }
+
+  // the switches for what is unlocked
+  showUnlockSettings() {
+    const meta = this.meta;
+    const box = h('div', { class: 'panel' },
+      h('h2', {}, 'Unlocks'),
+      h('p', {}, `As in the original, acts and the Tower open through achievements, classes and traits are bought with morale, and the Alchemist needs five blood samples. You have ${meta.morale} morale.`),
+      h('label', { class: 'toggle' }, h('input', { type: 'checkbox', checked: meta.unlockAll, onchange: (e) => { meta.setUnlockAll(e.target.checked); this.showUnlockSettings(); } }), ' Unlock everything (acts, the Tower, every class and trait)'),
+      h('button', { onclick: () => { if (confirm('Relock everything you have bought? The morale you spent comes back; what achievements unlocked stays open.')) { meta.relockAll(); this.showUnlockSettings(); } } }, 'Relock everything'),
+      h('button', { class: 'big', onclick: () => this.showTitle() }, 'Done'));
+    this.openOverlay(box, false);
+  }
+
   // The game over screen's Continue (the original's ContinueState.continueGame)
+  // ContinueState.getContinueCost: by difficulty, half again for each continue
+  continueCost(g) {
+    return Math.floor([2000, 3500, 5000][g.difficulty || 0] * (1 + 0.5 * (g.continueCount || 0)));
+  }
+
   doContinue() {
     const g = this.game;
+    const cost = this.continueCost(g);
+    if (this.meta.morale < cost) return;
+    this.meta.payMorale(cost);
     g.useContinue();
     this.afterLoad();
     this.audio && this.audio.playMusic(g.bossMusic || g.plotRow.Music || 'MainThemeOne');
@@ -286,6 +424,10 @@ export class UI {
     if (g.scoreRecorded) return g.scoreRecorded;
     const rec = g.scoreRecord(finished);
     const list = getJson('highscores', []);
+    // morale for beating your best score here (HighScoreSystem.getBestActScore)
+    const key = (r) => (r.tower ? 4 : r.chapter);
+    const best = list.filter((r) => key(r) === key(rec)).reduce((m, r) => Math.max(m, scoreOf(r).total), 0);
+    g.metaRecordRun(rec, scoreOf(rec).total, best);
     list.push(rec);
     list.sort((a, b) => scoreOf(b).total - scoreOf(a).total);
     setJson('highscores', list);
@@ -689,16 +831,16 @@ export class UI {
     const box = h('div', { class: 'panel' },
       h('h2', {}, 'You have fallen'),
       this.scoreTable(g, false),
-      h('button', { class: 'big', onclick: () => this.doContinue() }, 'Continue'),
-      h('p', { class: 'sub' }, 'Back at the start of this level, map forgotten. Each continue costs 10% of your score.'),
+      h('button', { class: 'big', disabled: this.meta.morale < this.continueCost(g), onclick: () => this.doContinue() }, `Continue (${this.continueCost(g)} morale)`),
+      h('p', { class: 'sub' }, `You have ${this.meta.morale} morale. Continuing puts you back at the start of this level with the map forgotten, and costs 10% of your score.`),
+      this.moraleTable(g, false),
       h('button', { onclick: () => { const at = this.recordHighScore(g, false); setJson('save', undefined); this.showHighScores(at); } }, 'Give up'));
     this.openOverlay(box, false);
   }
 
   showVictory(chapter) {
-    const unlocked = getJson('unlocked', 1);
-    setJson('unlocked', Math.max(unlocked, chapter + 1));
     setJson('save', undefined);
+    if (this.game) this.game.metaChapterWon();
     const at = this.game ? this.recordHighScore(this.game, true) : null;
     const boss = { 1: 'C1BOSS', 2: 'DRAGONBOSS', 3: 'FINALBOSS' }[chapter];
     const text = (chapter === 1 && this.db.descriptions.get('AsterionDefeated')) || `${this.db.str(boss, 'The boss')} is defeated! You have completed ${this.db.str('ACT' + chapter, 'Act ' + chapter)}.`;
@@ -706,6 +848,7 @@ export class UI {
       h('h2', {}, 'Victory!'),
       h('p', { class: 'story' }, text),
       this.game ? this.scoreTable(this.game, true) : null,
+      this.game ? this.moraleTable(this.game, true) : null,
       chapter < 3 ? h('p', {}, `Act ${chapter + 1} is now unlocked.`) : null,
       h('button', { class: 'big', onclick: () => this.showHighScores(at) }, 'High scores'),
       h('button', { onclick: () => this.showTitle() }, 'Title screen'));

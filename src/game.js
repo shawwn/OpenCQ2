@@ -16,6 +16,8 @@ import { installPopulate } from './populate.js';
 import { installBosses } from './bosses.js';
 import { makeTowerRow, floorName, floorIntroId, installTower } from './tower.js';
 import { installEffects, installNotices, installScore, installRespawn } from './effects.js';
+import { installMetaHooks } from './metahooks.js';
+import { Meta } from './meta.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const AP_TURN = 60;
@@ -233,6 +235,8 @@ export class Game {
     const d = this.makeDog();
     this.dog = d;
     this.placeAlly(d);
+    // a dog brought back from death (CqDog.wasResurrected)
+    d.wasResurrected = !!this.dogDied;
     if (!full) d.hp -= Math.floor(0.5 * d.maxHp);
     if (p.buff('hellhound') > 0) {
       d.sprite = 'hellhound';
@@ -304,6 +308,7 @@ export class Game {
     const row = rows[index];
     this.plotRow = row;
     this.stairsFound = false;
+    this.metaEnterArea();
     this.levelCleared = false;
     if (this.isTower) this.towerFloorStart(index + 1);
     const isLast = this.isLastLevel(index);
@@ -626,6 +631,7 @@ export class Game {
     if (slot < 0) return false;
     p.spells[slot] = spell;
     if (p.isPlayer && p.buff('classicist') > 0) this.refreshMana(p);
+    if (p.isPlayer && this.meta) this.metaSpellsEquipped();
     return true;
   }
 
@@ -1061,6 +1067,7 @@ export class Game {
   // The original's level ending (runLevelExit): healed in full unless something
   // blocks it, and a Noncombatant earns double XP for every monster left alive.
   levelExit() {
+    this.metaLevelExit();
     const p = this.player;
     if (p.buff('blockAutoHealing') === 0) {
       p.hp = p.maxHp;
@@ -1092,6 +1099,13 @@ export class Game {
       if (this.player) this.float(p, this.db.str('POPUP_TRANSMUTE', 'Transmute'), '#ffe140');
     }
     p.gold += n;
+    if (p === this.player) {
+      if (p.gold >= 500) this.ach('ACH_MISC_GOLD500');
+      if (show && n > 0 && this.metaRun) {
+        this.metaRun.moraleEarnedGold += Meta.moraleBonus(n, this.metaRun.moraleEarnedGold, this.difficulty || 0);
+        this.statAdd('total_gold_collected', n);
+      }
+    }
     return n;
   }
 
@@ -1099,6 +1113,7 @@ export class Game {
     const p = this.player;
     if (l.kind === 'gold') {
       const amt = this.giveMoney(l.amount);
+      this.givePerkMoraleBonus(l.amount * p.buff('morale_goldbonus'));
       this.float(p, this.goldText(amt), '#c2881d');
       this.events.push({ type: 'sfx', name: 'equipment_coins' });
       this.pickupFx(l);
@@ -1110,7 +1125,10 @@ export class Game {
       p.hp += got;
       if (got > 0) this.float(p, '+' + got, '#ff4422');
       this.updateMinHp(p);
-      if (this.dog && this.dog.alive && p.buff('dogLink') > 0) this.dog.hp = Math.min(this.dog.maxHp, this.dog.hp + stack * 2);
+      if (this.dog && this.dog.alive && p.buff('dogLink') > 0) {
+        if (p.classId === 'RANGER') this.statAdd('ranger_doglink', stack, false);
+        this.dog.hp = Math.min(this.dog.maxHp, this.dog.hp + stack * 2);
+      }
       this.events.push({ type: 'sfx', name: 'pickup' });
       this.removeLoot(l);
     } else if (l.kind === 'chest') {
@@ -1415,6 +1433,7 @@ export class Game {
         if (slot == null || p.spells[slot]?.locked) return;
         const old = p.spells[slot];
         p.spells[slot] = it.spell;
+        this.metaSpellsEquipped();
         this.pickupFx(pr.loot);
         this.removeLoot(pr.loot);
         if (old) this.dropLoot({ x: p.x, y: p.y, kind: 'item', item: { kind: 'spell', id: old.id, name: old.name, sprite: old.sprite, spell: old } }, true);
@@ -1441,16 +1460,23 @@ export class Game {
     if (!it) return false;
     // as the original: you can't buy what you can't use
     if (it.kind === 'equip' && !this.canUseItem(it)) return false;
+    let paid = 0;
     if (p.buff('scavenger_steal') > 0) {
       // the thief's perk: take it, and the merchant turns on you
       this.makeHostile(merchant, false);
+      if (p.classId === 'THIEF') this.ach('ACH_THIEF_DISCOUNT');
     } else {
       const price = this.priceOf(it);
       if (p.gold < price) return false;
       p.gold -= price;
+      paid = price;
       this.barkThanks(merchant);
     }
     merchant.stock.splice(idx, 1);
+    if (paid !== 0) {
+      this.ach('ACH_MISC_BUY');
+      if (!merchant.stock.length) this.ach('ACH_MISC_BUYALL');
+    }
     this.prompt = null;
     this.offerItem(it, null);
     return true;
@@ -1465,6 +1491,7 @@ export class Game {
   }
   heal(a, amt, quiet) {
     const before = a.hp;
+    if (amt > 0 && a.isPlayer && a.hp + a.buff('life') === 1) this.ach('ACH_MISC_CLOSEHEAL');
     a.hp = Math.min(a.maxHp, a.hp + amt);
     const got = a.hp - before;
     if (got > 0 && !quiet) this.float(a, '+' + got, '#7dff7d');
@@ -1489,6 +1516,7 @@ export class Game {
     if (!p.has('freeze_time')) this.tickCount = (this.tickCount || 0) + Math.ceil((AP_TURN - p.ap) / p.speedEff());
     this.startOfTurn(p);
     if (p.alive) this.playerTurnComplete();
+    if (p.alive) this.metaStatCheck();
     this.state = 'running';
   }
 
@@ -1589,6 +1617,7 @@ export class Game {
     }
     if (t.buffs.poison && a.has('antivenom')) {
       this.removeStat(a, 'poison');
+      if (a.isPlayer) this.ach('ACH_MISC_ANTIVENOM');
       return;
     }
     const scale = a.isPlayer ? 1 + a.buff('metabolic') : 1;
@@ -1610,7 +1639,11 @@ export class Game {
         }
       }
       if (hits && dmg > 0) this.damage(t.source || null, a, dmg, { ongoing: true, kind: stat, big: doubled });
-      if (!a.alive) return;
+      if (!a.alive) {
+        // the Ranger's poison arrows finishing the job
+        if (stat === 'poison' && !a.isPlayer && t.source && t.source.isPlayer && t.source.classId === 'RANGER') this.ach('ACH_RANGER_POISONARROW');
+        return;
+      }
     }
   }
 
@@ -1719,6 +1752,7 @@ export class Game {
     if ((forced || sneak || 100 * R.next() < hitChance(atk, dfn)) && !def.has('invincible')) {
       let mult = 1 + att.buff('damageMultiplier');
       const sneakDaze = att.buff('sneak_daze');
+      if (sneak && att.isPlayer && att.classId === 'THIEF') this.ach('ACH_THIEF_SNEAKATTACK');
       if (sneak && !sneakDaze) {
         mult += 0.5;
         if (att.has('sneakWeapon')) mult += 1;
@@ -1807,8 +1841,10 @@ export class Game {
             def.hasDodged = true;
             dmg = 0;
             this.float(def, this.db.str('POPUP_DODGE', 'Dodged'), '#9cf');
+            if (this.metaRun && ++this.metaRun.dodgeStreak >= 3 && def.classId === 'PUGILIST') this.ach('ACH_PUGILIST_DODGE');
           }
         }
+        if (dmg > 0 && this.metaRun) this.metaRun.dodgeStreak = 0;
         if (dmg >= def.totalHp && def.buff('charm_protect') > 0) {
           dmg = 0;
           this.shatterLoversNecklace(def, att);
@@ -1856,6 +1892,7 @@ export class Game {
           }
         } else {
           if (att.isPlayer && att.has('wrathsong')) this.wrathsongKill(att);
+          if (att.isPlayer) this.metaPlayerKillBlow(def, sneak);
           this.kill(att, def);
         }
         const leech = att.buff('lifeLeech');
@@ -1916,6 +1953,7 @@ export class Game {
   // feeds enrage, and shortens sleep.
   injure(src, a, dmg, ongoing) {
     if (a.isPlayer) this.events.push({ type: 'playerInjured' });
+    if (a.isPlayer && this.metaRun) this.metaRun.totalDamageTaken += dmg;
     if (a.isPlayer && !ongoing && a.alive) this.onPlayerInjured(src);
     if (a.sprite !== 'final_boss' && (a.isPlayer || this.visible(a.x, a.y))) this.events.push({ type: 'injured', a });
     if (src && src.isPlayer) this.breakCharm(a);
@@ -1961,6 +1999,7 @@ export class Game {
     if (a.kind === 'mob') this.checkLevelClear(a);
     // the score's kill count: anything not on your side, save mirror images
     if (a.kind === 'mob' && a.faction !== 'player' && !a.has('magicMirror')) this.killCount = (this.killCount || 0) + 1;
+    this.metaOnDeath(a);
     if (a.isPlayer) {
       this.events.push({ type: 'playerInjured' });
       // who did it, for the high score list
@@ -1974,6 +2013,7 @@ export class Game {
       return;
     }
     if (a.kind === 'dog') {
+      this.dogDied = true;
       this.msg('Your dog has fallen!');
       // its order spell turns back into resurrection, uncharged
       const p = this.player;
@@ -1991,6 +2031,8 @@ export class Game {
     this.float(a, a.name + ' dies', '#ff9a9a');
     if (a.isMerchant) {
       this.merchantsKilled = (this.merchantsKilled || 0) + 1;
+      if (this.merchantsKilled >= 1) this.ach('ACH_MISC_KILLSCV');
+      if ((this.difficulty || 0) >= 1 && this.merchantsKilled >= 3) this.ach('ACH_MISC_KILLSCV3');
       this.merchantDropLoot(a);
       this.dropOrbsOnKill(a);
       this.killXp(a);
@@ -2080,6 +2122,7 @@ export class Game {
     }
     while (p.xp >= xpForNext(p.level)) {
       p.level++;
+      this.statMin('highest_xplevel', p.level);
       p.talentPoints++;
       if (this.dog) this.setDogLevel(this.dog, p.level);
       this.float(p, this.db.str('UI_LEVELUP1', 'Level Up!'), '#ffe14a');
@@ -2094,6 +2137,7 @@ export class Game {
     if (!m || m.kind !== 'mob' || m.aware > 0) return;
     if (!forced && this.player.buff('calm_enemy') !== 0) return;
     m.aware = m.maxAware;
+    if (this.metaRun) this.metaRun.numEnemiesAlerted++;
     if (m.behaviour !== 'Trap' && m.behaviour !== 'Tentacle') m.skipNextTurn = true;
     m.alertedAt = Date.now();
     if (m.behaviour !== 'Trap' && m.behaviour !== 'Tentacle') this.events.push({ type: 'startle', a: m });
@@ -2996,7 +3040,10 @@ export class Game {
       this.msg(this.db.str('NOTIFY_CAST_SEEN', "I can't do this when I'm already seen."));
       return false;
     }
-    return this.playerActivate(this.srcFromSpell(s, p), x, y);
+    const S = this.srcFromSpell(s, p);
+    const ok = this.playerActivate(S, x, y);
+    if (ok) this.metaItemUsed(S, true, s.locked);
+    return ok;
   }
 
   playerActivate(S, x, y) {
@@ -3051,8 +3098,12 @@ export class Game {
     const p = this.player;
     const it = p.belt[slot];
     if (!it || it.row.Target === 7) return false;
-    const ok = this.playerActivate(this.srcFromItem(it), x, y);
+    const S = this.srcFromItem(it);
+    const ok = this.playerActivate(S, x, y);
     if (!ok) return false;
+    this.metaItemUsed({ id: it.id, legendary: it.legendary, kind: 'potion' }, false, false);
+    // a blood sample from a boss, toward the Alchemist
+    if (S.effect === 'samplevial') this.recordVial(it);
     it.count--;
     if (it.count <= 0 && p.belt[slot] === it) p.belt[slot] = null;
     return true;
@@ -3127,6 +3178,9 @@ export class Game {
         }
       }
       this.events.push({ type: 'sfx', name: 'spellcast' });
+      if (made && out === 'SPELLBOOK') this.ach('ACH_ALCHEMIST_SPELLBOOK');
+      // the Combine morale perk pays out once the dialog closes
+      if (made) this.givePerkMoraleBonus(p.buff('morale_combine'));
     } else {
       out = cls === 2 ? 'JUNK_WET' : 'JUNK_DRY';
       if ((A.row.CraftTier || 0) === 0 || (B.row.CraftTier || 0) === 0) out = '';
@@ -3209,6 +3263,10 @@ export class Game {
     const p = this.player;
     p.talents[t.Talent] = (p.talents[t.Talent] || 0) + 1;
     p.talentPoints--;
+    this.ach('ACH_MISC_LEVELUP');
+    if (t.NewSkill && p.talents[t.Talent] === 1) this.ach('ACH_MISC_TALENTSKILL');
+    if (p.classId === 'FIGHTER' && p.talents.T_ENRAGE > 0 && p.talents.T_FRENZY > 0) this.ach('ACH_FIGHTER_TALENTS');
+    if (p.classId === 'PUGILIST' && t.Talent === 'T_UNARMED' && p.talents[t.Talent] === this.talentTiers(t)) this.ach('ACH_PUGILIST_UNARMED');
     for (const [b, v] of [[t.Buff1, t.Buff1Val], [t.Buff2, t.Buff2Val]]) if (b) {
       p.talentBuffs[b] = (p.talentBuffs[b] || 0) + v;
     }
@@ -3312,6 +3370,7 @@ installEffects(Game);
 installNotices(Game);
 installScore(Game);
 installRespawn(Game);
+installMetaHooks(Game);
 installSave(Game, { Actor, LevelMap, Rng }, TILESETS);
 Game.prototype.diffTable = DIFFICULTY;
 // after loading a save, new actors must not reuse saved ids

@@ -306,12 +306,15 @@ export function installLoot(Game) {
   // The alchemist's sample vial: at most once a run, a small chance with every
   // random drop, growing through the act (the original's addRandomItem).
   P.maybeDropSampleVial = function () {
-    if (this.vialSpawned || !this.lootDropAt) return;
+    // only while the Alchemist still needs samples (fewer than five)
+    if (this.vialSpawned || !this.lootDropAt || !this.meta || this.meta.vials >= 5) return;
     const ch = Math.min(4, this.chapter) - 1;
     let chance = [0.021, 0.024, 0.04, 0.015][ch] + [0.017, 0.017, 0.022, 0][ch] * (this.difficulty || 0);
     chance *= Math.min(1, [0.2, 0.2, 0.15, 0.15][ch] * (this.levelNumber() - 1));
     if (rand() < chance) {
       const v = this.makeItem('POT_SAMPLEVIAL');
+      // which sample this is: one found after a later one was recorded doesn't count
+      if (v) v.vialIndex = this.meta.vials;
       if (v) {
         this.dropLoot({ x: this.lootDropAt[0], y: this.lootDropAt[1], kind: 'item', item: v }, true);
         this.vialSpawned = true;

@@ -176,3 +176,24 @@ ol.hs li.latest { background: rgba(255, 215, 100, 0.12); border-radius: 6px; }
 .hs-line { margin: 3px 0 0 32px; opacity: 0.85; }
 .hs-line img, .hs-icons img { vertical-align: middle; image-rendering: pixelated; margin-left: 3px; }
 .hs-icons { margin: 4px 0 0 32px; display: flex; gap: 2px; flex-wrap: wrap; }
+.row.spread { justify-content: space-between; align-items: center; }
+.row.center { justify-content: center; }
+.morale-badge { color: #ffd76a; font-weight: bold; white-space: nowrap; }
+.locknote { color: #ffb36a; margin: 4px 0; }
+.chip.locked, .cls.locked { opacity: 0.55; }
+button[disabled] { opacity: 0.45; }
+.toast { position: fixed; left: 50%; top: 12%; transform: translateX(-50%); z-index: 50; display: flex; gap: 8px; align-items: center;
+  background: rgba(30, 24, 40, 0.95); border: 1px solid #ffd76a; color: #fff; padding: 8px 12px; border-radius: 10px; font-size: 14px;
+  transition: opacity 0.8s; max-width: 90vw; }
+.toast img { image-rendering: pixelated; width: 32px; height: 32px; }
+.toast.gone { opacity: 0; }
+.achlist { max-height: 62vh; overflow-y: auto; margin-bottom: 10px; }
+.achlist .rank { margin: 8px 0; padding: 6px; border-radius: 8px; background: rgba(255,255,255,0.04); }
+.achlist .rank.passed { border-left: 3px solid #7dff9a; }
+.achlist .rank.blocked { opacity: 0.6; }
+.achlist .rankhead { margin-bottom: 4px; font-size: 13px; }
+.achlist .ach { display: flex; gap: 8px; align-items: center; padding: 4px 0; font-size: 13px; opacity: 0.65; }
+.achlist .ach.done { opacity: 1; }
+.achlist .ach img { image-rendering: pixelated; width: 32px; height: 32px; }
+label.toggle { display: flex; gap: 10px; align-items: center; margin: 10px 0; }
+label.toggle input { width: 22px; height: 22px; flex: none; }

@@ -6,7 +6,7 @@
 // the data tables and tilesets are stored by reference, not copied.
 import { R } from './rng.js';
 
-const SKIP = new Set(['db', 'events', '_astar', 'state', 'panView']);
+const SKIP = new Set(['db', 'events', '_astar', 'state', 'panView', 'meta']);
 
 export function installSave(Game, classes, tilesets) {
   const P = Game.prototype;

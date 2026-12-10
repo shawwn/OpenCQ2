@@ -187,6 +187,7 @@ export function installSpells(Game) {
     if (user.isPlayer && user.classId === 'CLERIC' && S.isSpell && S.unholy && eff !== 'wrath_of_god') {
       this.damage(user, user, 2, { self: true });
       if (user.alive && user.totalHp > 0) this.addTimer(user, { name: this.db.str('BUFF_MAGICBURN', 'Magic Burn'), ticks: 50, buffs: { life: -2 } });
+      this.statAdd('cleric_magic_burn', 1, false);
     }
     let reflected = false;
     if (victim && victim.has('spellReflect')) reflected = true;
@@ -377,7 +378,10 @@ export function installSpells(Game) {
         }
         if (im.damage > 0 && t.alive && !t.has('invincible')) {
           const dmg = Math.min(im.damage, t.hp + t.buff('life'));
+          const wasFull = t.hp >= t.maxHp;
           this.damage(user, t, dmg, { crit: im.crit, spell: true });
+          if (user.isPlayer && !t.alive) this.metaSpellKill(S, t, wasFull, Math.hypot(t.x - user.x, t.y - user.y));
+          if (user.isPlayer && S.effect === 'leech' && user.classId === 'WIZARD') this.statAdd('wizard_leech', 1, false);
           if (S.effect === 'leech') {
             if (victim && victim.has('magicMirror')) {
               let ticks = 12;
@@ -406,7 +410,13 @@ export function installSpells(Game) {
     if (user.isPlayer && (s.holy || s.unholy)) {
       const mana = s.unholy && user.buff('classicist') > 0;
       const chance = compoundPct(user.buff('freecast'));
+      // three Inspirations in a row, for the Wizard's achievement
+      const inspired = () => {
+        if (this.metaRun && ++this.metaRun.inspirationStreak >= 3 && user.classId === 'WIZARD') this.ach('ACH_WIZARD_INSPIRATION');
+      };
+      const uninspired = () => { if (this.metaRun) this.metaRun.inspirationStreak = 0; };
       if (100 * R.next() >= chance && mana) {
+        uninspired();
         // Classicist: Magic spells draw on the mana pool instead
         const cost = Math.ceil(this.manaCost(user, s) / this.manaScale(user));
         this.adjustMana(user, -cost);
@@ -414,11 +424,14 @@ export function installSpells(Game) {
         return;
       }
       if (mana) {
+        inspired();
         this.float(user, this.db.str('POPUP_INSPIRATION', 'Inspiration'), '#ffe140');
         this.refreshMana(user);
         return;
       }
-      if (100 * R.next() < chance) {
+      if (100 * R.next() >= chance) uninspired();
+      else {
+        inspired();
         this.float(user, this.db.str('POPUP_INSPIRATION', 'Inspiration'), '#ffe140');
         if (s.id === 'ENSLAVE' && this.mobs.some((m) => m.alive && m.has('enslave'))) return;
         s.points = s.required;
@@ -468,7 +481,14 @@ export function installSpells(Game) {
           for (let x = 0; x < this.map.w; x++) if (this.map.passable(x, y) && !this.map.isDoor(x, y) && !this.actorAt(x, y)) opts.push([x, y]);
         if (opts.length) {
           [user.x, user.y] = R.pick(opts);
-          if (user.isPlayer) this.breakWindrunner(user);
+          if (user.isPlayer) {
+            this.breakWindrunner(user);
+            // a blind jump: the map is forgotten (CqActor.applyEffect hideAll)
+            this.map.seen.fill(0);
+            if (this.map.uncovered) this.map.uncovered.fill(0);
+            this.updateFov();
+            this.ach('ACH_MISC_BLINK');
+          }
         }
         break;
       }
@@ -522,7 +542,10 @@ export function installSpells(Game) {
             if (user.isPlayer && user.buff('windrunning') > 0) this.activateWindrunner(user);
             user.x = loc % 256;
             user.y = Math.floor(loc / 256);
-            if (user.alive && target.alive) this.attack(user, target, { autoHit: true });
+            if (user.alive && target.alive) {
+              this.attack(user, target, { autoHit: true });
+              if (user.isPlayer && user.classId === 'FIGHTER' && target.kind === 'mob' && target.behaviour === 'Ranged' && !target.alive) this.ach('ACH_FIGHTER_CHARGE');
+            }
           }
         }
         break;
@@ -614,6 +637,7 @@ export function installSpells(Game) {
           this.buffWeaponDamage(w);
           this.nameItem(w);
           this.float(user, `${w.dmin}-${w.dmax} damage`, '#fff');
+          if (w.enchantmentCount >= 3) this.ach('ACH_MISC_WHETSTONE3');
         }
         break;
       }
@@ -813,9 +837,14 @@ export function installSpells(Game) {
       }
     }
     if (!knockOnly && t.alive) {
+      const stunned = t.has('sleep') || t.has('daze') || t.has('paralysis');
       t.bonusOrbRate = user.buff('orb_kill');
       this.attack(user, t, { autoHit: true, forceCrit });
       t.bonusOrbRate = 0;
+      if (user.isPlayer && user.classId === 'PUGILIST' && t.kind === 'mob' && !t.alive) {
+        if (stunned) this.ach('ACH_PUGILIST_UPPERCUT');
+        if (t.behaviour === 'Ranged' && user.buff('uppercut_knockback') > 0) this.ach('ACH_PUGILIST_KNOCKBACK');
+      }
     }
     if (t.kind === 'mob') t.skipNextTurn = true;
     user.justDidDamage = false;
@@ -1000,11 +1029,14 @@ export function installSpells(Game) {
     const storm = user.buff('storm_and_thunder');
     const power = (base * (100 + storm)) / 100;
     if (storm > 0) this.float(user, this.db.str('POPUP_STORM', 'Storm And Thunder'), '#0080ff');
+    let total = 0;
     for (const o of this.mobs.slice()) {
       if (!o.alive || o === user || !this.visible(o.x, o.y)) continue;
       if (dist(o.x, o.y, user.x, user.y) > val) continue;
       this.breakInvisible(o);
-      this.damage(user, o, R.int(Math.floor(4 * power), Math.floor(10 * power)), { crit: true });
+      const d = R.int(Math.floor(4 * power), Math.floor(10 * power));
+      total += d;
+      this.damage(user, o, d, { crit: true });
     }
     this.events.push({ type: 'sfx', name: 'player_hit' });
     const self = R.int(2 * base, 5 * base);
@@ -1013,6 +1045,10 @@ export function installSpells(Game) {
     if (p.hp + life >= 0.5 * (p.maxHp + life)) p.minHp = R.int(1, Math.floor(0.25 * (p.maxHp + life)));
     else p.minHp = 0;
     if (user.alive && user.totalHp > 0) this.addTimer(user, { name: this.db.str('BUFF_MAGICBURN', 'Magic Burn'), ticks: 50, buffs: { life: -self } });
+    if (user.isPlayer && user.classId === 'CLERIC') {
+      this.statAdd('cleric_magic_burn', 1, false);
+      if (total + self >= 100) this.ach('ACH_CLERIC_WRATHOFGOD');
+    }
   };
 
   P.nova = function (user) {
@@ -1051,7 +1087,10 @@ export function installSpells(Game) {
     }
     if (t !== user && t.isPlayer && t.buff('classicist') > 0) this.adjustMana(t, -t.mana);
     if (drained || shown) this.float(t, this.db.str('POPUP_DISPELLED', 'Dispelled'), '#6699ff');
-    if (drained && t.faction !== user.faction && !t.isPlayer) this.addTimer(t, { name: S.name, ticks: S.duration, buffs: { sleep: 1 }, isItem: !S.isSpell });
+    if (drained && t.faction !== user.faction && !t.isPlayer) {
+      this.addTimer(t, { name: S.name, ticks: S.duration, buffs: { sleep: 1 }, isItem: !S.isSpell });
+      if (user.isPlayer && user.classId === 'CLERIC') this.ach('ACH_CLERIC_DISPEL');
+    }
   };
 
   P.lifeswap = function (user, t, S) {
@@ -1423,7 +1462,10 @@ export function installSpells(Game) {
       this.float(a, this.db.str('POPUP_INTERRUPTED', 'Interrupted'), '#ff8040');
       a.fireCharge = 0;
     }
-    if (buffs.poison && a.has('antivenom')) return null;
+    if (buffs.poison && a.has('antivenom')) {
+      if (a.isPlayer) this.ach('ACH_MISC_ANTIVENOM');
+      return null;
+    }
     if (a.isMerchant && buffs.charm && !buffs.permanentAlly) {
       delete buffs.charm;
       buffs.calm_enemy = 1;
@@ -1498,6 +1540,7 @@ export function installSpells(Game) {
     }
     if (a.isPlayer && changedHp) this.updateMinHp(a);
     if (a.isPlayer && buffs.flight > 0 && timer.icon !== 'windrunners') this.updateWindrunner(a);
+    if (a.isPlayer) this.metaTimerAdded(a);
     return timer;
   };
 

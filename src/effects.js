@@ -108,6 +108,11 @@ export function installEffects(Game) {
   // CqPlayer.equipItem: the Dark Rosary brings its curse with it, and takes
   // it away again.
   P.onEquipped = function (p, item, old) {
+    // CqBag.equip: weapons changed this run, and the first-weapon achievement
+    if (item && item.slot === 'WEAPON' && this.metaRun && p === this.player) {
+      this.metaRun.numReplaceWeapon++;
+      this.ach('ACH_MISC_EQUIPWEAPON');
+    }
     if (old && old.buffs && old.buffs.darkRosary) this.removeTimer(p, 'vampiric');
     if (item && item.buffs && item.buffs.darkRosary)
       this.addTimer(p, { name: item.name, ticks: FOREVER, buffs: { vampiric: -1, blockAutoHealing: -1, shatterRosary: 1 }, icon: item.sprite, isItem: true });
@@ -236,12 +241,13 @@ export function installNotices(Game) {
 
   // a monster worth XP died: was it the last one?
   P.checkLevelClear = function (a) {
-    if (!a || a.kind !== 'mob' || !(a.xpValue > 0) || this.isLastLevel()) return;
+    if (!a || a.kind !== 'mob' || this.isLastLevel()) return;
     for (const m of this.mobs) {
       if (!m.alive || m === a || !(m.xpValue > 0)) continue;
       if (m.faction === 'monster' || (m.has('charm') && !m.has('permanentAlly'))) return;
     }
-    if (this.levelCleared) return;
+    this.metaLevelCleared();
+    if (!(a.xpValue > 0) || this.levelCleared) return;
     this.levelCleared = true;
     const text = this.stairsFound ? this.db.str('NOTIFY_LEVEL_CLEAR2', "That's all of them. Time to move on!") : this.db.str('NOTIFY_LEVEL_CLEAR1', "That's all of them! Where's the exit?");
     this.log.push(text);
@@ -372,6 +378,7 @@ export function installRespawn(Game) {
     b.count = (b.count || 1) - 1;
     if (b.count <= 0) p.belt[k] = null;
     this.respawnPlayer(true);
+    this.ach('ACH_MISC_RESURRECT');
     this.events.push({ type: 'sfx', name: 'potionequipped' });
     return true;
   };

@@ -246,6 +246,10 @@ export function installPopulate(Game) {
     // chests on room tiles, spread out; any that don't fit become carriers
     const chests = row.ChestCount || 0;
     let placed = 0;
+    // the Tower's squire chest: a challenge rank brings one on the first
+    // floor, and a rank-in-100 chance on every later one; it does not count
+    const rank = this.isTower ? (this.meta ? this.meta.highestRank : this.challengeRank || 0) : 0;
+    let squire = rank >= 1 && (this.levelNumber() === 1 || Math.floor(rng.next() * 100) < rank);
     if (chests > 0) {
       const room = (x, y) => m.roomFlag && m.roomFlag[y * m.w + x] === 1 && m.passable(x, y);
       if (m.roomTiles && m.roomTiles.length) {
@@ -257,9 +261,14 @@ export function installPopulate(Game) {
           if (fails > 40) spacing = 2;
           const near = this.loot.filter((l) => Math.hypot(l.x - at[0], l.y - at[1]) < spacing).length;
           if (near === 0 && (at[0] !== s[0] || at[1] !== s[1])) {
-            const sprite = this.rollLegendaryChest() ? 'chest_legendary' : 'chest_' + Math.min(6, Math.max(1, row.ChestType || 1));
-            this.loot.push({ x: at[0], y: at[1], kind: 'chest', sprite });
-            placed++;
+            if (squire) {
+              this.loot.push({ x: at[0], y: at[1], kind: 'chest', sprite: 'chest_squire' });
+              squire = false;
+            } else {
+              const sprite = this.rollLegendaryChest() ? 'chest_legendary' : 'chest_' + Math.min(6, Math.max(1, row.ChestType || 1));
+              this.loot.push({ x: at[0], y: at[1], kind: 'chest', sprite });
+              placed++;
+            }
             fails = 0;
           }
         } while (placed < chests && fails < 100);

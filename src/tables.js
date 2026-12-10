@@ -91,10 +91,12 @@ export function buildDb(texts) {
   const perks = t('perks');
   const towerpacks = t('towerpacks');
   const towerboss = t('towerboss');
+  const achievements = t('achievements');
+  const achievementRanks = t('achievementranks');
   return {
     strings, descriptions, classes, classStats, mobs, mobsById, mobsBySprite, mobpacks, plotpacks,
     items, itemsById, potions, potionsById, spells, spellsById, spellDamage, legendaries, talents,
-    plot, dogStats, perks, towerpacks, towerboss,
+    plot, dogStats, perks, towerpacks, towerboss, achievements, achievementRanks,
     str(id, fallback) {
       if (id == null || id === '') return fallback || '';
       return strings.get(id) ?? fallback ?? prettify(id);
