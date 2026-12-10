@@ -1,4 +1,5 @@
 // Canvas renderer for the map, loot, actors and floating combat text.
+import { TileCache } from './tilecache.js';
 import { PROPSETS } from './levelgen/props.js';
 import { playerFrame, weaponKindFor, standIn } from './sprites.js';
 
@@ -7,6 +8,7 @@ export class Renderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.atlas = atlas;
+    this.tileCache = new TileCache();
     this.zoom = 2;
     this.cam = { x: 0, y: 0 };
     this.floats = [];
@@ -239,51 +241,25 @@ export class Renderer {
         ctx.globalAlpha = 1;
       }
     }
-    // ground and tiles, each shaded by its own tile's brightness
-    for (let y = y0; y <= y1; y++)
-      for (let x = x0; x <= x1; x++) {
-        const i = m.i(x, y);
-        if (!m.seen[i]) continue;
-        const dx = ox + x * T, dy = oy + y * T;
-        if (img) {
-          const u = m.under[i];
-          if (u) ctx.drawImage(img, u[0] * 64 + 8, u[1] * 32 + 8, 16, 16, dx, dy, T, T);
-        } else {
-          ctx.fillStyle = '#2a2a2a';
-          ctx.fillRect(dx, dy, T, T);
-        }
-      }
-    for (let y = y0; y <= y1; y++)
-      for (let x = x0; x <= x1; x++) {
-        const i = m.i(x, y);
-        if (!m.seen[i]) continue;
-        const g = m.gfx[i];
-        const dx = ox + x * T, dy = oy + y * T;
-        if (img && g) {
-          ctx.drawImage(img, g[0] * 64, g[1] * 32, 32, 32, dx - T / 2, dy - T / 2, T * 2, T * 2);
-          // its decoration, drawn only over the tile's own art (the original
-          // depth-tests it against the tile)
-          const dc = m.deco ? m.deco[i] : -1;
-          if (dc >= 0) {
-            const dimg = this.decoFor(img, g, dc);
-            if (dimg) ctx.drawImage(dimg, 0, 0, 32, 32, dx - T / 2, dy - T / 2, T * 2, T * 2);
-          }
-        }
-        else if (!img) {
-          const t = m.type[i];
-          if (t !== 'floor' && t !== 'dirt') standIn(ctx, t === 'stairs' ? '>' : t === 'doorClosed' ? '+' : '#', t === 'stairs' ? '#ff0' : '#777', dx, dy, T);
-        }
-      }
-    // furniture and other props, from the level's prop sheet
+    // the tiles, props and decorations, composited with the original's depth
+    // test once per level and redrawn where tiles change
     const ps = m.propset && PROPSETS[m.propset];
     const pimg = ps && this.atlas.images[ps.img];
-    if (pimg && m.prop) {
+    if (img) {
+      this.tileCache.ensure(m, img, pimg, this.atlas.images.tilesets_props_decorations_png);
+      const sx = Math.max(0, x0), sy = Math.max(0, y0);
+      const ex = Math.min(m.w, x1 + 1), ey = Math.min(m.h, y1 + 1);
+      if (ex > sx && ey > sy) ctx.drawImage(this.tileCache.canvas, sx * 16, sy * 16, (ex - sx) * 16, (ey - sy) * 16, ox + sx * T, oy + sy * T, (ex - sx) * T, (ey - sy) * T);
+    } else {
       for (let y = y0; y <= y1; y++)
         for (let x = x0; x <= x1; x++) {
           const i = m.i(x, y);
-          const pr = m.prop[i];
-          if (!pr || !m.seen[i]) continue;
-          ctx.drawImage(pimg, pr[0] * 64, pr[1] * 32, 32, 32, ox + x * T - T / 2, oy + y * T - T / 2, T * 2, T * 2);
+          if (!m.seen[i]) continue;
+          const t = m.type[i];
+          const dx = ox + x * T, dy = oy + y * T;
+          ctx.fillStyle = '#2a2a2a';
+          ctx.fillRect(dx, dy, T, T);
+          if (t !== 'floor' && t !== 'dirt') standIn(ctx, t === 'stairs' ? '>' : t === 'doorClosed' ? '+' : '#', t === 'stairs' ? '#ff0' : '#777', dx, dy, T);
         }
     }
     // the light over the whole map, as the original's FlxCqTilemap: each tile's
