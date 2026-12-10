@@ -13,6 +13,8 @@ export class Renderer {
     this.cam = { x: 0, y: 0 };
     this.floats = [];
     this.flashes = new Map();
+    this.blocks = new Map();
+    this.bobs = new Map(); // each actor's last tile and when it last stepped
     this.disp = new WeakMap();
     this.shades = new Map();
     this.bumps = new Map();
@@ -22,6 +24,8 @@ export class Renderer {
     this.pickups = []; // things you took, rising and fading
     this.dying = new Map(); // actors spinning away, as the original's doDeathEffect
     this.lingering = new Map(); // actors killed by something still in flight, until it lands
+    this.lootAnim = new Map(); // loot flying from where it fell to where it lands
+    this.fade = new Map(); // each actor's shown alpha, easing toward in sight or not
     this.colorCache = new Map();
     this.shakes = 0;
     this.target = null;
@@ -100,11 +104,13 @@ export class Renderer {
       this.fogD = new ImageData(W, H);
     }
     const L = this.lightD.data, F = this.fogD.data;
+    let seenCount = 0;
     for (let py = 0; py < H; py++)
       for (let px = 0; px < W; px++) {
         const x = Math.min(m.w - 1, Math.max(0, px - 1)), y = Math.min(m.h - 1, Math.max(0, py - 1));
         const i = m.i(x, y);
         const c = m.seen[i] ? Math.max(0, Math.min(255, lv(i))) : 0;
+        if (m.seen[i] && px > 0 && py > 0 && px <= m.w && py <= m.h) seenCount++;
         const o = (py * W + px) * 4;
         L[o] = L[o + 1] = L[o + 2] = c;
         L[o + 3] = 255;
@@ -113,14 +119,55 @@ export class Renderer {
       }
     this.lightC.getContext('2d').putImageData(this.lightD, 0, 0);
     this.fogC.getContext('2d').putImageData(this.fogD, 0, 0);
+    const dark = this.darkMask(m, W, H, seenCount);
     ctx.save();
+    // the original's light buffer covers the map only: the paths in and out,
+    // drawn past its top and bottom edges, are never darkened by it
+    ctx.beginPath();
+    ctx.rect(ox, oy, m.w * T, m.h * T);
+    ctx.clip();
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'low';
     ctx.globalCompositeOperation = 'multiply';
     ctx.drawImage(this.lightC, ox - T, oy - T, W * T, H * T);
     ctx.globalCompositeOperation = 'source-over';
     ctx.drawImage(this.fogC, ox - T, oy - T, W * T, H * T);
+    ctx.drawImage(dark, ox - T, oy - T, W * T, H * T);
     ctx.restore();
+  }
+
+  // FlxCqTilemap.redoLightingFast's black: a tile you have never seen (its
+  // light is 0) is covered in solid black, reaching one lighting pixel (an
+  // eighth of a tile) into each neighbour, so nothing of it shows through the
+  // light spilling from the tiles beside it. Past the map's left and right
+  // edges is always black; above and below it too, unless the edge tile is
+  // seen and not in a run of three view blockers. Drawn at the original's
+  // eight lighting pixels per tile and rebuilt only when what you've seen
+  // changes.
+  darkMask(m, W, H, seenCount) {
+    const P = 8;
+    if (!this.darkC || this.darkC.width !== W * P || this.darkC.height !== H * P) {
+      this.darkC = Object.assign(document.createElement('canvas'), { width: W * P, height: H * P });
+      this.darkKey = null;
+    }
+    if (this.darkKey && this.darkKey.m === m && this.darkKey.n === seenCount) return this.darkC;
+    this.darkKey = { m, n: seenCount };
+    const x2 = this.darkC.getContext('2d');
+    x2.clearRect(0, 0, W * P, H * P);
+    x2.fillStyle = '#000';
+    const blocks = (x, y) => x < 0 || x >= m.w || m.viewFlag(x, y, false) === 2;
+    const edgeDark = (x, y) => !m.seen[m.i(x, y)] || (blocks(x - 1, y) && blocks(x, y) && blocks(x + 1, y));
+    for (let py = 0; py < H; py++)
+      for (let px = 0; px < W; px++) {
+        const x = px - 1, y = py - 1;
+        let black;
+        if (x < 0 || x >= m.w) black = true;
+        else if (y < 0) black = edgeDark(x, 0);
+        else if (y >= m.h) black = edgeDark(x, m.h - 1);
+        else black = !m.seen[m.i(x, y)];
+        if (black) x2.fillRect(px * P - 1, py * P - 1, P + 2, P + 2);
+      }
+    return this.darkC;
   }
 
   // Tile brightness eases toward its target over a step, as the original tweens it.
@@ -169,8 +216,16 @@ export class Renderer {
     this.floats.push({ x, y, text, color, t: 0, off: same * 0.45 });
   }
 
+  // CqActor.applyMeleeEffect: a blow that lands tints the victim 0xFF8080,
+  // and its green and blue creep back 8 a frame (30 a second) to white
   flash(actor) {
     this.flashes.set(actor, performance.now());
+  }
+
+  // a blow that misses or is blocked: the shield mark on the side it came
+  // from, solid for a moment, then gone at 0.45 s (dmgSpriteL/R/U/D)
+  blockMark(a, side) {
+    this.blocks.set(a, { side, t0: performance.now() });
   }
 
   bump(a, d) {
@@ -214,6 +269,7 @@ export class Renderer {
   }
 
   draw(game, dt, opts = {}) {
+    this.game = game;
     const ctx = this.ctx;
     const dpr = this.dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -290,11 +346,28 @@ export class Renderer {
     // fog over what you remember but can't see
     this.drawLighting(ctx, m, lv, ox, oy, T);
     // loot
+    const nowL = performance.now();
     for (const l of game.loot) {
       const i = m.i(l.x, l.y);
-      if (!m.seen[i]) continue;
-      const dx = ox + l.x * T, dy = oy + l.y * T;
-      const a = m.vis[i] ? 1 : 0.5;
+      let px = l.x + (l.jx || 0), py = l.y + (l.jy || 0);
+      let a = m.vis[i] ? 1 : 0.5;
+      const an = this.lootAnim.get(l);
+      if (an) {
+        const t = (nowL - an.t0) / (an.dur * 1000);
+        // not fallen yet: the blow that drops it is still on its way
+        if (t < 0) continue;
+        if (t >= 1 || opts.snap) this.lootAnim.delete(l);
+        else {
+          // Actuate's cubic ease out, as CqMob.tweenDroppedLoot
+          const e = 1 - Math.pow(1 - t, 3);
+          px = an.fx + (px - an.fx) * e;
+          py = an.fy + (py - an.fy) * e;
+          // seen fall from a monster in sight, it shows faintly even into the dark
+          if (!m.vis[i] && !(an.orb || an.srcSeen)) continue;
+        }
+      }
+      if (!m.seen[i] && !(an && this.lootAnim.has(l) && (an.orb || an.srcSeen))) continue;
+      const dx = ox + px * T, dy = oy + py * T;
       if (l.kind === 'chest') this.atlas.drawNamed(ctx, 'items', l.sprite, dx, dy, T, { alpha: a, glyph: '=', color: '#c90' });
       else if (l.kind === 'gold') this.atlas.drawNamed(ctx, 'items', 'gold', dx, dy, T, { alpha: a, glyph: '$', color: '#fd4' });
       else if (l.kind === 'health') {
@@ -347,7 +420,26 @@ export class Renderer {
       else if (!all.includes(a)) all.push(a);
     }
     for (const a of all) if (!a.isPlayer) this.posOf(a, dt, opts.snap);
-    const actors = all.filter((a) => a.isPlayer || m.vis[m.i(a.x, a.y)] || (a.big && game.actorInSight(a)));
+    // CqActor.updateVisibilityTween and draw: a creature's alpha steps 0.15 a
+    // frame (30 a second) toward 1 while its tile is in sight and 0 when not,
+    // so one that walks out of view fades as it goes and one that steps in
+    // fades up; Sense Danger swaps a hidden monster for its dark shape at once
+    const inSight = (a) => !!(m.vis[m.i(a.x, a.y)] || (a.big && game.actorInSight(a)));
+    const sensing = p && p.buff('detectDanger') > 0;
+    const sensed = (a) => sensing && a.alive && a.faction === 'monster' && !a.isMerchant && !inSight(a) && !(a.isFinal && !a.revealed) && Math.hypot(a.x - p.x, a.y - p.y) < (game.sightRadius || game.vision) * 1.2;
+    const step = 4.5 * Math.min(dt, 0.1);
+    for (const a of all) {
+      if (a.isPlayer) continue;
+      const tgt = inSight(a) ? 1 : 0;
+      let f = this.fade.get(a);
+      if (f === undefined || opts.snap) f = opts.snap ? tgt : 0;
+      f = f < tgt ? Math.min(tgt, f + step) : Math.max(tgt, f - step);
+      if (sensed(a)) f = 0;
+      this.fade.set(a, f);
+    }
+    for (const a of this.fade.keys()) if (!all.includes(a)) this.fade.delete(a);
+    for (const a of this.bobs.keys()) if (!all.includes(a)) this.bobs.delete(a);
+    const actors = all.filter((a) => a.isPlayer || this.fade.get(a) > 0);
     actors.sort((a, b) => a.y - b.y);
     const now = performance.now();
     for (const a of actors) {
@@ -363,9 +455,23 @@ export class Renderer {
           by = b.dy * s;
         }
       }
-      const [hx, hy] = this.hopOffset(a, dt);
+      const [hx, hy0] = this.hopOffset(a, dt);
+      // CqActor.update: while a step's 0.2 s tween runs the sprite bobs up,
+      // sin(c) x 1.2 art pixels with c rising 0.5 a frame (30 a second)
+      let st = this.bobs.get(a);
+      if (!st || st.x !== a.x || st.y !== a.y) {
+        const moved = !!st && !opts.snap;
+        st = { x: a.x, y: a.y, t0: moved ? now : -1e9 };
+        this.bobs.set(a, st);
+      }
+      const bt = (now - st.t0) / 1000;
+      const hy = hy0 - (a.alive && bt < 0.2 ? (Math.sin(15 * bt) * 1.2) / 16 : 0);
       if (!a.alive && this.dying.has(a) && now >= this.dying.get(a).t0) this.drawDying(game, a, d, ox, oy, T, now);
-      else this.drawActor(game, a, ox + (d.x + bx + hx) * T, oy + (d.y + by + hy) * T, T, [(d.x + bx + hx) * 16, (d.y + by + hy) * 16]);
+      else {
+        this.curFade = a.isPlayer ? 1 : this.fade.get(a);
+        this.drawActor(game, a, ox + (d.x + bx + hx) * T, oy + (d.y + by + hy) * T, T, [(d.x + bx + hx) * 16, (d.y + by + hy) * 16]);
+        this.curFade = 1;
+      }
     }
     // CqActor.updateVisibilityTween: Sense Danger shows monsters you can't see
     // (out of sight or invisible) within 1.2x your sight, as a dark shape
@@ -374,7 +480,7 @@ export class Renderer {
       ctx.globalAlpha = 0.85;
       for (const a of game.mobs) {
         if (!a.alive || a.faction !== 'monster' || a.isMerchant) continue;
-        const seen = actors.includes(a) && !(a.has('invisible') && !game.hasSpy('', 'seeInvisible'));
+        const seen = inSight(a) && !(a.has('invisible') && !game.hasSpy('', 'seeInvisible'));
         if (seen || Math.hypot(a.x - p.x, a.y - p.y) >= (game.sightRadius || game.vision) * 1.2) continue;
         if (a.isFinal && !a.revealed) continue;
         const d = this.disp.get(a) || { x: a.x, y: a.y };
@@ -448,12 +554,13 @@ export class Renderer {
       this.title.t += dt;
       const t = this.title.t;
       if (t > 3) this.title = null;
-      else {
+      else if (t >= 0) {
         ctx.globalAlpha = Math.min(1, t * 3, (3 - t) * 2);
         ctx.font = `bold ${Math.round(Math.min(30, this.cssW / 14))}px Georgia, serif`;
         ctx.lineWidth = 5;
         ctx.strokeStyle = '#000';
-        const ty = this.cssH * 0.3;
+        // below the notice column when that reaches this far down
+        const ty = Math.max(this.cssH * 0.3, this.noticeBottom ? this.noticeBottom + 34 : 0);
         ctx.strokeText(this.title.text, this.cssW / 2, ty);
         ctx.fillStyle = '#f2d28a';
         ctx.fillText(this.title.text, this.cssW / 2, ty);
@@ -480,7 +587,7 @@ export class Renderer {
         ctx.textAlign = 'center';
         ctx.lineWidth = 6;
         ctx.strokeStyle = '#000';
-        const ty = this.cssH * 0.28;
+        const ty = Math.max(this.cssH * 0.28, this.noticeBottom ? this.noticeBottom + 42 : 0);
         ctx.strokeText(b.text, this.cssW / 2, ty);
         ctx.fillStyle = '#fff';
         ctx.fillText(b.text, this.cssW / 2, ty);
@@ -625,6 +732,22 @@ export class Renderer {
   injure(a) {
     this.particles(a.x, a.y, 10, 0.2, 'injure');
   }
+  // CqEffectSmoke: puffs from anywhere in a box 24 px (at 2x zoom) across,
+  // drifting up 3 to 12 px a second and sideways up to 5, each a 9 px ball
+  // shading top to bottom between two smoke colours, turning at up to 360
+  // degrees a second and fading out over 0.8 to 2 seconds.
+  smoke(x, y, n) {
+    const col = () => {
+      if (Math.random() < 0.17) return '#fd5a41';
+      if (Math.random() < 0.2) return '#ae2f1f';
+      const g = Math.floor(32 + 64 * Math.random());
+      return `rgb(${g},${g},${g})`;
+    };
+    for (let k = 0; k < n; k++)
+      this.fx.push({ kind: 'smoke', x: x + (24 * Math.random() - 11.5) / 32, y: y + (24 * Math.random() - 11.5) / 32,
+        vx: (-5 + 10 * Math.random()) / 32, vy: (-12 + 9 * Math.random()) / 32, age: 0, life: 0.8 + 1.2 * Math.random(),
+        ang: ((360 * Math.random() - 180) * Math.PI) / 180, spin: ((720 * Math.random() - 360) * Math.PI) / 180, c1: col(), c2: col() });
+  }
   particles(x, y, n, life, kind) {
     for (let k = 0; k < n; k++)
       this.fx.push({ x, y, vx: (Math.random() * 2 - 1) * 100 / 32, vy: (Math.random() * 2 - 1) * 100 / 32, age: 0, life, kind,
@@ -719,6 +842,25 @@ export class Renderer {
   }
 
   // a one-colour copy of a sprite canvas
+  // the sprite with its green and blue scaled to g (0..255)
+  tinted(src, g) {
+    const c = this.tintCanvas || (this.tintCanvas = document.createElement('canvas'));
+    if (c.width !== src.width || c.height !== src.height) {
+      c.width = src.width;
+      c.height = src.height;
+    }
+    const x = c.getContext('2d');
+    x.globalCompositeOperation = 'copy';
+    x.drawImage(src, 0, 0);
+    x.globalCompositeOperation = 'multiply';
+    x.fillStyle = `rgb(255,${g},${g})`;
+    x.fillRect(0, 0, c.width, c.height);
+    x.globalCompositeOperation = 'destination-in';
+    x.drawImage(src, 0, 0);
+    x.globalCompositeOperation = 'source-over';
+    return c;
+  }
+
   silhouette(src, color) {
     const c = this.silCanvas || (this.silCanvas = document.createElement('canvas'));
     if (c.width !== src.width || c.height !== src.height) {
@@ -733,6 +875,15 @@ export class Renderer {
     x.fillRect(0, 0, c.width, c.height);
     x.globalCompositeOperation = 'source-over';
     return c;
+  }
+
+  // CqMob.tweenDroppedLoot / dropHealthNearby / CqLevel.moveItemUnderXY: a
+  // drop slides from where it came from to its tile, easing out
+  flyLoot(l, from, dur, delay = 0, orb = false) {
+    const g = this.game;
+    const m = g && g.map;
+    const srcSeen = !!(m && m.inb(from[0], from[1]) && m.vis[m.i(from[0], from[1])]);
+    this.lootAnim.set(l, { fx: from[0], fy: from[1], dur, t0: performance.now() + delay * 1000, orb, srcSeen });
   }
 
   linger(a, seconds) {
@@ -799,6 +950,22 @@ export class Renderer {
         ctx.fillRect(ox + (p.x + 0.5) * T - s / 2, oy + (p.y + 0.5) * T - s / 2, s, s);
         continue;
       }
+      if (p.kind === 'smoke') {
+        p.ang += p.spin * dt;
+        const r = (4.5 / 32) * T;
+        ctx.save();
+        ctx.translate(ox + (p.x + 0.5) * T, oy + (p.y + 0.5) * T);
+        ctx.rotate(p.ang);
+        const gr = ctx.createLinearGradient(0, -r, 0, r);
+        gr.addColorStop(0, p.c1);
+        gr.addColorStop(1, p.c2);
+        ctx.fillStyle = gr;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        continue;
+      }
       if (p.kind === 'injure') {
         ctx.beginPath();
         ctx.arc(ox + (p.x + 0.5) * T, oy + (p.y + 0.5) * T, (2.5 / 32) * T, 0, Math.PI * 2);
@@ -817,19 +984,22 @@ export class Renderer {
   drawActor(game, a, dx, dy, T, art = null) {
     const ctx = this.ctx;
     const flashAt = this.flashes.get(a);
-    const flashing = flashAt && performance.now() - flashAt < 120;
+    const tintG = flashAt ? Math.min(255, 128 + Math.floor(((performance.now() - flashAt) / 1000) * 30) * 8) : 255;
+    if (flashAt && tintG >= 255) this.flashes.delete(a);
     // as the original: friends and merchants show faintly when invisible;
     // invisible enemies stay hidden unless a spyglass insight lets you see them
     const invis = a.has('invisible');
+    const fade = this.curFade == null ? 1 : this.curFade;
     let alpha = 1;
     if (invis && !a.isPlayer) {
       if (a.faction !== 'monster') alpha = 0.67;
       else if (game.hasSpy('', 'seeInvisible')) alpha = 0.4;
       else return;
     } else if (invis) alpha = 0.67;
+    alpha *= fade;
     // shadow
     if (!this.spriteOnly) {
-      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.fillStyle = `rgba(0,0,0,${0.3 * fade})`;
       ctx.beginPath();
       ctx.ellipse(dx + T / 2, dy + T * 0.88, T * 0.32, T * 0.1, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -868,7 +1038,7 @@ export class Renderer {
     };
     // the sprite's box in art pixels, relative to its tile
     const box = a.sprite === 'dragon_boss' ? [24, 40, 64, 64] : a.sprite === 'final_boss' ? [40, 72, 96, 96] : a.sprite && a.sprite.startsWith('large_') && !(a.polySprite && a.has('polymorph')) ? [8, 16, 32, 32] : [0, 0, 16, 16];
-    const spr = art && !this.spriteOnly ? this.maskedSprite(paint, box, art[0], art[1]) : null;
+    let spr = art && !this.spriteOnly ? this.maskedSprite(paint, box, art[0], art[1]) : null;
     const sx0 = dx - (box[0] * T) / 16, sy0 = dy - (box[1] * T) / 16, sw = (box[2] * T) / 16, sh = (box[3] * T) / 16;
     // CqMob.remakeTierSprite: a champion wears a thin outline of its tier's
     // colour (purple, then orange, then red and pink by turns)
@@ -881,13 +1051,24 @@ export class Renderer {
     // a few stacked shadow passes give a bright, solid outline
     for (let pass = gcol ? 0 : 5; pass < 6; pass++) {
       if (pass === 5 && gcol) ctx.restore();
-      if (spr) ctx.drawImage(spr, sx0, sy0, sw, sh);
+      if (spr) ctx.drawImage(pass === 5 && tintG < 255 ? this.tinted(spr, tintG) : spr, sx0, sy0, sw, sh);
       else paint(ctx, dx, dy, T);
     }
     if (this.spriteOnly) return;
-    if (flashing) {
-      ctx.fillStyle = 'rgba(255,255,255,0.45)';
-      ctx.fillRect(dx + T * 0.15, dy + T * 0.1, T * 0.7, T * 0.8);
+    const bm = this.blocks.get(a);
+    if (bm) {
+      const t = (performance.now() - bm.t0) / 1000;
+      if (t >= 0.45) this.blocks.delete(a);
+      else {
+        const img = this.atlas.images['combat_block_' + bm.side + '_png'];
+        if (img) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, 4.444 * (0.45 - t)) * fade;
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, dx, dy, T, T);
+          ctx.restore();
+        }
+      }
     }
     // status icons from the original: '?' while unaware (centred above),
     // '!' flashing for a moment when it notices you, and charm, fear and
@@ -931,7 +1112,9 @@ export class Renderer {
     const hpFrac = a.totalHp / a.totalMaxHp;
     // CqActor.updateHealthBar: an invisible enemy's bar would give it away
     const hidden = a.faction !== 'player' && !a.isPlayer && a.buff('invisible') > 0;
-    if ((hpFrac < 0.999 || a.isBoss) && !hidden) {
+    if ((hpFrac < 0.999 || a.isBoss) && !hidden && fade > 0) {
+      ctx.save();
+      ctx.globalAlpha = fade;
       // GameUI.addHealthBar: a tile wide (40 art pixels for big sprites), 2 + zoom high
       const big = a.big || a.sprite === 'dragon_boss' || (a.sprite && a.sprite.startsWith('large_'));
       const bw = big ? T * 2.5 : T;
@@ -943,6 +1126,7 @@ export class Renderer {
       ctx.fillRect(bx, by, bw, bh);
       ctx.fillStyle = a.faction === 'player' || a.isPlayer ? '#4cd964' : '#ff0000';
       ctx.fillRect(bx, by, bw * Math.max(0, hpFrac), bh);
+      ctx.restore();
     }
   }
 }

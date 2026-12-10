@@ -186,11 +186,20 @@ ol.hs li.latest { background: rgba(255, 215, 100, 0.12); border-radius: 6px; }
 .locknote { color: #ffb36a; margin: 4px 0; }
 .chip.locked, .cls.locked { opacity: 0.55; }
 button[disabled] { opacity: 0.45; }
-.toast { position: fixed; left: 50%; top: 12%; transform: translateX(-50%); z-index: 50; display: flex; gap: 8px; align-items: center;
+/* the notice column under the top HUD: hints, the targeting banner and
+   achievements stack here instead of overlapping */
+.notices { position: absolute; left: 50%; transform: translateX(-50%); top: calc(76px + var(--safe-top)); z-index: 50; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; width: max-content; max-width: 92vw; }
+.notices .toast, .notices .hint, .notices .banner { max-width: 100%; box-sizing: border-box; }
+.notices .banner { white-space: normal; text-align: center; }
+.notices.menu { position: fixed; top: calc(12px + var(--safe-top)); }
+.notices > * { pointer-events: auto; }
+.notices .banner, .notices .hint { position: static; transform: none; }
+.notices .banner.hidden { display: none; }
+.toast { display: flex; gap: 8px; align-items: center;
   background: rgba(30, 24, 40, 0.95); border: 1px solid #ffd76a; color: #fff; padding: 8px 12px; border-radius: 10px; font-size: 14px;
-  transition: opacity 0.8s; max-width: 90vw; }
+  transition: opacity 0.65s, transform 0.65s cubic-bezier(0.33, 1, 0.68, 1); max-width: 90vw; }
 .toast img { image-rendering: pixelated; width: 32px; height: 32px; }
-.toast.gone { opacity: 0; }
+.toast.gone { opacity: 0; transform: translateY(-12px); }
 .achlist { max-height: 62vh; overflow-y: auto; margin-bottom: 10px; }
 .achlist .rank { margin: 8px 0; padding: 6px; border-radius: 8px; background: rgba(255,255,255,0.04); }
 .achlist .rank.passed { border-left: 3px solid #7dff9a; }

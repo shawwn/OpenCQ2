@@ -281,6 +281,11 @@ export function installBosses(Game) {
         if (map.get(x, y) !== 'fire') {
           this.setOnFire(x, y);
           m.fireCoords.push([x, y]);
+          // seven puffs of smoke from a tile catching, 40% of the time. The
+          // original meant this but placed the smoke from the dragon's pixel
+          // position read as a tile number, far off the map, so it never
+          // showed; we put it on the tile (see docs/todo.md).
+          if (R.next() < 0.4) this.events.push({ type: 'smoke', x, y, n: 7 });
         }
       }
     this.updateFov();
@@ -296,6 +301,8 @@ export function installBosses(Game) {
         const [x, y] = m.fireCoords[k];
         this.setTileType(x, y, 'dirt');
         m.fireCoords.splice(k, 1);
+        // fifteen puffs of smoke as it goes out
+        this.events.push({ type: 'smoke', x, y, n: 15 });
         any = true;
       }
     }

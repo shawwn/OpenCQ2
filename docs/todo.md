@@ -19,3 +19,4 @@ Where the original's mobile and desktop builds differ (Configuration.shouldUseMo
 
 ## Original bugs we fixed on purpose
 - The dog's tick count (CqLevel.tick): with the Ranger's dog along, once the dog or any monster takes its turn in a world tick, the original recounts the actors as mobs.length + 1 instead of + 2, so the last monster in the level's list sits out the rest of that tick and gets roughly half its turns. We fixed it: every monster gets every tick, dog or no dog.
+- The dragon's smoke as a tile catches fire (CqDragon.castFire): 40% of the time it means to puff seven smoke particles, but it places them with getTilePixelX(x), passing the dragon's own pixel position where a tile number belongs, so they appear thousands of pixels off the map and never show. We put them on the tile that caught.

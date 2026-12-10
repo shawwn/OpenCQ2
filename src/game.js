@@ -1429,16 +1429,24 @@ export class Game {
   }
 
   // CqMob.dropHealthNearby: no spot, no orb
+  // It flies out of the monster for 0.6 s and settles a few pixels off the
+  // tile's centre, where it stays.
   dropHealthNearby(a, large) {
     const at = this.bloodDropTile(a);
-    if (at) this.loot.push({ x: at[0], y: at[1], kind: 'health', large, age: 0 });
+    if (!at) return;
+    const l = { x: at[0], y: at[1], kind: 'health', large, age: 0, jx: (-4 + 8 * Math.random()) / 32, jy: (-3 + 6 * Math.random()) / 32 };
+    this.loot.push(l);
+    this.events.push({ type: 'lootFly', l, from: [a.x, a.y], dur: 0.6, orb: true });
   }
 
   dropLoot(l, placeNear) {
     if (placeNear === 'mob') {
+      const from = [l.x, l.y];
       const spot = this.mobDropSpot(l.x, l.y);
       if (!spot) return;
       [l.x, l.y] = spot;
+      // CqMob.tweenDroppedLoot: it flies from the monster to its tile
+      this.events.push({ type: 'lootFly', l, from, dur: 0.6 });
     } else if (placeNear) {
       const spot = this.findLootSpot(l.x, l.y);
       if (!spot) return;
@@ -1463,10 +1471,15 @@ export class Game {
       if (!item) return false;
       p.belt[slot] = null;
     }
+    // CqLevel.moveItemUnderXY: what lay here slides aside to the nearest free
+    // tile over 0.4 s
     const here = this.lootAt(p.x, p.y);
     if (here) {
-      const spot = this.findLootSpot(p.x, p.y);
-      if (spot) [here.x, here.y] = spot;
+      const spot = this.mobDropSpot(p.x, p.y);
+      if (spot) {
+        [here.x, here.y] = spot;
+        this.events.push({ type: 'lootFly', l: here, from: [p.x, p.y], dur: 0.4 });
+      }
     }
     this.loot.push({ x: p.x, y: p.y, kind: 'item', item, dropped: true });
     return true;
@@ -1933,6 +1946,8 @@ export class Game {
 
   burnOngoing(a, dmg) {
     if (a.sprite === 'dragon_boss' || String(a.sprite || '').startsWith('dragonling') || a.has('invincible')) return;
+    // CqActor.applyOngoingStatEffect: each burn gives off eight puffs of smoke
+    this.events.push({ type: 'smoke', x: a.x, y: a.y, n: 8 });
     this.damage(null, a, dmg, { ongoing: true, kind: 'fire' });
   }
 
@@ -1966,6 +1981,8 @@ export class Game {
           doubled = true;
         }
       }
+      // a burn gives off eight puffs of smoke (CqActor.applyOngoingStatEffect)
+      if (hits && dmg > 0 && stat === 'fire') this.events.push({ type: 'smoke', x: a.x, y: a.y, n: 8 });
       if (hits && dmg > 0) this.damage(t.source || null, a, dmg, { ongoing: true, kind: stat, big: doubled });
       if (!a.alive) {
         // the Ranger's poison arrows finishing the job

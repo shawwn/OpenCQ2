@@ -60,3 +60,10 @@ Found by comparing each system with the decompiled original, line by line.
 - **Civilians leave only coin;** the merchant's coin purse grows with the Tower's price scale; nothing falls over open air.
 - **The spell pool** is rolled when a run starts and refilled only when it runs dry.
 - **Music and sound effect volume sliders** in Options.
+- **Drops fly.** Health orbs and monster loot now fly from the monster to where they land over 0.6 s (cubic ease out), and orbs settle a few pixels off centre, as the original. Loot pushed aside by a new drop slides over 0.4 s.
+- **Actors fade in and out** of sight (about a quarter second) instead of popping, so you can watch a monster duck out of view.
+- **Hits and blocks as the original:** a red tint that fades over about half a second, the defender recoiling a step's breadth, a block mark on the side the blow came from, and the walking bob. The attacker's lunge is ours and stays.
+- **Notices never overlap:** hints, the banner and achievement or rank toasts stack in one column under the top bar; toasts queue one at a time, and of several ranks reached at once only the highest shows, carrying the others' morale. The level's name, a boss's name and Area Cleared sit below the column when it reaches them, and the level's name now waits until Area Cleared has gone, as the original clears that text before the next level begins.
+- **Unseen tiles are black.** The original covers every tile you have never seen in solid black, an eighth of a tile past its edge, so light from a seen bush no longer shows the wall behind it. What the screen shows now matches the minimap: the wall appears on both once you step into the bush. The light layer also stops at the map's edge, as the original's does.
+- **Smoke:** eight puffs each time something burns, fifteen as the dragon's fires go out, and seven (40% of the time) as a tile catches. That last one is an original bug we fixed (see docs/todo.md).
+

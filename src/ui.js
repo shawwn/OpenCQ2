@@ -98,10 +98,14 @@ export class UI {
     this.hudTop = h('div', { class: 'hud-top' });
     this.hudBottom = h('div', { class: 'hud-bottom' });
     this.banner = h('div', { class: 'banner hidden' });
+    // one column under the top HUD (and any boss bar) for everything that
+    // announces itself there, so a hint, the targeting banner and an
+    // achievement never sit on top of one another
+    this.notices = h('div', { class: 'notices' }, this.banner);
     this.logEl = h('div', { class: 'log' });
     this.overlay = h('div', { class: 'overlay hidden' });
     this.pad = this.buildPad();
-    this.root.append(this.canvas, this.hudTop, this.logEl, this.banner, this.pad, this.hudBottom, this.overlay);
+    this.root.append(this.canvas, this.hudTop, this.logEl, this.notices, this.pad, this.hudBottom, this.overlay);
     // stop iOS from showing its text magnifier when a finger rests on the
     // map, the arrows or the action bars (these all work from pointer events)
     for (const el of [this.canvas, this.pad, this.logEl]) el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
@@ -447,7 +451,15 @@ export class UI {
     setJson('hintsSeen', seen);
     const arrow = h('span', { class: 'arrow' }, at === 'hp' ? '▲' : '▼');
     const el = h('div', { class: 'hint at-' + at, onclick: () => this.dismissHint(id) }, at === 'hp' ? arrow : null, head ? h('b', {}, head) : null, h('span', {}, text), at === 'hp' ? null : arrow);
-    this.root.append(el);
+    // the health hint leads the notice column, pointing up at the bar; the
+    // others sit above the action bars and lift the message log over them
+    if (at === 'hp') this.noticeBox().prepend(el);
+    else {
+      this.root.append(el);
+      requestAnimationFrame(() => {
+        if (el.isConnected) this.logEl.style.bottom = `calc(150px + var(--safe-bottom) + ${el.offsetHeight + 8}px)`;
+      });
+    }
     this.hint = { id, el, turn: this.game.turns, attacks: this.game.playerAttacks || 0 };
   }
 
@@ -456,6 +468,7 @@ export class UI {
     const el = this.hint.el;
     el.classList.add('gone');
     setTimeout(() => el.remove(), 600);
+    this.logEl.style.bottom = '';
     this.hint = null;
   }
 
@@ -494,19 +507,80 @@ export class UI {
     return h('span', { class: 'morale-badge', title: 'Morale' }, '✦ ', String(this.meta.morale));
   }
 
-  // an achievement or rank, announced over play (the original's toaster)
+  // an achievement or rank, announced over play (the original's toaster).
+  // NotificationOverlayState queues them and shows one at a time: each stays
+  // 5.3 s, or 4.65 s when another is waiting; of several ranks reached at once
+  // only the highest is shown, carrying the others' morale.
   showToast(t) {
+    this.toastQueue = this.toastQueue || [];
+    this.toastQueue.push(t);
+    if (!this.toastBusy) this.nextToast();
+  }
+
+  // keep the notice column just under the top HUD and the boss bar, whatever
+  // their height on this screen
+  placeNotices() {
+    if (!this.notices || !this.hudTop) return;
+    requestAnimationFrame(() => {
+      // under the portrait and bars (and boss bar), beside the button column
+      const R = this.root.getBoundingClientRect();
+      const btns = this.hudTop.querySelector('.topbtns');
+      let bottom = 0;
+      for (const el of this.hudTop.children) if (el !== btns) bottom = Math.max(bottom, el.getBoundingClientRect().bottom);
+      const right = btns ? btns.getBoundingClientRect().left - R.left - 8 : R.width - 8;
+      const width = Math.max(160, right - 8);
+      Object.assign(this.notices.style, { top: `${Math.round(bottom - R.top + 6)}px`, left: `${Math.round(8 + width / 2)}px`, maxWidth: `${Math.round(width)}px` });
+    });
+  }
+
+  noticeBox() {
+    if (this.notices && this.notices.isConnected) return this.notices;
+    // outside play (menus), a column of its own over the screen
+    if (!this.menuNotices || !this.menuNotices.isConnected) {
+      this.menuNotices = h('div', { class: 'notices menu' });
+      this.root.append(this.menuNotices);
+    }
+    return this.menuNotices;
+  }
+
+  nextToast() {
+    const t = this.toastQueue.shift();
+    if (!t) {
+      this.toastBusy = false;
+      return;
+    }
+    this.toastBusy = true;
+    if (t.kind === 'rank' && this.meta && t.rank !== this.meta.highestRank) {
+      this.storedRankMorale = (this.storedRankMorale || 0) + (t.morale || 0);
+      this.nextToast();
+      return;
+    }
+    let morale = t.morale || 0;
+    if (t.kind === 'rank') {
+      morale += this.storedRankMorale || 0;
+      this.storedRankMorale = 0;
+    }
     const name = this.db.str(t.id, t.id);
-    const text = (t.kind === 'rank' ? 'Rank reached: ' : 'Achievement: ') + name + (t.morale ? ` (+${t.morale} morale)` : '');
+    const text = (t.kind === 'rank' ? `Rank reached: ${t.rank}. ` : 'Achievement: ') + name + (morale ? ` (+${morale} morale)` : '');
     if (this.game && this.addNote) this.addNote(text);
-    // NotificationOverlayState: the name and its brief line, without a sound;
-    // a rank (the original's unlock box) chimes with MenuClear
+    // the name and its brief line, without a sound; a rank (the original's
+    // unlock box) chimes with MenuClear
     const brief = t.kind === 'achievement' ? this.db.descriptions.get(t.id + '_BRF') : null;
-    const el = h('div', { class: 'toast' }, t.kind === 'achievement' ? h('img', { src: this.achIconUrl(t.sprite) }) : null, h('div', {}, h('div', {}, text), brief ? h('div', { class: 'small' }, brief) : null));
-    this.root.append(el);
-    setTimeout(() => el.classList.add('gone'), 3200);
-    setTimeout(() => el.remove(), 4000);
+    const el = h('div', { class: 'toast gone' }, t.kind === 'achievement' ? h('img', { src: this.achIconUrl(t.sprite) }) : null, h('div', {}, h('div', {}, text), brief ? h('div', { class: 'small' }, brief) : null));
+    this.noticeBox().append(el);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('gone')));
     if (t.kind !== 'achievement') this.audio && this.audio.sfx('menu_clear', 0.85);
+    const end = () => {
+      el.classList.add('gone');
+      setTimeout(() => {
+        el.remove();
+        this.nextToast();
+      }, 650);
+    };
+    setTimeout(() => {
+      if (this.toastQueue.length) end();
+      else setTimeout(end, 650);
+    }, 4000);
   }
 
   // a whole image from the SWF, scaled up crisply, as a data URL
@@ -1075,6 +1149,7 @@ export class UI {
   updateHud() {
     const g = this.game;
     if (!g) return;
+    this.placeNotices();
     const p = g.player;
     const hpFrac = Math.max(0, p.totalHp / p.totalMaxHp);
     const xp0 = xpForLevel(p.level), xp1 = xpForNext(p.level);
@@ -1653,6 +1728,11 @@ export class UI {
         if (delay > 0) this.renderer.linger(e.a, delay);
         this.renderer.die(e.a, e.loot, delay);
       }
+      // a drop waits for the blow that caused it, hidden until then
+      if (e.type === 'lootFly') {
+        this.renderer.flyLoot(e.l, e.from, e.dur, delay, e.orb);
+        continue;
+      }
       if (delay > 0 && LANDING.has(e.type)) later(e, delay);
       else this.playEvent(e);
     }
@@ -1672,18 +1752,27 @@ export class UI {
       else if (e.type === 'sparks') this.renderer.shootBall(e.from, e.to, SPARK_COLORS, null);
       else if (e.type === 'pickupFx') this.renderer.addPickup(e.x, e.y, e.sheet, e.sprite);
       else if (e.type === 'sparkle') this.renderer.particles(e.x, e.y, e.n, 0.2, 'chest');
+      else if (e.type === 'smoke') this.renderer.smoke(e.x, e.y, e.n);
       else if (e.type === 'spellBurst') this.renderer.spellBurst(e.x, e.y, e.s);
       else if (e.type === 'text') this.renderer.addFloat(e.x, e.y, e.text, e.color, e.dmg);
       else if (e.type === 'hit') {
+        // CqActor.attackOther: a blow that lands tints the victim red and
+        // knocks it back a step's breadth from the attacker (runDodge)
         this.renderer.flash(e.d);
         this.renderer.bump(e.a, e.d);
-        this.sound(e);
-      } else if (e.type === 'miss' || e.type === 'block' || e.type === 'death' || e.type === 'cast' || e.type === 'levelup' || e.type === 'step') {
-        if (e.type === 'miss' || e.type === 'block') this.renderer.bump(e.a, e.d);
-        if (e.type === 'miss' && e.d && e.a) {
-          // the original's dodge: lean away from the attacker
+        if (e.d && e.a) {
           const dx = e.d.x - e.a.x, dy = e.d.y - e.a.y;
           this.renderer.hop(e.d, Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 1 : 3) : dy > 0 ? 0 : 2);
+        }
+        this.sound(e);
+      } else if (e.type === 'miss' || e.type === 'block' || e.type === 'death' || e.type === 'cast' || e.type === 'levelup' || e.type === 'step') {
+        if (e.type === 'miss' || e.type === 'block') {
+          this.renderer.bump(e.a, e.d);
+          // applyMeleeEffect(..., false): the shield mark on the attacker's side
+          if (e.d && e.a) {
+            const X = e.a.x - e.d.x, Y = e.a.y - e.d.y;
+            this.renderer.blockMark(e.d, Math.abs(X) > Math.abs(Y) ? (X > 0 ? 'r' : 'l') : Y > 0 ? 'd' : 'u');
+          }
         }
         this.sound(e);
       }
@@ -1712,6 +1801,9 @@ export class UI {
             h('div', { class: 'l3' + (g.lastExit.blocked ? ' blocked' : '') }, g.lastExit.blocked ? s('UI_LEVELCOMPLETE3X', 'Healing Blocked by Rosary') : s('UI_LEVELCOMPLETE3', 'Health Restored')));
           g.lastExit = null;
           this.root.append(el);
+          // the original shows this between levels and clears it as the next
+          // begins, so the new level's name waits until it has gone
+          if (this.renderer.title) this.renderer.title.t = -2.5;
           setTimeout(() => el.classList.add('gone'), 2000);
           setTimeout(() => el.remove(), 2800);
         }
@@ -1896,6 +1988,20 @@ export class UI {
     this.openOverlay(box);
   }
 
+  // The level's name, a boss's name and the Area Cleared lines sit below the
+  // notice column when it grows down to them.
+  avoidNotices() {
+    let nb = 0;
+    if (this.notices && this.notices.isConnected)
+      for (const el of this.notices.children) {
+        const r = el.getBoundingClientRect();
+        if (r.height > 0) nb = Math.max(nb, r.bottom);
+      }
+    const cv = this.renderer.canvas && this.renderer.canvas.getBoundingClientRect();
+    this.renderer.noticeBottom = nb && cv ? nb - cv.top : 0;
+    for (const el of this.root.querySelectorAll('.levelend')) el.style.top = nb ? `${Math.round(Math.max(window.innerHeight * 0.24, nb + 8))}px` : '';
+  }
+
   frame(t) {
     const dt = Math.min(0.1, (t - this.last) / 1000);
     this.last = t;
@@ -1907,6 +2013,8 @@ export class UI {
       } else if (this.held) this.doCmd({ type: 'move', dx: this.held[0], dy: this.held[1] });
       else this.autoStep();
     }
+    if (this.renderer.title || this.renderer.bossName || this.root.querySelector('.levelend')) this.avoidNotices();
+    else this.renderer.noticeBottom = 0;
     this.renderer.draw(this.game, dt, { snap: this.snapCam, targets: this.mode && this.mode.type !== 'inspect' ? this.validTargets() : null, range: this.rangeTiles(), pathGoal: this.autoPath ? this.autoPath.goal : null });
     this.snapCam = false;
     requestAnimationFrame((tt) => this.frame(tt));
