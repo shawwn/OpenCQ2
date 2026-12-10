@@ -1,5 +1,5 @@
 // Canvas renderer for the map, loot, actors and floating combat text.
-import { TileCache } from './tilecache.js';
+import { TileCache, charMask } from './tilecache.js';
 import { PROPSETS } from './levelgen/props.js';
 import { playerFrame, weaponKindFor, standIn } from './sprites.js';
 
@@ -62,6 +62,29 @@ export class Renderer {
       x.fillRect(0, 0, c.width, c.height);
       cache[q] = c;
     }
+    return c;
+  }
+
+  // Draws a sprite at art size into a scratch canvas and applies the
+  // original's character depth test against the composited tiles.
+  maskedSprite(paint, box, tileArtX, tileArtY) {
+    if (!this.tileCache || !this.tileCache.depth) return null;
+    const [bx, by, w, h] = box;
+    this.sprPool = this.sprPool || new Map();
+    let c = this.sprPool.get(w + 'x' + h);
+    if (!c) {
+      c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      c.cx = c.getContext('2d', { willReadFrequently: true });
+      this.sprPool.set(w + 'x' + h, c);
+    }
+    const x = c.cx;
+    x.clearRect(0, 0, w, h);
+    x.imageSmoothingEnabled = false;
+    paint(x, bx, by, 16);
+    const d = x.getImageData(0, 0, w, h);
+    const off = h <= 32 ? 0.5 * (h - 16) : h - 16;
+    charMask(this.tileCache, d.data, w, h, tileArtX - bx, tileArtY - by, off);
+    x.putImageData(d, 0, 0);
     return c;
   }
 
@@ -340,7 +363,7 @@ export class Renderer {
       }
       const [hx, hy] = this.hopOffset(a, dt);
       if (!a.alive && this.dying.has(a) && now >= this.dying.get(a).t0) this.drawDying(game, a, d, ox, oy, T, now);
-      else this.drawActor(game, a, ox + (d.x + bx + hx) * T, oy + (d.y + by + hy) * T, T);
+      else this.drawActor(game, a, ox + (d.x + bx + hx) * T, oy + (d.y + by + hy) * T, T, [(d.x + bx + hx) * 16, (d.y + by + hy) * 16]);
     }
     this.drawFx(ctx, ox, oy, T, dt);
     // pickups: rise 48 px at 2x zoom and fade over a second, easing out
@@ -751,7 +774,7 @@ export class Renderer {
     this.fx = this.fx.filter((p) => p.age < p.life);
   }
 
-  drawActor(game, a, dx, dy, T) {
+  drawActor(game, a, dx, dy, T, art = null) {
     const ctx = this.ctx;
     const flashAt = this.flashes.get(a);
     const flashing = flashAt && performance.now() - flashAt < 120;
@@ -778,27 +801,37 @@ export class Renderer {
       ctx.shadowColor = gcol;
       ctx.shadowBlur = Math.max(3, T / 8);
     }
+    // the sprite, drawn at art size and cut away where scenery stands in
+    // front of it (the original's drawCharacter), then scaled onto the screen
+    const paint = (c, X, Y, S) => {
+      if (a.polySprite && a.has('polymorph')) {
+        this.atlas.drawNamed(c, 'monsters', a.polySprite, X, Y, S, { flip, alpha, color: '#f8f' });
+      } else if (a.playerLook) {
+        const f = playerFrame(a.playerLook.sprite, a.playerLook.female, a.playerLook.skin, '');
+        this.atlas.drawFrame(c, 'player', f, X, Y, S, { flip, alpha: alpha * 0.7, glyph: '@', color: '#9cf' });
+      } else if (a.isPlayer) {
+        const w = a.equip && a.equip.WEAPON;
+        const f = playerFrame(a.sprite, a.female, a.skin, w && !(a.buff('refuse_weapon') > 0) ? weaponKindFor(w.sprite) : '');
+        this.atlas.drawFrame(c, 'player', f, X, Y, S, { flip, alpha, glyph: '@', color: '#fff' });
+      } else if (a.sprite === 'dragon_boss') {
+        this.atlas.drawNamed(c, 'dragon', 'dragon_d', X - S * 1.5, Y - S * 2.5, S * 4, { alpha, glyph: 'D', color: '#f60' });
+      } else if (a.sprite === 'final_boss') {
+        this.atlas.drawNamed(c, 'finalboss', 'finalboss', X - S * 2.5, Y - S * 4.5, S * 6, { alpha, glyph: 'X', color: '#a0f' });
+      } else if (a.sprite && a.sprite.startsWith('large_')) {
+        this.atlas.drawNamed(c, 'large', a.sprite, X - S / 2, Y - S, S * 2, { flip, alpha, glyph: 'T', color: '#a0f' });
+      } else {
+        this.atlas.drawNamed(c, 'monsters', a.sprite, X, Y, S, { flip, alpha, color: a.kind === 'dog' ? '#c96' : a.faction === 'player' ? '#8f8' : '#f88' });
+      }
+    };
+    // the sprite's box in art pixels, relative to its tile
+    const box = a.sprite === 'dragon_boss' ? [24, 40, 64, 64] : a.sprite === 'final_boss' ? [40, 72, 96, 96] : a.sprite && a.sprite.startsWith('large_') && !(a.polySprite && a.has('polymorph')) ? [8, 16, 32, 32] : [0, 0, 16, 16];
+    const spr = art && !this.spriteOnly ? this.maskedSprite(paint, box, art[0], art[1]) : null;
+    const sx0 = dx - (box[0] * T) / 16, sy0 = dy - (box[1] * T) / 16, sw = (box[2] * T) / 16, sh = (box[3] * T) / 16;
     // a few stacked shadow passes give a bright, solid outline
     for (let pass = gcol ? 0 : 5; pass < 6; pass++) {
-    if (pass === 5 && gcol) ctx.restore();
-    if (a.polySprite && a.has('polymorph')) {
-      this.atlas.drawNamed(ctx, 'monsters', a.polySprite, dx, dy, T, { flip, alpha, color: '#f8f' });
-    } else if (a.playerLook) {
-      const f = playerFrame(a.playerLook.sprite, a.playerLook.female, a.playerLook.skin, '');
-      this.atlas.drawFrame(ctx, 'player', f, dx, dy, T, { flip, alpha: alpha * 0.7, glyph: '@', color: '#9cf' });
-    } else if (a.isPlayer) {
-      const w = a.equip && a.equip.WEAPON;
-      const f = playerFrame(a.sprite, a.female, a.skin, w && !(a.buff('refuse_weapon') > 0) ? weaponKindFor(w.sprite) : '');
-      this.atlas.drawFrame(ctx, 'player', f, dx, dy, T, { flip, alpha, glyph: '@', color: '#fff' });
-    } else if (a.sprite === 'dragon_boss') {
-      this.atlas.drawNamed(ctx, 'dragon', 'dragon_d', dx - T * 1.5, dy - T * 2.5, T * 4, { alpha, glyph: 'D', color: '#f60' });
-    } else if (a.sprite === 'final_boss') {
-      this.atlas.drawNamed(ctx, 'finalboss', 'finalboss', dx - T * 2.5, dy - T * 4.5, T * 6, { alpha, glyph: 'X', color: '#a0f' });
-    } else if (a.sprite && a.sprite.startsWith('large_')) {
-      this.atlas.drawNamed(ctx, 'large', a.sprite, dx - T / 2, dy - T, T * 2, { flip, alpha, glyph: 'T', color: '#a0f' });
-    } else {
-      this.atlas.drawNamed(ctx, 'monsters', a.sprite, dx, dy, T, { flip, alpha, color: a.kind === 'dog' ? '#c96' : a.faction === 'player' ? '#8f8' : '#f88' });
-    }
+      if (pass === 5 && gcol) ctx.restore();
+      if (spr) ctx.drawImage(spr, sx0, sy0, sw, sh);
+      else paint(ctx, dx, dy, T);
     }
     if (this.spriteOnly) return;
     if (flashing) {

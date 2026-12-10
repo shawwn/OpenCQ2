@@ -44,6 +44,7 @@ export class TileCache {
       this.canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
       this.ctx = this.canvas.getContext('2d');
       this.img = this.ctx.createImageData(W, H);
+      this.depth = new Uint8Array(W * H);
       this.sig = new Array(m.w * m.h).fill(null);
       for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) this.sig[m.i(x, y)] = this.sigOf(m, m.i(x, y));
       for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) this.renderCell(x, y);
@@ -138,6 +139,29 @@ export class TileCache {
         const o = (py * CELL + px) * 4;
         const t = ((cy * CELL + py) * W + cx * CELL + px) * 4;
         out[t] = col[o]; out[t + 1] = col[o + 1]; out[t + 2] = col[o + 2]; out[t + 3] = 255;
+        this.depth[t >> 2] = dep[py * CELL + px];
       }
+  }
+}
+
+// CharDepthTestShader: a character's pixel shows only where the scenery's depth
+// there is no more than 0.75 at the top of the sprite, falling by 1/32 every
+// two rows to 0.25, so tall scenery covers whoever stands behind it while
+// flat ground never does. off is the row the sprite's own 16px body starts.
+export function charMask(cache, data, w, h, artX, artY, off) {
+  const m = cache.map;
+  if (!m || !cache.depth) return;
+  const W = m.w * CELL, H = m.h * CELL;
+  for (let sy = 0; sy < h; sy++) {
+    const t = 0.75 - Math.min(0.5, Math.max(0, Math.floor((sy - off) / 2) / 16));
+    const lim = t * 255;
+    const ay = Math.round(artY + sy);
+    for (let sx = 0; sx < w; sx++) {
+      const o = (sy * w + sx) * 4;
+      if (!data[o + 3]) continue;
+      const ax = Math.round(artX + sx);
+      const d = ax >= 0 && ay >= 0 && ax < W && ay < H ? cache.depth[ay * W + ax] : 0;
+      if (d > lim) data[o + 3] = 0;
+    }
   }
 }
