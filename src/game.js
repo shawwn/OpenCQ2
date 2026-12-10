@@ -1196,6 +1196,12 @@ export class Game {
   pickupHere(explicit) {
     const l = this.lootAt(this.player.x, this.player.y);
     if (!l) return;
+    // something you just put down stays down while you wait on it; walking
+    // back onto it picks it up as usual
+    if (l.dropped) {
+      if (explicit) return;
+      l.dropped = false;
+    }
     this.pickupLoot(l, explicit);
   }
 
@@ -1324,7 +1330,7 @@ export class Game {
       const spot = this.findLootSpot(p.x, p.y);
       if (spot) [here.x, here.y] = spot;
     }
-    this.loot.push({ x: p.x, y: p.y, kind: 'item', item });
+    this.loot.push({ x: p.x, y: p.y, kind: 'item', item, dropped: true });
     return true;
   }
 
