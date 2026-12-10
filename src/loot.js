@@ -275,30 +275,33 @@ export function installLoot(Game) {
   };
 
   // A spell from a shuffled bag that refills (per act weights) when empty.
-  P.randomSpellItem = function () {
-    if (!this.spellPool || !this.spellPool.length) {
-      const col = 'SpawnAct' + Math.min(4, this.chapter);
-      for (let tries = 0; tries < 50; tries++) {
-        this.spellPool = this.db.spells.filter((r) => r[col] >= randInt(1, 100)).map((r) => r.ID);
-        const owned = new Set((this.player?.spells || []).filter(Boolean).map((s) => s.id));
-        for (const l of this.loot || []) if (l.kind === 'item' && l.item.kind === 'spell') owned.add(l.item.id);
-        if (owned.has('SHADOW_MASTERY')) owned.add('SHADOW_WALK');
-        this.spellPool = this.spellPool.filter((id) => !owned.has(id));
-        if (this.spellPool.length) break;
-      }
+  // CqSpellFactory.resetRemainingSpells: roll the act's spells, less the
+  // ones you hold and the ones lying on the level. The original rolls the
+  // first pool as the run starts (less your class's and perks' own) and a new
+  // one only when the last runs dry.
+  P.buildSpellPool = function () {
+    const col = 'SpawnAct' + Math.min(4, this.chapter);
+    for (let tries = 0; tries < 50; tries++) {
+      this.spellPool = this.db.spells.filter((r) => r[col] >= randInt(1, 100)).map((r) => r.ID);
+      const owned = new Set((this.player?.spells || []).filter(Boolean).map((s) => s.id));
+      for (const l of this.loot || []) if (l.kind === 'item' && l.item.kind === 'spell') owned.add(l.item.id);
+      if (owned.has('SHADOW_MASTERY')) owned.add('SHADOW_WALK');
+      this.spellPool = this.spellPool.filter((id) => !owned.has(id));
+      if (this.spellPool.length) break;
     }
+  };
+  P.randomSpellItem = function () {
+    if (!this.spellPool || !this.spellPool.length) this.buildSpellPool();
     if (!this.spellPool.length) return null;
     const id = this.spellPool.splice(randInt(0, this.spellPool.length - 1), 1)[0];
     return this.makeItem(id);
   };
 
   // The original's CqSpellFactory.canDropSpell / removeSpell, on our spell pool.
+  // only asks: a pool that has run dry says no until the next spell refills it
   P.canDropSpell = function (id) {
-    if (!this.spellPool || !this.spellPool.length) {
-      const it = this.randomSpellItem();
-      if (it) this.spellPool.push(it.id);
-    }
-    return !!this.spellPool && this.spellPool.includes(id);
+    if (!this.spellPool) this.buildSpellPool();
+    return this.spellPool.includes(id);
   };
   P.removeSpellFromPool = function (id) {
     if (!this.spellPool) return;

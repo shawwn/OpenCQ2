@@ -186,7 +186,7 @@ export function installMerchant(Game) {
   // What a slain merchant leaves behind (the original's CqMerchant.dropLoot).
   P.merchantDropLoot = function (m) {
     const p = this.player;
-    const drop = (item) => item && this.dropLoot({ x: m.x, y: m.y, kind: 'item', item }, true);
+    const drop = (item) => item && this.dropLoot({ x: m.x, y: m.y, kind: 'item', item }, 'mob');
     const spare = m.stock && m.stock.find((it) => it.slotKey === 3);
     if (R.next() < 0.33 && spare) {
       m.stock.splice(m.stock.indexOf(spare), 1);
@@ -239,8 +239,9 @@ export function installMerchant(Game) {
     if (dropped) return;
     if (R.next() < (this.isTower ? 0.4 : 0.66)) drop(this.makeItem(p.classId === 'PUGILIST' ? 'TOME_THROW' : 'TOME'));
     else if (R.next() < 0.33) {
-      const amt = 5 * Math.ceil((100 + Math.floor(5 * this.levelNumber())) / 5);
-      this.dropLoot({ x: m.x, y: m.y, kind: 'gold', amount: amt }, true);
+      // the tower's price scale grows this purse too (CqMerchant.dropLoot)
+      const amt = 5 * Math.ceil((100 + Math.floor((this.diff.priceScale || 1) * 5 * this.levelNumber())) / 5);
+      this.dropLoot({ x: m.x, y: m.y, kind: 'gold', amount: amt }, 'mob');
     } else {
       const k = ri(2, 3);
       for (let i = 0; i < k; i++) drop(this.randomPotionOfLevel(2));

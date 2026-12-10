@@ -202,6 +202,7 @@ export class Game {
     if (p.buff('classicist') > 0) this.refreshMana(p);
     this.player = p;
     this.dog = null;
+    this.buildSpellPool();
     this.enterLevel(0);
   }
 
@@ -798,6 +799,20 @@ export class Game {
   }
   distance(a, b) {
     return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+  // CqActor.checkLineOfSight: what a monster needs to aim a spell. It must be
+  // within the monster's sight, and points every half tile along the line
+  // must be clear of anything that blocks or even partly blocks the view
+  // (bushes and the like).
+  sightLine(a, tx, ty) {
+    const dx = tx - a.x, dy = ty - a.y;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d > (a.visionRadius || 8.2) * this.visionMult()) return false;
+    for (let t = 0.5; t < d; t += 0.5) {
+      const x = Math.round(a.x + dx * (t / d)), y = Math.round(a.y + dy * (t / d));
+      if (this.map.viewFlag(x, y, false) !== 0) return false;
+    }
+    return true;
   }
 
   updateFov() {
@@ -1420,7 +1435,11 @@ export class Game {
   }
 
   dropLoot(l, placeNear) {
-    if (placeNear) {
+    if (placeNear === 'mob') {
+      const spot = this.mobDropSpot(l.x, l.y);
+      if (!spot) return;
+      [l.x, l.y] = spot;
+    } else if (placeNear) {
       const spot = this.findLootSpot(l.x, l.y);
       if (!spot) return;
       [l.x, l.y] = spot;
@@ -1451,6 +1470,37 @@ export class Game {
     }
     this.loot.push({ x: p.x, y: p.y, kind: 'item', item, dropped: true });
     return true;
+  }
+
+  // Where a dying monster's loot lands (CqMob.getDropTile): its own tile if
+  // that is free of loot, else CqLevel.pickClosestEmptyTile: in the nearest
+  // square ring that has one, the free tile (no loot, nobody standing there)
+  // fewest steps away. We keep loot off the stairs.
+  mobDropSpot(x, y) {
+    const m = this.map;
+    const free = (i, j) => m.inb(i, j) && m.passable(i, j) && !this.lootAt(i, j) && m.get(i, j) !== 'stairs';
+    if (free(x, y)) return [x, y];
+    for (let r = 0; r < 48; r++) {
+      let best = null, bd = 200;
+      const consider = (i, j) => {
+        if (!free(i, j) || this.actorAt(i, j)) return;
+        const d = Math.abs(x - i) + Math.abs(y - j);
+        if (d < bd) {
+          best = [i, j];
+          bd = d;
+        }
+      };
+      for (let i = x - r; i <= x + r; i++) {
+        consider(i, y - r);
+        consider(i, y + r);
+      }
+      for (let j = y - r + 1; j < y + r; j++) {
+        consider(x - r, j);
+        consider(x + r, j);
+      }
+      if (best) return best;
+    }
+    return null;
   }
 
   findLootSpot(x, y) {
@@ -1775,8 +1825,11 @@ export class Game {
     if (!p.has('freeze_time')) this.tickCount = (this.tickCount || 0) + Math.max(0, Math.ceil((2 * AP_TURN - p.ap) / p.speedEff()));
     p.ap -= cost;
     this.turns++;
-    if (cost === AP_TURN) this.startOfTurn(p);
-    if (p.alive) this.playerTurnComplete();
+    // CqLevel.tick runs your timers, burning, charging and onTurnComplete in
+    // the world tick where your points reach a full turn, before the dog and
+    // the monsters move in it: at the end of the wait, not right after you act.
+    // So a curse a monster lays on you starts running down before your next go.
+    this.playerTickDue = cost === AP_TURN && p.ap < AP_TURN;
     if (p.alive) this.metaStatCheck();
     this.state = 'running';
   }
@@ -1799,7 +1852,7 @@ export class Game {
       if (p.ap >= AP_TURN) {
         if (p.has('sleep') || p.has('paralysis')) {
           p.ap -= AP_TURN;
-          this.startOfTurn(p);
+          this.playerTickDue = true;
           continue;
         }
         this.finalBossCheck();
@@ -1809,10 +1862,23 @@ export class Game {
         return;
       }
       const frozen = p.has('freeze_time');
+      // CqLevel.tick: the loot ages first, then you, the dog and the monsters
+      if (!frozen) this.tickLoot();
       p.ap += p.speedEff();
+      if (this.playerTickDue && p.ap >= AP_TURN) {
+        this.playerTickDue = false;
+        this.startOfTurn(p);
+        if (p.alive) this.playerTurnComplete();
+        if (!p.alive) continue;
+      }
+      // The original's quirk: with a dog along, once the dog or any monster
+      // takes a turn in a tick, the tick's count of actors comes up one short,
+      // so the last monster in the list sits out the rest of that tick.
+      let skip = null;
       for (const a of this.allActors()) {
         if (a === p) continue;
         if (frozen) continue;
+        if (a === skip) continue;
         a.ap += a.speedEff();
         while (a.alive && a.ap >= AP_TURN) {
           a.ap -= AP_TURN;
@@ -1823,6 +1889,10 @@ export class Game {
           this.startOfTurn(a);
           if (!a.alive) break;
           if (a.has('sleep')) continue;
+          if (this.dog && !skip) {
+            const live = this.mobs.filter((m) => m.alive);
+            skip = live.length ? live[live.length - 1] : null;
+          }
           if (a.kind === 'dog' && a.has('paralysis')) continue;
           if (a.kind === 'dog') this.dogTurn(a);
           else this.mobTurn(a);
@@ -1830,7 +1900,6 @@ export class Game {
         }
       }
       this.mobs = this.mobs.filter((m) => m.alive);
-      if (!frozen) this.tickLoot();
     }
     this.state = 'ready';
   }
@@ -2310,7 +2379,8 @@ export class Game {
       this.merchantsKilled = (this.merchantsKilled || 0) + 1;
       if (this.merchantsKilled >= 1) this.ach('ACH_MISC_KILLSCV');
       if ((this.difficulty || 0) >= 1 && this.merchantsKilled >= 3) this.ach('ACH_MISC_KILLSCV3');
-      this.merchantDropLoot(a);
+      // like any monster, nothing falls where the floor is open air
+      if (!(this.map.drop && this.map.drop[this.map.i(a.x, a.y)])) this.merchantDropLoot(a);
       this.dropOrbsOnKill(a);
       this.killXp(a);
       this.kills++;
@@ -2328,7 +2398,7 @@ export class Game {
       this.lootDropAt = [a.x, a.y];
       const drop = this.rollRandomLoot({ gold, potion: gold, bonus: a.isBoss ? 1 : 0 });
       this.lootDropAt = null;
-      if (drop) this.dropLoot({ x: a.x, y: a.y, ...drop }, true);
+      if (drop) this.dropLoot({ x: a.x, y: a.y, ...drop }, 'mob');
     };
     const mirror = a.has('magicMirror');
     // nothing is left by a monster that died over open air, save a tower
@@ -2337,16 +2407,15 @@ export class Game {
     const towerBoss = this.isTower && a.isBoss;
     if (!overDrop || towerBoss) {
       if (a.behaviour === 'Civilian') {
-        this.lootDropAt = [a.x, a.y];
-        this.maybeDropSampleVial();
-        this.lootDropAt = null;
-        this.dropLoot({ x: a.x, y: a.y, kind: 'gold', amount: this.goldDrop() }, true);
+        // a civilian leaves only coin (CqMob.dropLoot): no roll of the loot
+        // table, so no sample vial either
+        this.dropLoot({ x: a.x, y: a.y, kind: 'gold', amount: this.goldDrop() }, 'mob');
       } else if (a.dropsLoot) randomDrop(true);
       // a set drop, such as a lieutenant's key; a tower boss also leaves gear
       if (a.dropItem) {
         if (towerBoss) randomDrop(false);
         const it = this.makeItem(a.dropItem);
-        if (it) this.dropLoot({ x: a.x, y: a.y, kind: 'item', item: it }, true);
+        if (it) this.dropLoot({ x: a.x, y: a.y, kind: 'item', item: it }, 'mob');
       }
       if (!a.dropsLoot && a.behaviour !== 'Civilian' && !mirror && !a.dropItem && p && R.next() < p.buff('salvage_gear') / 100 && this.map.passable(a.x, a.y)) {
         // the salvager's perk: gear (never gold or potions) from a monster that carried nothing
@@ -3283,7 +3352,7 @@ export class Game {
       }
       // the target, then every visible monster (the caster too, for its own curses)
       for (const o of this.mobs) {
-        if (!o.alive || !this.visible(o.x, o.y) || manhattan(m, o) > s.row.Range || !this.los(m.x, m.y, o.x, o.y)) continue;
+        if (!o.alive || !this.visible(o.x, o.y) || manhattan(m, o) > s.row.Range || !this.sightLine(m, o.x, o.y)) continue;
         const v = this.dispelValue(m, o);
         if (v > bv) {
           best = o;
@@ -3300,8 +3369,10 @@ export class Game {
     if (targetsOther && (scared || blind)) return false;
     if (t === 5) {
       let best = null, bd = 1000;
-      for (const o of this.allActors()) {
-        if (this.factionOf(o) !== this.factionOf(m) || !this.visible(o.x, o.y) || !this.los(m.x, m.y, o.x, o.y)) continue;
+      // the player and the dog count only for a visible ally caster
+      const pool = m.faction === 'player' && this.visible(m.x, m.y) ? this.allActors() : this.mobs;
+      for (const o of pool) {
+        if (!o.alive || this.factionOf(o) !== this.factionOf(m) || !this.visible(o.x, o.y) || !this.sightLine(m, o.x, o.y)) continue;
         if (s.id === 'HEAL_ALLY' && o.hp > 0.5 * o.maxHp) continue;
         const d = manhattan(target, o);
         if (!best || d < bd) {
@@ -3312,21 +3383,16 @@ export class Game {
       if (!best) return false;
       this.cast(m, s, best.x, best.y);
     } else if (targetsOther) {
-      if (target !== this.player && !this.los(m.x, m.y, target.x, target.y)) return false;
+      if (target !== this.player && !this.sightLine(m, target.x, target.y)) return false;
       if (manhattan(m, target) > s.row.Range) return false;
       this.cast(m, s, target.x, target.y);
     } else if (t === 2) {
-      const r = Math.min(s.row.Range, 6);
-      const opts = [];
-      for (let dy = -r; dy <= r; dy++)
-        for (let dx = -r; dx <= r; dx++) {
-          const x = m.x + dx, y = m.y + dy;
-          if ((dx || dy) && Math.hypot(dx, dy) <= r && this.map.passable(x, y) && !this.actorAt(x, y) && this.map.get(x, y) !== 'doorClosed') opts.push([x, y]);
-        }
-      if (!opts.length) return false;
-      const [x, y] = R.pick(opts);
+      // any free tile in sight within a square around the caster
+      const spot = this.randomUnblockedTile(m.x, m.y, Math.min(s.row.Range, 6), true);
+      if (!spot) return false;
+      const [x, y] = spot;
       if (target && m.behaviour === 'Normal' && Math.hypot(x - target.x, y - target.y) > 0.5 * this.distance(m, target) + 1.1) return false;
-      if (!this.los(m.x, m.y, x, y)) return false;
+      if (!this.sightLine(m, x, y)) return false;
       this.cast(m, s, x, y);
     } else if (t === 4) {
       if (manhattan(m, target) !== 1) return false;

@@ -940,9 +940,7 @@ export function installSpells(Game) {
     for (let x = x0; x <= x1; x++)
       for (let y = y0; y <= y1; y++) {
         if (visibleOnly && !this.visible(x, y)) continue;
-        if (!this.map.passable(x, y) || this.actorAt(x, y) || this.map.isDoor(x, y)) continue;
-        const l = this.lootAt(x, y);
-        if (l && l.kind === 'chest') continue;
+        if (!this.map.passable(x, y) || this.actorAt(x, y) || this.map.get(x, y) === 'doorClosed') continue;
         n++;
         if (R.next() < 1 / n) pick = [x, y];
       }
