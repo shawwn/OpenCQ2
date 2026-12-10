@@ -1,0 +1,62 @@
+# Work log
+
+What has been built and changed in OpenCQ2, oldest first. The commit history has the detail; this is the readable version. The goal throughout: play Cardinal Quest 2 on an iPhone, with the original's mechanics matched exactly, reading the art, data and sounds from your own copy of the game's SWF.
+
+## 8 December 2026: a playable game
+
+- **Engine.** SWF asset loader, the original's data tables, map generation, combat, monster AI, spells, items, talents and a touch interface built for phones.
+- **Sound.** Music and sound effects straight from the SWF.
+- **Look and feel.** Smooth movement and attack lunges, long press to inspect, a level map, title cards, single file build, in page dialogs.
+- **Controls.** Arrow pad with hold to walk, a short cooldown with one queued tap, tapping a far enemy walks only up to it, tapping far ground walks there only if turned on in the menu, no iOS zoom or text magnifier.
+- **Classes.** Perks with traits and starting kits; the dog travels only with the Ranger and eats health orbs.
+- **Loot ported from the original.** Item levels per level, enchantment prefixes and plus points, legendary chests and their odds, monsters that carry loot, health orbs, merchant stock and prices, sell value, potion stacks.
+- **Combat ported from the original.** Unaware monsters can't attack, the health floor on Easy and Normal, damage from all gear, unarmed and dog scaling, sneak dazes, flurry, poison, bleed and polymorph strikes, dodge reflex, thorns, life leech, wrathsong, pain and enrage charging, sleep shortened by hits, bush cover, spell charging rules.
+- **Monster AI ported.** Awareness, perception, pack alerts, wandering, keeping range, spell choice, the original's A* pathing with random tie breaks, awareness icons.
+- **Spells, potions and timed effects** ported, with their animations, projectiles, startles and dodges.
+- **Saving.** The whole game saves after every action and continues mid level.
+- **Towns.** Walled houses with interiors, doors, furniture and farm plots.
+- **Sight.** The original's field of view and tile shading; the player's sight radius matched exactly.
+- **Shop and merchant.** The original CqMerchant: what you wear and what a swap changes, buy rules, auto selling refused, duplicate and worse gear.
+- **Spyglass, windrunners, talent inspector**, the active effects list, fading notifications, hurt and level end flashes, death spin and hit droplets.
+
+## 9 December 2026: the original's levels, bosses and modes
+
+- **Level generator rewritten** as a port of the original's: rolling particle terrain, entrances and exits, clearings, carts, buildings, edge clean up, prop sets, BSP rooms with furniture and doors, mazes, and every level script. Acts 1, 2 and 3 now play on the original's own scripts, including the Labyrinth with its lieutenants, keys and locked doors.
+- **Effects.** Damage numbers, chest sparkle, sprite bursts, glows, pickup floats; spell cards show their full recharge time.
+- **Perks and traits.** Item prefixes, standard enchantments, extra gold, perk spells, Ghost Run, Transmute, Noncombatant, Sense Legendaries, Landlord; the Pistol reloads by resting; the Alchemist's combine screen.
+- **Flight and pits.** Fliers cross open air; recoil, uppercuts and throws can drop anyone to their death.
+- **Bosses as the original's.** Asterion, Xiatol the dragon (swipes, sidesteps, Inhale and Fire Breath, burning ground) and Shiurath with its eyes and tentacles; camera pans, boss music and the boss health bar.
+- **The Tower.** Endless floors with bosses, keys, tiers, loot and merchant rules.
+- **Score and high scores.** The original's formula, a HUD counter, breakdowns on death and victory, a list per act and for the Tower.
+- **Continues and the Ankh.** Respawn at the level start, as the original.
+- **Drawing.** Lighting blended like the original's tilemap with grey fog over remembered ground; tiles composited with the original's depth images; characters depth tested so tall scenery hides whoever stands behind it.
+- **Meta progression.** Achievements, ranks, morale, unlocks, continue costs, the squire chest, plus Unlock everything and Relock everything. Continues are free for now.
+- **Your requests.** showBuff floats as the original, keeping the Carapace! and "+N stat" floats; the found item dialog always shows; an inspect lens on the Hero tab; Consecrate; footsteps (and the bush rustle) at a quarter volume.
+- **First audits.** Frozen time, spyglass stealth, mobile vision values, dispel scoring, Elemental Pact, sleep, boss enslaving, the Enslave charge rule, ally heading, teleport rules, the route failsafe, Area Cleared, Skip Turn; a screen by screen pass so each of the original's screens has an equal or better one here; a final rendering and sound audit (blood drops, champion outlines, health bars, status marks, Sense Danger, dragon facing and glow, silent sound names, difficulty emblems, achievement lines).
+
+## 10 December 2026: hunting the remaining differences
+
+Found by comparing each system with the decompiled original, line by line.
+
+- **Health orbs lasted about six times too long.** They now fade in about a dozen turns, with the original's blink. (This was the difference you had spotted.)
+- **Easy starts with a free Ankh.**
+- **Doors take half a turn to open,** and you stay where you are.
+- **Wall sliding:** walking into a wall slides you toward the nearest opening.
+- **Dazed stumbling:** a dazed hero goes a random way 67% of the time.
+- **Only monsters that have noticed you open doors,** and none in the Labyrinth.
+- **Monster pathing costs:** open doors cost like floor, burning ground is avoided, the hunted actor's own tile counts as one step.
+- **Deep Tower floors** let packs start a little nearer.
+- **The mobile build's rules,** which the SWF carries behind Configuration.shouldUseMobileUI(): every monster one speed slower, and each level's sight stretched toward 65%. We follow the iOS rules.
+- **The first level starts** on the entry tile nearest the top left, as the original.
+- **No XP** for killing your own allies or mirror images; monsters killed by anything else still give XP.
+- **Spell durations by difficulty** only for spells you find, buy or learn.
+- **Traps and tentacles** start watching unless you are calmed.
+- **Your timers run at the end of the wait** (with burning, charging and the end of turn checks), so a curse a monster lays on you starts wearing off before your next move.
+- **Loot ages first** in each world tick.
+- **The dog tick bug fixed:** in the original, with the dog along, the last monster in the level's list loses about half its turns. We found it, briefly matched it, then fixed it on purpose (see docs/todo.md).
+- **Monster spell sight lines:** within the monster's sight, and blocked by bushes as well as walls.
+- **Summons** appear on a tile you can see within a square around the caster, and may land on open doors and chests.
+- **Where a monster's loot lands:** its own tile, else the nearest free tile, favouring straight neighbours, never under anyone. We keep loot off the stairs.
+- **Civilians leave only coin;** the merchant's coin purse grows with the Tower's price scale; nothing falls over open air.
+- **The spell pool** is rolled when a run starts and refilled only when it runs dry.
+- **Music and sound effect volume sliders** in Options.

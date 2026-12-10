@@ -68,6 +68,10 @@ button.subtle { background: transparent; color: var(--muted); }
 .small { font-size: 12px; color: var(--muted); }
 .error { color: #ff8a8a; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.vol { display: flex; align-items: center; gap: 10px; margin: 10px 0; font-size: 14px; }
+.vol .vollabel { flex: 0 0 104px; }
+.vol input[type=range] { flex: 1; min-width: 0; height: 28px; accent-color: var(--accent); }
+.vol .volpct { flex: 0 0 40px; text-align: right; color: var(--gold); font-variant-numeric: tabular-nums; }
 .row > button { flex: 1; }
 .chip { padding: 6px 10px; border-radius: 16px; }
 .chip.on { background: #5a3a1c; border-color: var(--accent); }

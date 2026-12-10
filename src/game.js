@@ -1871,14 +1871,12 @@ export class Game {
         if (p.alive) this.playerTurnComplete();
         if (!p.alive) continue;
       }
-      // The original's quirk: with a dog along, once the dog or any monster
-      // takes a turn in a tick, the tick's count of actors comes up one short,
-      // so the last monster in the list sits out the rest of that tick.
-      let skip = null;
+      // (the original has a bug here: with a dog along, its count of actors
+      // comes up one short once anyone acts, so the last monster in the list
+      // loses ticks; we fixed it, see docs/todo.md)
       for (const a of this.allActors()) {
         if (a === p) continue;
         if (frozen) continue;
-        if (a === skip) continue;
         a.ap += a.speedEff();
         while (a.alive && a.ap >= AP_TURN) {
           a.ap -= AP_TURN;
@@ -1889,10 +1887,6 @@ export class Game {
           this.startOfTurn(a);
           if (!a.alive) break;
           if (a.has('sleep')) continue;
-          if (this.dog && !skip) {
-            const live = this.mobs.filter((m) => m.alive);
-            skip = live.length ? live[live.length - 1] : null;
-          }
           if (a.kind === 'dog' && a.has('paralysis')) continue;
           if (a.kind === 'dog') this.dogTurn(a);
           else this.mobTurn(a);

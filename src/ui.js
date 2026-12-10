@@ -197,10 +197,40 @@ export class UI {
       h('div', { class: 'row' },
         h('button', { onclick: () => { this.audio && this.audio.setMusic(!this.audio.musicOn); refresh(); } }, `${this.db.str('OPTIONS_MUSIC', 'Music')}: ${this.audio && this.audio.musicOn ? 'on' : 'off'}`),
         h('button', { onclick: () => { this.audio && this.audio.setSfx(!this.audio.sfxOn); refresh(); } }, `${this.db.str('OPTIONS_SOUND', 'Sound')}: ${this.audio && this.audio.sfxOn ? 'on' : 'off'}`)),
+      this.volumeRow('Music volume', 'musicVol', (v) => this.audio && this.audio.setMusicVolume(v)),
+      this.volumeRow('Sound volume', 'sfxVol', (v) => {
+        if (!this.audio) return;
+        this.audio.setSfxVolume(v);
+        this.audio.sfx('potionequipped');
+      }),
       h('div', { class: 'row' }, ...['left', 'right', 'off'].map((side) => h('button', { class: 'chip' + (getJson('pad', 'right') === side ? ' on' : ''), onclick: () => { setJson('pad', side); this.applyPadSide(); refresh(); } }, side === 'off' ? 'No arrows' : `Arrows ${side}`))),
       h('div', { class: 'row' }, h('button', { class: 'chip' + (getJson('tapwalk', false) ? ' on' : ''), onclick: () => { setJson('tapwalk', !getJson('tapwalk', false)); refresh(); } }, getJson('tapwalk', false) ? 'Tap far away to walk there: on' : 'Tap far away to walk there: off')),
       h('div', { class: 'row' }, h('button', { class: 'chip' + (getJson('hints', true) ? ' on' : ''), onclick: () => { setJson('hints', !getJson('hints', true)); if (getJson('hints', true)) setJson('hintsSeen', {}); refresh(); } }, getJson('hints', true) ? 'Tutorial hints: on' : 'Tutorial hints: off')),
     ];
+  }
+
+  // Our own volume sliders (the original has only on and off)
+  volumeRow(label, key, set) {
+    const now = Math.round(100 * (this.audio ? this.audio[key] : getJson(key, 1)));
+    const pct = h('span', { class: 'volpct' }, now + '%');
+    let last = 0;
+    const input = h('input', {
+      type: 'range', min: 0, max: 100, step: 5, value: now, 'aria-label': label,
+      oninput: (e) => {
+        const v = Number(e.target.value);
+        pct.textContent = v + '%';
+        // the sound sample plays at most a few times a second while dragging
+        if (key === 'sfxVol') {
+          if (performance.now() - last < 250) {
+            if (this.audio) this.audio.setSfxVolume(v / 100);
+            return;
+          }
+          last = performance.now();
+        }
+        set(v / 100);
+      },
+    });
+    return h('label', { class: 'vol' }, h('span', { class: 'vollabel' }, label), input, pct);
   }
 
   showOptions(back) {

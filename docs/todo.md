@@ -16,3 +16,6 @@ Where the original's mobile and desktop builds differ (Configuration.shouldUseMo
 - The Hero tab's inspect lens and stat explanations are ours; the original has no drop or unequip for worn gear, so neither do we.
 - Item cards show a few stats the original hides (STAT_FORMAT HIDE), such as the Consecrate marker.
 - Footsteps play at a quarter of the original's volume, by choice.
+
+## Original bugs we fixed on purpose
+- The dog's tick count (CqLevel.tick): with the Ranger's dog along, once the dog or any monster takes its turn in a world tick, the original recounts the actors as mobs.length + 1 instead of + 2, so the last monster in the level's list sits out the rest of that tick and gets roughly half its turns. We fixed it: every monster gets every tick, dog or no dog.

@@ -7,6 +7,10 @@ const MUSIC_FOR = {
   BossTheme: 'music_boss_mp3', FinalBossTheme: 'music_boss_final_mp3', MenuTheme: 'music_menu_mp3',
 };
 
+// the game's own balance between music and effects; the sliders scale these
+const MUSIC_MIX = 0.45;
+const SFX_MIX = 0.8;
+
 export class Audio {
   constructor(blobs) {
     this.blobs = blobs || {};
@@ -17,6 +21,9 @@ export class Audio {
     this.musicKey = null;
     this.musicOn = getJson('music', true);
     this.sfxOn = getJson('sfx', true);
+    // our volume sliders, 0 to 1, on top of the game's own mix
+    this.musicVol = getJson('musicVol', 1);
+    this.sfxVol = getJson('sfxVol', 1);
   }
 
   // Must be called from a user gesture (iOS).
@@ -28,10 +35,10 @@ export class Audio {
       this.master = this.ctx.createGain();
       this.master.connect(this.ctx.destination);
       this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = 0.45;
+      this.musicGain.gain.value = MUSIC_MIX * this.musicVol;
       this.musicGain.connect(this.master);
       this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.value = 0.8;
+      this.sfxGain.gain.value = SFX_MIX * this.sfxVol;
       this.sfxGain.connect(this.master);
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
@@ -105,5 +112,17 @@ export class Audio {
   setSfx(on) {
     this.sfxOn = on;
     setJson('sfx', on);
+  }
+
+  setMusicVolume(v) {
+    this.musicVol = Math.max(0, Math.min(1, v));
+    setJson('musicVol', this.musicVol);
+    if (this.musicGain) this.musicGain.gain.value = MUSIC_MIX * this.musicVol;
+  }
+
+  setSfxVolume(v) {
+    this.sfxVol = Math.max(0, Math.min(1, v));
+    setJson('sfxVol', this.sfxVol);
+    if (this.sfxGain) this.sfxGain.gain.value = SFX_MIX * this.sfxVol;
   }
 }
