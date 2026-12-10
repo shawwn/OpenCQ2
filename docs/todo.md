@@ -24,6 +24,8 @@ Where the original's mobile and desktop builds differ (Configuration.shouldUseMo
 - An orb's extra healing for your dog (with Dog Link) shows no "Healed" text on the dog, as the original's does.
 - Chests and monsters: the original's addChests never checks for monsters, so a chest can start out under one, and monsters walk over chests freely. Ours never places a chest under a monster, and monsters treat a chest like a closed door when finding their way (cost 10), so they go round one when they can and cross only when it is the only way. Wandering monsters don't step onto chests when they have another choice.
 
+- Perks on the Hero tab: the original's character screen shows both perk icons with their name and description in a popup (CqCharacterDialog.setPerkPopups), which ours had been missing. Ours shows them as cards read through the tab's 🔍, and adds exact numbers for buffs the description leaves vague, read from how the game uses them.
+
 ## Original bugs we fixed on purpose
 - The dog's tick count (CqLevel.tick): with the Ranger's dog along, once the dog or any monster takes its turn in a world tick, the original recounts the actors as mobs.length + 1 instead of + 2, so the last monster in the level's list sits out the rest of that tick and gets roughly half its turns. We fixed it: every monster gets every tick, dog or no dog.
 - The dragon's smoke as a tile catches fire (CqDragon.castFire): 40% of the time it means to puff seven smoke particles, but it places them with getTilePixelX(x), passing the dragon's own pixel position where a tile number belongs, so they appear thousands of pixels off the map and never show. We put them on the tile that caught.

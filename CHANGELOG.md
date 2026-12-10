@@ -4,6 +4,8 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (afternoon)
 
+- **Your perks in game:** the Hero tab now shows the trait and starting kit you picked, as the original's character screen did (we had left them out). With its 🔍 on, tap one to read what it does, including the numbers the description leaves out (how much morale, how many turns, how much gold).
+- **Shadow Walk says FIND COVER:** as in the original, while an alert enemy can see you the Shadow Walk slot greys out and reads FIND COVER, fading in as it charges. Tapping it still tells you why it can't be cast.
 - **Unlock everything, without losing your place:** the switch is now on the New adventure screen as well as Unlocks. While it's on, everything is playable and your own progress keeps counting underneath (achievements, morale, blood samples, and you can still buy unlocks). Anything open only because of the switch shows 🔓 and what it would take on your own. Turn it off and you're back to exactly your own progress. The original had the same idea as a one-session Options cheat.
 - **Flight checked against the original:** flying over bushes now drops their -2 defense and +2 stealth, as the original (the effects panel stops listing Bushes), and fire only spares you where you're flying over it. The Teleport scroll no longer wipes your map: as the original, what was in sight becomes remembered and you see afresh from where you land.
 - **Gliding sees over things,** as the original: while you fly you see over anything you could fly over, such as bushes, the dragon's flames and town fences. Our sight check had been ignoring this for everything except a few props.

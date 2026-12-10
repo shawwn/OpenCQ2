@@ -255,3 +255,9 @@ label.toggle input { width: 22px; height: 22px; flex: none; }
 .card .line .effect, .card .line.effect { color: #b8e0a8; }
 .toggle.unlockall { display: block; margin: 2px 0 8px; }
 .toggle.unlockall .small { color: var(--muted); }
+/* Shadow Walk while you're seen: greyed, with the original's FIND COVER */
+.slot .cover { position: absolute; inset: 0; border-radius: inherit; z-index: 3; pointer-events: none; display: flex; align-items: center; justify-content: center; text-align: center; background: rgba(8, 8, 20, 0.62); color: #ffd866; font-size: 9px; font-weight: 800; line-height: 1.05; letter-spacing: 0.3px; text-shadow: 0 1px 2px #000; font-style: normal; }
+.slot.blocked img { filter: grayscale(1) brightness(0.7); }
+.equip.perkrow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+.equip.perkrow .card { margin: 0; min-width: 0; }
+.equip.perkrow .card .name { overflow-wrap: anywhere; }

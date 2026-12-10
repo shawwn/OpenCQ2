@@ -1158,8 +1158,15 @@ export class UI {
         h('div', { class: 'statline' }, h('span', {}, h('b', {}, 'HP'), ` ${p.totalHp}/${p.totalMaxHp}`), st('attack', 'Atk'), st('defense', 'Def'), st('speed', 'Spd'), st('stealth', 'Sth'), st('intelligence', 'Int'), st('faith', 'Fth'), st('spellResist', 'Res')),
         h('p', {}, `XP ${Math.floor(p.xp)} / ${Math.floor(xpForNext(p.level))}   Gold ${p.gold}   Kills ${g.kills}`),
         h('div', { class: 'row talenthead' },
-          h('p', {}, this.equipInspect ? 'Tap a piece of gear to read about it.' : 'Equipment'),
+          h('p', {}, this.equipInspect ? 'Tap a perk or gear to read about it.' : 'Perks and equipment'),
           h('button', { class: 'chip lens' + (this.equipInspect ? ' on' : ''), title: 'Inspect', onclick: () => { this.equipInspect = !this.equipInspect; this.showCharacter('stats'); } }, '🔍')),
+        // the trait and starting kit picked for this hero
+        h('div', { class: 'equip perkrow' + (this.equipInspect ? ' inspecting' : '') }, ...(p.perks || []).map((id) => this.db.perks.find((r) => r.ID === id)).filter(Boolean).map((r) => {
+          const card = h('div', { class: 'card' }, h('img', { src: this.atlas.iconUrl('perks', r.Sprite, 32) }),
+            h('div', {}, h('div', { class: 'name' }, this.db.str(r.ID, prettify(r.ID))), h('div', { class: 'line' }, String(r.Slot) === '1' ? 'Starting kit' : 'Trait')));
+          if (this.equipInspect) card.onclick = () => this.inspectPerk(r);
+          return card;
+        })),
         h('div', { class: 'equip' + (this.equipInspect ? ' inspecting' : '') }, ...EQUIP_SLOTS.map((s) => {
           if (!p.equip[s]) return h('div', { class: 'card empty' }, `No ${this.slotName(s)}`);
           const card = this.itemCard(p.equip[s]);
@@ -1323,12 +1330,17 @@ export class UI {
     const spells = h('div', { class: 'spells' }, ...p.spells.map((s, k) => {
       if (!s) return h('div', { class: 'slot empty' });
       const frac = Math.min(1, s.points / s.required);
-      const ready = frac >= 1;
+      // CqInventoryProxy: Shadow Walk says FIND COVER while an alert enemy can
+      // see you (canShadowWalk), fading in from 60% charge to full
+      let cover = 0;
+      if (s.id === 'SHADOW_WALK' && !g.canShadowWalk(p)) cover = frac >= 1 ? 1 : Math.max(0, (frac - 0.6) * 2.5);
+      const ready = frac >= 1 && cover < 1;
       const active = this.mode && this.mode.type === 'cast' && this.mode.slot === k;
-      return h('button', { class: 'slot spell' + (ready ? ' ready' : '') + (active ? ' active' : ''), onclick: () => this.tapSpell(k) },
+      return h('button', { class: 'slot spell' + (ready ? ' ready' : '') + (active ? ' active' : '') + (cover >= 1 ? ' blocked' : ''), onclick: () => this.tapSpell(k) },
         h('img', { src: this.atlas.iconUrl('spells', s.sprite, 32) }),
         // the original's charge clock: a dark wedge that sweeps away clockwise from 12 o'clock
         frac < 1 ? h('i', { class: 'charge', style: `background:conic-gradient(transparent 0deg ${(Math.min(frac, 0.98) * 360).toFixed(1)}deg, rgba(0,0,24,0.5) ${(Math.min(frac, 0.98) * 360).toFixed(1)}deg 360deg)` }) : null,
+        cover > 0 ? h('i', { class: 'cover', style: `opacity:${cover.toFixed(2)}` }, ...String(this.db.str('UI_SHADOW_WALK_BLOCK', 'FIND\\nCOVER')).split(/\\n|\n/).flatMap((t, i) => i ? [h('br'), t] : [t])) : null,
         h('small', { class: 'key' }, k + 1));
     }));
     const belt = h('div', { class: 'belt' }, ...p.belt.map((b, k) => {
@@ -1626,6 +1638,49 @@ export class UI {
   }
 
   // A talent's description, its effect per rank, what it needs, and any skill it teaches.
+  // A perk (txt_perks): its own description, then the numbers it hides
+  inspectPerk(r) {
+    const lines = String(this.db.descriptions.get(r.ID) || '').split(/\\n|\n/).filter(Boolean);
+    const box = h('div', { class: 'panel' },
+      h('div', { class: 'card' }, h('img', { src: this.atlas.iconUrl('perks', r.Sprite, 48) }),
+        h('div', {}, h('div', { class: 'name' }, this.db.str(r.ID, prettify(r.ID))),
+          h('div', { class: 'line req' }, (String(r.Slot) === '1' ? 'Starting kit' : 'Trait') + ', chosen when this hero began.'),
+          ...lines.map((l) => h('div', { class: 'line' }, l)),
+          ...this.perkDetailLines(r).map((l) => h('div', { class: 'line' }, h('span', { class: 'effect' }, l))))),
+      h('button', { onclick: () => this.showCharacter('stats') }, 'Back'));
+    this.openOverlay(box);
+  }
+
+  // what a perk's buffs do, where its description leaves the numbers out
+  // (each as the game uses them: CqActor kill bonuses, GameState level ends,
+  // CqBag gold, the charge rates, CqPlayer.onNewLevel)
+  perkDetailLines(r) {
+    const out = [];
+    if (r.ExtraGold > 0) out.push(`Started you with ${r.ExtraGold} extra gold.`);
+    for (const [b, v] of [[r.Buff1, r.Buff1Val], [r.Buff2, r.Buff2Val], [r.Buff3, r.Buff3Val]]) {
+      if (!b) continue;
+      const line = {
+        morale_levelclear: `+${v} morale for each level you clear.`,
+        morale_stealthkill: `+${v} morale for each Sneak Attack kill.`,
+        morale_fireballkill: `+${v} morale for each kill with Fireball or Ice Blast.`,
+        morale_goldbonus: `+${v} morale for each gold coin you pick up.`,
+        morale_stunnedkill: `+${v} morale for each kill on an enemy that is asleep, paralysed or dazed.`,
+        morale_paladinkill: `+${v} morale for each kill on an enemy under Judgement, or ${2 * v} with Righteous Fury's critical.`,
+        morale_combine: `+${v} morale for each successful Combine.`,
+        berserk_speed: `Berserk and Frenzy charge ${v}% faster.`,
+        sneak_daze: `A Sneak Attack dazes for about ${Math.round(0.35 * v / 6)} to ${Math.round(v / 6)} turns instead of dealing extra damage.`,
+        dog_resurrect_speed: `Your dog's resurrection charges ${v === 100 ? 'twice' : (100 + v) / 100 + ' times'} as fast.`,
+        vision_boost: `Sight in dark areas grows by ${v / 10} tiles (up to ${Math.round(8.2 * 0.65 * 10) / 10}).`,
+        bow_speed: v === -50 ? 'Your Bow charges at half speed.' : `Your Bow charges ${Math.abs(v)}% ${v < 0 ? 'slower' : 'faster'}.`,
+        spitting_blood: `-1 attack while at 75% health or more. Below half health, +${v}% chance to crit, and those crits blind for about ${Math.round(v / 6)} to ${Math.round(2 * v / 6)} turns.`,
+        legendary_drop: `+${v}% chance that a chest holds a legendary, while legendaries can still turn up.`,
+        earn_rent: `+${v} gold on every new level (${Math.round(v / 2)} in the Tower).`,
+      }[b];
+      if (line) out.push(line);
+    }
+    return out;
+  }
+
   inspectTalent(t, effect) {
     const g = this.game;
     const p = g.player;
