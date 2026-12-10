@@ -205,3 +205,23 @@ label.toggle input { width: 22px; height: 22px; flex: none; }
 .levelend .l3 { font-size: 18px; color: #7fc8ff; margin-top: 6px; }
 .levelend .l3.blocked { color: #ff7d7d; }
 .levelend.gone { opacity: 0; }
+.warn { color: #ffb36a; }
+.actclear { text-align: center; margin: 6px 0 10px; }
+.actclear .big { font-size: 32px; font-weight: bold; color: #f9de43; letter-spacing: 1px; }
+.actclear .sub { font-size: 13px; color: #a86020; color: #a85f20; }
+.row.resume { flex-wrap: nowrap; }
+.row.resume .big { flex: 1; }
+.row.resume .subtle { flex: none; width: auto; padding: 0 12px; }
+.rank-badge { margin-left: 12px; color: #c9a2ff; font-weight: bold; }
+.credits { max-height: 90vh; overflow-y: auto; text-align: center; }
+.credits .ctitle { color: #c2ac30; font-weight: bold; margin-top: 12px; }
+.credits .cnames { color: #fff; }
+.credits .cnames.split { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; font-size: 13px; }
+.chip.cleared { color: #9f9; }
+.hint { position: fixed; left: 50%; transform: translateX(-50%); z-index: 8; max-width: 80vw; background: rgba(20, 16, 30, 0.92); border: 1px solid #ffd76a;
+  color: #fff; border-radius: 10px; padding: 8px 12px; font-size: 13px; text-align: center; transition: opacity 0.5s; display: flex; flex-direction: column; gap: 2px; }
+.hint b { color: #ffd76a; }
+.hint .arrow { color: #ffd76a; font-size: 12px; }
+.hint.at-spells, .hint.at-belt { bottom: calc(150px + env(safe-area-inset-bottom)); }
+.hint.at-hp { top: calc(70px + env(safe-area-inset-top)); }
+.hint.gone { opacity: 0; }

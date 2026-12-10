@@ -1303,6 +1303,31 @@ export class Game {
     this.loot.push(l);
   }
 
+  // CqMobileItemDialog.dropItem: put a spell or belt item down on your tile
+  // (whatever lies there moves aside); it takes no turn
+  dropHere(kind, slot) {
+    const p = this.player;
+    let item;
+    if (kind === 'spell') {
+      const s = p.spells[slot];
+      if (!s || s.locked) return false;
+      p.spells[slot] = null;
+      item = { kind: 'spell', id: s.id, name: s.name, sprite: s.sprite, spell: s };
+      this.metaSpellsEquipped();
+    } else {
+      item = p.belt[slot];
+      if (!item) return false;
+      p.belt[slot] = null;
+    }
+    const here = this.lootAt(p.x, p.y);
+    if (here) {
+      const spot = this.findLootSpot(p.x, p.y);
+      if (spot) [here.x, here.y] = spot;
+    }
+    this.loot.push({ x: p.x, y: p.y, kind: 'item', item });
+    return true;
+  }
+
   findLootSpot(x, y) {
     for (let r = 0; r < 5; r++)
       for (let dy = -r; dy <= r; dy++)

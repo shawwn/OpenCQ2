@@ -142,6 +142,7 @@ export class UI {
 
   // ---------- screens ----------
   showTitle() {
+    this.dismissHint(null);
     this.game = null;
     this.pad.classList.add('hidden');
     this.audio && this.audio.playMusic('MenuTheme');
@@ -153,15 +154,72 @@ export class UI {
     const box = h('div', { class: 'panel title' },
       h('h1', {}, 'OpenCQ2'),
       h('p', { class: 'sub' }, 'An open engine for Cardinal Quest II'),
-      save ? h('button', { class: 'big', onclick: () => this.continueRun(save) }, `Continue (${this.db.str(save.player.classId, save.player.classId)}, Act ${save.chapter} level ${save.levelIndex + 1})`) : null,
+      // NewMainMenuState's resume line: hero, level, and where they are
+      save ? h('div', { class: 'row resume' },
+        h('button', { class: 'big', onclick: () => this.continueRun(save) }, `Continue: ${save.isTower || save.chapter === 4 ? `The Tower, ${this.db.str('UI_FLOOR', 'Floor').toLowerCase()} ${save.levelIndex + 1}` : `Act ${save.chapter}, ${this.db.str('UI_LEVEL', 'Level').toLowerCase()} ${save.levelIndex + 1}`} (${this.db.str(save.player.classId, save.player.classId)}, lv ${save.player.level || 1})`),
+        h('button', { class: 'subtle', onclick: () => this.confirmDelete() }, this.db.str('UI_CLEARDATA', 'Delete'))) : null,
       h('button', { class: 'big', onclick: () => this.showNewGame(unlocked) }, 'New game'),
       h('button', { onclick: () => this.showHighScores() }, 'High scores'),
       h('button', { onclick: () => this.showAchievements() }, 'Achievements'),
       h('button', { onclick: () => this.showUnlockSettings() }, 'Unlocks'),
-      h('div', { class: 'row center' }, this.moraleBadge()),
+      h('div', { class: 'row center' }, this.moraleBadge(), this.meta.highestRank ? h('span', { class: 'rank-badge' }, `${this.db.str('RANK', 'Rank')}: ${this.db.str('RANK' + this.meta.highestRank, String(this.meta.highestRank))}`) : null),
+      h('button', { onclick: () => this.showOptions(() => this.showTitle()) }, this.db.str('MENU_OPTIONS', 'Options')),
       h('button', { onclick: () => this.showHelp() }, 'How to play'),
+      h('button', { onclick: () => this.showCredits() }, this.db.str('MENU_CREDITS', 'Credits')),
       h('button', { class: 'subtle', onclick: () => this.opts.onResetAssets && this.opts.onResetAssets() }, 'Load a different SWF'),
     );
+    this.openOverlay(box, false);
+  }
+
+  // NewMainMenuState's Delete: the run is thrown away, with no score or morale
+  confirmDelete() {
+    const box = h('div', { class: 'panel' },
+      h('h3', {}, this.db.str('DELETE_TITLE', 'Delete Game')),
+      h('p', {}, this.db.str('DELETE_MESSAGE', 'Are you sure you want to delete your current run?').replace(/\\n/g, '\n')),
+      h('div', { class: 'row' },
+        h('button', { onclick: () => this.showTitle() }, this.db.str('DELETE_CANCEL', 'Cancel')),
+        h('button', { class: 'big', onclick: () => { setJson('save', undefined); this.showTitle(); } }, this.db.str('DELETE_OK', 'Delete'))));
+    this.openOverlay(box, false);
+  }
+
+  // OptionsState (and the in-game menu's settings): sound, music, controls
+  optionRows(refresh) {
+    return [
+      h('div', { class: 'row' },
+        h('button', { onclick: () => { this.audio && this.audio.setMusic(!this.audio.musicOn); refresh(); } }, `${this.db.str('OPTIONS_MUSIC', 'Music')}: ${this.audio && this.audio.musicOn ? 'on' : 'off'}`),
+        h('button', { onclick: () => { this.audio && this.audio.setSfx(!this.audio.sfxOn); refresh(); } }, `${this.db.str('OPTIONS_SOUND', 'Sound')}: ${this.audio && this.audio.sfxOn ? 'on' : 'off'}`)),
+      h('div', { class: 'row' }, ...['left', 'right', 'off'].map((side) => h('button', { class: 'chip' + (getJson('pad', 'right') === side ? ' on' : ''), onclick: () => { setJson('pad', side); this.applyPadSide(); refresh(); } }, side === 'off' ? 'No arrows' : `Arrows ${side}`))),
+      h('div', { class: 'row' }, h('button', { class: 'chip' + (getJson('tapwalk', false) ? ' on' : ''), onclick: () => { setJson('tapwalk', !getJson('tapwalk', false)); refresh(); } }, getJson('tapwalk', false) ? 'Tap far away to walk there: on' : 'Tap far away to walk there: off')),
+      h('div', { class: 'row' }, h('button', { class: 'chip' + (getJson('hints', true) ? ' on' : ''), onclick: () => { setJson('hints', !getJson('hints', true)); if (getJson('hints', true)) setJson('hintsSeen', {}); refresh(); } }, getJson('hints', true) ? 'Tutorial hints: on' : 'Tutorial hints: off')),
+    ];
+  }
+
+  showOptions(back) {
+    const box = h('div', { class: 'panel' },
+      h('h2', {}, this.db.str('OPTIONS_TITLE', 'Options')),
+      ...this.optionRows(() => this.showOptions(back)),
+      h('button', { class: 'big', onclick: back }, this.db.str('OPTIONS_OK', 'OK')));
+    this.openOverlay(box, false);
+  }
+
+  // CreditsState: the original's credits, word for word
+  showCredits() {
+    const T = (t) => h('div', { class: 'ctitle' }, t);
+    const C = (...names) => h('div', { class: 'cnames' }, ...names.map((n) => h('div', {}, n)));
+    const box = h('div', { class: 'panel credits' },
+      h('h2', {}, 'Cardinal Quest II'),
+      T('Programmer & Designer'), C("Ruari O'Sullivan"),
+      T('Based on "Cardinal Quest" by'), C('Ido Yehieli'),
+      T('Environment Artist & Additional Art'), C('John Attea'),
+      T('Illustrators'), C('Daisy Williams', 'West Clendinning'),
+      T('Additional Artists'), C('Stephen Challener', 'Jagosh Kalezich', 'Ben Palgi'),
+      T('Composer'), C('Whitaker Trebella'),
+      T('Additional Programmer'), C('Joshua Day'),
+      T('Special Thanks'), C('Albert Marshall', 'Brittany & Eli', 'Elizabeth Curson', 'Henric Swahn', 'John McAnally III', 'Tom Attea', 'Wes Smith', 'the team at Kongregate'),
+      T('Testers'), h('div', { class: 'cnames split' }, ...['Alex Cançado', 'Alexey Zubkov', 'Alistair Roche', 'Almog Koren', 'Andrew Fletcher', 'Ash Berlin', 'Chris Coleman', 'Darren Grey', 'Dom Camus', 'Dominic Baggott', 'Ed Stastny', 'Hayden Scott-Baron', 'James Andrews', 'Jan Willem Nijman', 'Jarrad Woods', 'Jasper Byrne', 'Jessica denHeyer', 'Jonas Kyratzes', 'Jonathan Pikalek', 'Jonathan Prior', 'Jonathan Whiting', 'Joseph Nichols', 'Liam Dawe', 'Lloyd Atkinson', 'Matthew Antezzo', 'Michael Bonfils', 'Michael Brough', 'Nate Drake', 'Neil Murton', 'Neil Thapen', 'Nicolai Troshinsky', 'Ricardo J. Méndez', 'Robert Yang', 'Sean Chan', 'Stephen Jones', 'Stephen Kenway', 'Stephen Lavelle', 'Steven Roberts', 'Stuart Hill', 'Terry Cavanagh', 'Tim Bewick', 'Tormod Renberg Lerøy'].map((n) => h('div', {}, n))),
+      T('and thanks to many others'), T('without whose help and advice'), T('this game would be lesser'),
+      h('p', { class: 'small' }, 'OpenCQ2 reads the art, data and sounds from your own copy of the game.'),
+      h('button', { class: 'big', onclick: () => this.showTitle() }, this.db.str('UI_MENU', 'Menu')));
     this.openOverlay(box, false);
   }
 
@@ -258,7 +316,11 @@ export class UI {
         ),
         // the tower has one difficulty of its own
         sel.chapter === 4 ? h('p', { class: 'small' }, 'An endless climb: monsters grow stronger every twenty floors, and a boss guards the stairs every fourth.')
-          : h('div', { class: 'row' }, ...DIFFICULTY.map((d, k) => h('button', { class: 'chip' + (sel.difficulty === k ? ' on' : ''), onclick: () => { sel.difficulty = k; render(); } }, d.name))),
+          : h('div', { class: 'row' }, ...DIFFICULTY.map((d, k) => {
+            // ChapterSelectDifficulty: a tick on each difficulty this class has cleared here
+            const won = getJson('highscores', []).some((r) => r.finished && !r.tower && r.chapter === sel.chapter && r.classId === sel.classId && (r.difficulty || 0) >= k);
+            return h('button', { class: 'chip' + (sel.difficulty === k ? ' on' : '') + (won ? ' cleared' : ''), title: won ? 'Cleared' : '', onclick: () => { sel.difficulty = k; render(); } }, d.name + (won ? ' ✓' : ''));
+          })),
         h('div', { class: 'row' },
           h('button', { onclick: () => this.showTitle() }, 'Back'),
           h('button', { class: 'big', disabled: !ready, onclick: () => ready && this.startRun({ ...sel, perks: chosenPerks.map((r) => r.ID) }) }, ready ? 'Begin' : '🔒 Locked'),
@@ -280,6 +342,8 @@ export class UI {
   startRun(sel) {
     const g = new Game(this.db);
     this.game = g;
+    // kept for Restart (HighScoreState's UI_RESTART: the same hero again)
+    g.startSel = { ...sel, perks: [...(sel.perks || [])] };
     // set first: the first floor's generation reads the challenge rank
     g.challengeRank = this.meta.highestRank;
     g.newRun(sel);
@@ -312,6 +376,63 @@ export class UI {
     // going back after a death counts as a continue, which costs score
     if (continued) g.continueCount = (g.continueCount || 0) + 1;
     this.afterLoad();
+  }
+
+  // CqTutorial: three hints, each shown once (Options can bring them back).
+  // Combat when a monster first comes into view, then items when the coast
+  // is clear, and low health at half health or less.
+  updateHints() {
+    const g = this.game;
+    if (!g || g.state !== 'ready' || !getJson('hints', true)) return this.dismissHint(null);
+    const seen = getJson('hintsSeen', {});
+    const p = g.player;
+    const T = (id, fb) => this.db.str(id, fb).replace(/\\n/g, ' ');
+    if (this.hint) {
+      const hn = this.hint;
+      const low = p.hp + p.buff('life') <= 0.5 * (p.maxHp + p.buff('life'));
+      if (hn.id === 'health' && !low) this.dismissHint('health');
+      else if (hn.id === 'combat' && (g.kills > hn.kills || g.turns - hn.turn > 30)) this.dismissHint('combat');
+      else if (hn.id === 'items' && g.turns - hn.turn > 30) this.dismissHint('items');
+      return;
+    }
+    const low = p.hp + p.buff('life') <= 0.5 * (p.maxHp + p.buff('life'));
+    const foes = g.mobs.some((m) => m.alive && m.faction === 'monster' && g.visible(m.x, m.y) && m.revealed !== false);
+    if (low && !seen.health) this.showHint('health', T('TUT_HEALTH1', 'Low Health'), T('TUT_HEALTH2', 'Use a health potion or reach the exit to recover health.'), 'hp');
+    else if (foes && !seen.combat) this.showHint('combat', T('TUT_COMBAT1', 'Combat'), T('TUT_COMBAT2', 'Run into enemies to attack.') + ' ' + T('TUT_COMBAT3', 'Time your skills wisely - they are slow to recharge.'), 'spells');
+    else if (!foes && seen.combat && !seen.items && p.belt.some(Boolean)) this.showHint('items', '', T('TUT_ITEMS1', 'These items are rare but powerful. Use them well!'), 'belt');
+  }
+
+  showHint(id, head, text, at) {
+    const seen = getJson('hintsSeen', {});
+    seen[id] = true;
+    setJson('hintsSeen', seen);
+    const arrow = h('span', { class: 'arrow' }, at === 'hp' ? '▲' : '▼');
+    const el = h('div', { class: 'hint at-' + at, onclick: () => this.dismissHint(id) }, at === 'hp' ? arrow : null, head ? h('b', {}, head) : null, h('span', {}, text), at === 'hp' ? null : arrow);
+    this.root.append(el);
+    this.hint = { id, el, turn: this.game.turns, kills: this.game.kills };
+  }
+
+  dismissHint(id) {
+    if (!this.hint || (id && this.hint.id !== id)) return;
+    const el = this.hint.el;
+    el.classList.add('gone');
+    setTimeout(() => el.remove(), 600);
+    this.hint = null;
+  }
+
+  // Restart: the same class, act, traits and look again (if still unlocked)
+  restartRun(g) {
+    this.closeOverlay();
+    this.startRun({ ...g.startSel, perks: [...g.startSel.perks] });
+  }
+
+  // Share: the run's score through the phone's share sheet, or the clipboard
+  shareScore(rec) {
+    const total = scoreOf(rec).total;
+    const where = rec.tower ? `on floor ${rec.area} of the Tower` : rec.finished ? `clearing Act ${rec.chapter}` : `in Act ${rec.chapter}, level ${rec.area}`;
+    const text = `I scored ${total} in Cardinal Quest II as a level ${rec.level} ${this.db.str(rec.classId, rec.classId)}, ${where}.`;
+    if (navigator.share) navigator.share({ title: 'Cardinal Quest II', text }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => this.toast('Copied to the clipboard.'));
   }
 
   // Morale this run has earned (HighScoreState's tally): kills, gold,
@@ -468,6 +589,9 @@ export class UI {
           cause ? h('div', { class: 'hs-line' }, cause, r.killerName ? ' ' : '', r.killerName ? h('span', { class: 'gold' }, r.killerName) : '', r.killerSprite ? icon('monsters', r.killerSprite, 20) : null) : null,
           h('div', { class: 'hs-icons' }, ...r.spells.map((x) => icon('spells', x)), ...r.items.map((x) => icon('items', x))));
       })) : h('p', { class: 'sub' }, 'No scores yet.'),
+      h('div', { class: 'row' },
+        latest && list.find((r) => r.date === latest) ? h('button', { onclick: () => this.shareScore(list.find((r) => r.date === latest)) }, this.db.str('UI_SHARE', 'Share')) : null,
+        latest && this.game && this.game.startSel ? h('button', { onclick: () => this.restartRun(this.game) }, this.db.str('UI_RESTART', 'Restart')) : null),
       h('button', { class: 'big', onclick: () => this.showTitle() }, 'Title screen'));
     this.openOverlay(box, false);
     const mark = box.querySelector('li.latest');
@@ -814,11 +938,7 @@ export class UI {
       h('div', { class: 'row' },
         h('button', { onclick: () => this.setZoom(-1) }, 'Zoom −'),
         h('button', { onclick: () => this.setZoom(1) }, 'Zoom +')),
-      h('div', { class: 'row' }, ...['left', 'right', 'off'].map((side) => h('button', { class: 'chip' + (getJson('pad', 'right') === side ? ' on' : ''), onclick: () => { setJson('pad', side); this.applyPadSide(); this.showMenu(); } }, side === 'off' ? 'No arrows' : `Arrows ${side}`))),
-      h('div', { class: 'row' }, h('button', { class: 'chip' + (getJson('tapwalk', false) ? ' on' : ''), onclick: () => { setJson('tapwalk', !getJson('tapwalk', false)); this.showMenu(); } }, getJson('tapwalk', false) ? 'Tap far away to walk there: on' : 'Tap far away to walk there: off')),
-      h('div', { class: 'row' },
-        h('button', { onclick: () => { this.audio && this.audio.setMusic(!this.audio.musicOn); this.showMenu(); } }, `Music: ${this.audio && this.audio.musicOn ? 'on' : 'off'}`),
-        h('button', { onclick: () => { this.audio && this.audio.setSfx(!this.audio.sfxOn); this.showMenu(); } }, `Sound: ${this.audio && this.audio.sfxOn ? 'on' : 'off'}`)),
+      ...this.optionRows(() => this.showMenu()),
       h('button', { onclick: () => this.showHelp() }, 'How to play'),
       h('button', { onclick: () => { this.closeOverlay(); this.showTitle(); } }, 'Save and quit to title'),
       h('button', { class: 'subtle', onclick: () => this.confirmAbandon() }, 'Abandon run'),
@@ -829,7 +949,7 @@ export class UI {
   confirmAbandon() {
     const box = h('div', { class: 'panel' },
       h('h3', {}, 'Abandon this run?'),
-      h('p', {}, 'Your hero and their items will be lost.'),
+      h('p', {}, this.db.str('DELETE_MESSAGE', 'Your hero and their items will be lost.').replace(/\\n/g, '\n')),
       h('div', { class: 'row' },
         h('button', { onclick: () => this.showMenu() }, 'Keep playing'),
         h('button', { class: 'big', onclick: () => { setJson('save', undefined); this.showTitle(); } }, 'Abandon')));
@@ -848,12 +968,15 @@ export class UI {
     // refresh (or the button below) picks up from your last move
     const p = g.player;
     const box = h('div', { class: 'panel' },
-      h('h2', {}, 'You have fallen'),
+      h('h2', {}, this.db.str('GAMEOVER_YOUDIED', 'You Died')),
+      // ContinueState: a Sampling Vial is lost unless you continue
+      p.belt.some((b) => b && b.id === 'POT_SAMPLEVIAL') ? h('p', { class: 'warn' }, this.db.str('GAMEOVER_SAMPLINGVIAL', 'You are holding a Sampling Vial! You will lose it here unless you continue.')) : null,
       this.scoreTable(g, false),
       h('button', { class: 'big', disabled: this.meta.morale < this.continueCost(g), onclick: () => this.doContinue() }, this.continueCost(g) ? `Continue (${this.continueCost(g)} morale)` : 'Continue'),
       h('p', { class: 'sub' }, (this.continueCost(g) ? `You have ${this.meta.morale} morale. ` : '') + 'Continuing puts you back at the start of this level with the map forgotten, and costs 10% of your score.'),
       this.moraleTable(g, false),
-      h('button', { onclick: () => { const at = this.recordHighScore(g, false); setJson('save', undefined); this.showHighScores(at); } }, 'Give up'));
+      h('button', { onclick: () => { const at = this.recordHighScore(g, false); setJson('save', undefined); this.showHighScores(at); } }, 'Give up'),
+      g.startSel ? h('button', { onclick: () => { this.recordHighScore(g, false); setJson('save', undefined); this.restartRun(g); } }, this.db.str('UI_RESTART', 'Restart')) : null);
     this.openOverlay(box, false);
   }
 
@@ -863,13 +986,18 @@ export class UI {
     const at = this.game ? this.recordHighScore(this.game, true) : null;
     const boss = { 1: 'C1BOSS', 2: 'DRAGONBOSS', 3: 'FINALBOSS' }[chapter];
     const text = (chapter === 1 && this.db.descriptions.get('AsterionDefeated')) || `${this.db.str(boss, 'The boss')} is defeated! You have completed ${this.db.str('ACT' + chapter, 'Act ' + chapter)}.`;
+    // ChapterCompleteState's banner
+    const clear = { 1: ['ACT 1 CLEAR', 'MINOTAUR DEFEATED -- LOWLANDS LIBERATED'], 2: ['ACT 2 CLEAR', 'DRAGON VANQUISHED -- MOUNTAINS LIBERATED'], 3: ['ACT 3 CLEAR', 'BEAST DESTROYED -- THE WORLD IS SAFE'] }[chapter] || ['VICTORY', ''];
+    const g = this.game;
     const box = h('div', { class: 'panel' },
-      h('h2', {}, 'Victory!'),
+      h('div', { class: 'actclear' }, h('div', { class: 'big' }, clear[0]), h('div', { class: 'sub' }, clear[1])),
       h('p', { class: 'story' }, text),
-      this.game ? this.scoreTable(this.game, true) : null,
-      this.game ? this.moraleTable(this.game, true) : null,
-      chapter < 3 ? h('p', {}, `Act ${chapter + 1} is now unlocked.`) : null,
+      g ? this.scoreTable(g, true) : null,
+      g ? this.moraleTable(g, true) : null,
+      chapter < 3 && this.meta.isUnlocked('ACT' + (chapter + 1)) ? h('p', {}, `${this.db.str('ACT' + (chapter + 1), 'Act ' + (chapter + 1))} is open.`) : null,
       h('button', { class: 'big', onclick: () => this.showHighScores(at) }, 'High scores'),
+      g && g.startSel ? h('button', { onclick: () => this.restartRun(g) }, this.db.str('UI_RESTART', 'Restart')) : null,
+      at ? h('button', { onclick: () => this.shareScore(at) }, this.db.str('UI_SHARE', 'Share')) : null,
       h('button', { onclick: () => this.showTitle() }, 'Title screen'));
     this.openOverlay(box, false);
   }
@@ -978,7 +1106,7 @@ export class UI {
     const g = this.game;
     const s = g.player.spells[k];
     if (!s) return;
-    if (this.mode && this.mode.type === 'inspect') return this.inspectSpell(s);
+    if (this.mode && this.mode.type === 'inspect') return this.inspectSpell(s, k);
     if (!g.spellReady(s)) {
       const d = this.db.descriptions.get(s.id);
       this.toast(`${s.name}: ${Math.floor((100 * s.points) / s.required)}% charged.${d ? ' ' + d : ''}`);
@@ -999,7 +1127,7 @@ export class UI {
     const g = this.game;
     const it = g.player.belt[k];
     if (!it) return;
-    if (this.mode && this.mode.type === 'inspect') return this.inspectItem(it);
+    if (this.mode && this.mode.type === 'inspect') return this.inspectItem(it, null, k);
     if (g.srcTargetKind(g.srcFromItem(it)) !== 'self') {
       if (this.mode && this.mode.type === 'use' && this.mode.slot === k) return this.cancelMode();
       this.mode = { type: 'use', slot: k, hint: `${it.name}: tap a target` };
@@ -1021,10 +1149,12 @@ export class UI {
     this.updateHud();
   }
 
-  inspectSpell(s) {
+  inspectSpell(s, slot = null) {
     const g = this.game;
     const r = s.row;
     const lines = [];
+    // the original's skill type line
+    lines.push(this.db.str(s.holy && s.unholy ? 'SKILL_DUAL' : s.holy ? 'SKILL_HOLY' : s.unholy ? 'SKILL_MAGICAL' : 'SKILL_PHYSICAL', ''));
     const d = this.db.descriptions.get(s.id);
     if (d) lines.push(d);
     for (const [b, v] of [[r.Buff1, r.Buff1Val], [r.Buff2, r.Buff2Val], [r.Buff3, r.Buff3Val]]) if (b) lines.push(`${v > 0 ? '+' : ''}${v} ${this.statName(b)}`);
@@ -1050,7 +1180,9 @@ export class UI {
     }
     const box = h('div', { class: 'panel' },
       h('div', { class: 'card' }, h('img', { src: this.atlas.iconUrl('spells', s.sprite, 48) }), h('div', {}, h('div', { class: 'name' }, s.name), ...lines.map((l) => h('div', { class: 'line' }, l)))),
-      h('button', { onclick: () => this.closeOverlay() }, 'Close'));
+      h('div', { class: 'row' },
+        h('button', { onclick: () => this.closeOverlay() }, 'Close'),
+        slot != null && !s.locked && g.state === 'ready' ? h('button', { onclick: () => { g.dropHere('spell', slot); this.closeOverlay(); this.cancelMode(); this.updateHud(); } }, this.db.str('UI_DROP', 'Drop')) : null));
     this.openOverlay(box);
   }
 
@@ -1224,9 +1356,15 @@ export class UI {
     this.openOverlay(box);
   }
 
-  inspectItem(it, back = null) {
+  inspectItem(it, back = null, beltSlot = null) {
     const box = h('div', { class: 'panel' });
-    put(box, this.itemCard(it, null, null, true), h('button', { onclick: () => (back ? back() : this.closeOverlay()) }, back ? 'Back' : 'Close'));
+    const g = this.game;
+    // a belt item can be used or dropped from here, as the original's item dialog
+    const belt = beltSlot != null && g && g.state === 'ready';
+    put(box, this.itemCard(it, null, null, true), h('div', { class: 'row' },
+      h('button', { onclick: () => (back ? back() : this.closeOverlay()) }, back ? 'Back' : 'Close'),
+      belt ? h('button', { onclick: () => { g.dropHere('belt', beltSlot); this.closeOverlay(); this.cancelMode(); this.updateHud(); } }, this.db.str('UI_DROP', 'Drop')) : null,
+      belt ? h('button', { class: 'big', onclick: () => { this.closeOverlay(); this.cancelMode(); this.tapBelt(beltSlot); } }, this.db.str('UI_USE', 'Use')) : null));
     this.openOverlay(box);
   }
 
@@ -1409,6 +1547,8 @@ export class UI {
   doCmd(cmd, fromTargeting = false, fromAuto = false, tap = false) {
     const g = this.game;
     if (!g || g.state !== 'ready' || this.overlayOpen || this.cutscene) return;
+    if (cmd.type === 'cast') this.dismissHint('combat');
+    if (cmd.type === 'use') this.dismissHint('items');
     if (!fromAuto) this.autoPath = null;
     const now = performance.now();
     if (tap) this.queued = null;
@@ -1569,6 +1709,7 @@ export class UI {
       this.savedLevel = g.levelIndex;
       this.autosave(true);
     }
+    this.updateHints();
     if (g.prompt && !this.overlayOpen) {
       this.autoPath = null;
       if (g.prompt.type === 'item') this.showItemPrompt();
