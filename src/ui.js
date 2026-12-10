@@ -1777,7 +1777,7 @@ export class UI {
     } else if (e.type === 'cast') {
       if (seen(e.a)) A.sfx(e.s.id === 'BOW' || e.s.id === 'BOW_POISON' ? 'combat_bow_fire' : e.s.id === 'PISTOL' ? 'combat_gun_fire1' : g.hostile(g.player, e.a) ? 'spellcastnegative' : 'spellcast', 0.8);
     } else if (e.type === 'levelup') A.sfx('levelup');
-    else if (e.type === 'step' && !e.flying) A.sfx(e.bush ? ['movement_footstepbushes1', 'movement_footstepbushes2', 'movement_footstepbushes3'] : ['footstep1', 'footstep2', 'footstep3', 'footstep4', 'footstep5', 'footstep6']);
+    else if (e.type === 'step' && !e.flying) A.sfx(e.bush ? ['movement_footstepbushes1', 'movement_footstepbushes2', 'movement_footstepbushes3'] : ['footstep1', 'footstep2', 'footstep3', 'footstep4', 'footstep5', 'footstep6'], 0.25); // ours: a quarter of the original's volume
   }
 
   inspect(x, y, tapped = false) {
