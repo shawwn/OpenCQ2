@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (afternoon)
 
+- **Spells show their damage:** inspecting a spell, or finding one, shows its current damage range at your stats, as the original's spell popup: Pistol grows with Powder, Wrath of God also shows what it does to you, Order Pet shows your dog's damage, and Poison Arrow its extra poison and slow.
 - **Monsters keep off chests.** A chest is never placed under a monster, and monsters go round chests instead of standing on them, unless a chest is the only way through. (The original allows both; see docs/todo.md.)
 - **A spell you swap out drops empty,** as the original: replacing a spell, from a found spell or the shop, leaves the old one on the floor with no charge.
 - **The talent screen says what's missing:** inspecting a talent you can't take lists why in red, as the original: minimum level, a previous talent, a talent it excludes, or the skill an upgrade needs.

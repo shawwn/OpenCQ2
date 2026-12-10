@@ -83,4 +83,5 @@ Systems not yet compared line by line, and new kinds of problem.
 - **Two Pistols are original.** The Alchemist perk at4 gives a locked Pistol with the & prefix, which (in GameState's perk code) deliberately leaves the Pistol talent learnable, so a second, unlocked Pistol comes from the talent. completeTalentForSkill, which closes a talent whose skill a perk gives without &, never fires with the shipped data.
 - **Upgrade talents need their old skill.** As the original's CqCharacterDialog (and our canLearnTalent already), an upgrade can't be taken without the skill it upgrades, so it never comes to nothing; perks that remove Berserk, Shadow Walk, Magic Armor or Craft close the matching upgrade. The inspector now says why in red, with the original's other reasons.
 - **A spell you swap out drops empty** (CqFoundSpellDialog and CqMobileItemDialog.selectSlot set its statPoints to 0).
+- **Spell damage on inspection** (CqInventoryProxy's spell popup): "X-Y damage" from the spell damage table at your current stats, Wrath of God's damage and self damage, Order Pet's dog damage, Poison Arrow's extra effects. Shown in the spell inspector and on found spells.
 

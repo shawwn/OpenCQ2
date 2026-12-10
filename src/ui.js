@@ -879,6 +879,7 @@ export class UI {
       if (d) lines.push(d);
       if (it.kind === 'spell') {
         const r = it.spell.row;
+        lines.push(...this.spellDamageLines(it.id));
         for (const [b, v] of [[r.Buff1, r.Buff1Val], [r.Buff2, r.Buff2Val], [r.Buff3, r.Buff3Val]]) if (b) lines.push(`${v > 0 ? '+' : ''}${v} ${this.statName(b)}`);
       }
     }
@@ -1342,6 +1343,32 @@ export class UI {
     this.updateHud();
   }
 
+  // CqInventoryProxy's spell popup: what the spell does to its target at
+  // your current stats, as "X-Y damage" lines
+  spellDamageLines(id) {
+    const g = this.game;
+    const p = g.player;
+    const out = [];
+    if (id === 'ORDER_PET' && g.dog && g.dog.alive) {
+      const k = 1 + ((p.talentBuffs && p.talentBuffs.dogDamage) || 0);
+      out.push(`${Math.floor(g.dog.damageMin * k)}-${Math.floor(g.dog.damageMax * k)} damage`);
+    }
+    if (id === 'WRATH_OF_GOD') {
+      const w = Math.max(1, p.buff('wrathPower'));
+      const storm = (100 + p.buff('storm_and_thunder')) / 100;
+      out.push(`${Math.round(4 * w * storm)}-${Math.round(10 * w * storm)} damage`, `self: ${2 * w}-${5 * w} damage`);
+    } else {
+      const r = g.spellDamageRange(id, p);
+      if (r.start || r.end) out.push(`${r.start}-${r.end} damage`);
+    }
+    if (id === 'BOW_POISON')
+      for (const st of ['poisonArrowDmg', 'poisonArrowSlow']) {
+        const v = p.buff(st);
+        if (v) out.push(`${v > 0 ? '+' : ''}${v} ${this.statName(st)}`);
+      }
+    return out;
+  }
+
   inspectSpell(s, slot = null) {
     const g = this.game;
     const r = s.row;
@@ -1350,6 +1377,7 @@ export class UI {
     lines.push(this.db.str(s.holy && s.unholy ? 'SKILL_DUAL' : s.holy ? 'SKILL_HOLY' : s.unholy ? 'SKILL_MAGICAL' : 'SKILL_PHYSICAL', ''));
     const d = this.db.descriptions.get(s.id);
     if (d) lines.push(d);
+    lines.push(...this.spellDamageLines(s.id));
     for (const [b, v] of [[r.Buff1, r.Buff1Val], [r.Buff2, r.Buff2Val], [r.Buff3, r.Buff3Val]]) if (b) lines.push(`${v > 0 ? '+' : ''}${v} ${this.statName(b)}`);
     if (r.Duration > 0) lines.push(`Lasts ${Math.round(Math.floor(r.Duration * g.diff.spellDur) / 6)} turns`);
     const T = r.Target;
