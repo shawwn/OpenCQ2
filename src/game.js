@@ -1080,6 +1080,11 @@ export class Game {
 
   // The original's giveMoney: Transmute turns gains into 30% more. Returns
   // what was actually given.
+  // "+5 gold", as CqPlayer.giveMoney shows it
+  goldText(n) {
+    return (n > 0 ? '+' : '') + n + ' ' + this.db.str(Math.abs(n) > 1 ? 'POPUP_COINS' : 'POPUP_COIN', 'gold');
+  }
+
   giveMoney(n, show = true, p = this.player) {
     const t = p.buff('transmute_gold');
     if (n > 0 && t > 0) {
@@ -1094,7 +1099,7 @@ export class Game {
     const p = this.player;
     if (l.kind === 'gold') {
       const amt = this.giveMoney(l.amount);
-      this.float(p, '+' + amt + 'g', '#ffd84a');
+      this.float(p, this.goldText(amt), '#c2881d');
       this.events.push({ type: 'sfx', name: 'equipment_coins' });
       this.pickupFx(l);
       this.removeLoot(l);
@@ -1209,7 +1214,7 @@ export class Game {
       const autoSell = (note, it = item) => {
         const gold = this.giveMoney(this.monetaryValue(it));
         this.msg(note);
-        this.float(p, '+' + gold + 'g', '#ffd84a');
+        this.float(p, this.goldText(gold), '#c2881d');
         this.events.push({ type: 'sfx', name: 'equipment_coins' });
       };
       const slot = item.slot;
@@ -1399,7 +1404,12 @@ export class Game {
         this.onEquipped(p, it, old);
         this.pickupFx(pr.loot);
         this.removeLoot(pr.loot);
-        if (old) this.dropLoot({ x: p.x, y: p.y, kind: 'item', item: old }, true);
+        // the old piece is sold, as the original's found-item Equip button
+        if (old) {
+          const got = this.giveMoney(this.monetaryValue(old));
+          this.float(p, this.goldText(got), '#c2881d');
+          this.events.push({ type: 'sfx', name: 'equipment_coins' });
+        }
         this.clampHp(p);
       } else if (it.kind === 'spell') {
         if (slot == null || p.spells[slot]?.locked) return;
@@ -1419,7 +1429,7 @@ export class Game {
       }
     } else if (choice === 'sell') {
       const g = this.giveMoney(this.monetaryValue(it));
-      this.float(p, '+' + g + 'g', '#ffd84a');
+      this.float(p, this.goldText(g), '#c2881d');
       this.removeLoot(pr.loot);
     }
     this.prompt = null;
@@ -1672,14 +1682,14 @@ export class Game {
     if (att.has('invisible')) {
       dfn = 0;
       sneak = true;
-      this.breakInvisible(att);
+      this.breakInvisible(att, att.isPlayer ? '' : undefined);
     } else if ((att.isPlayer || forced) && def.kind === 'mob' && def.aware <= 0) {
       dfn = 0;
       sneak = true;
     }
     // you cannot strike what you have not noticed, or cannot see
     if (def.has('invisible') || (att.kind === 'mob' && att.aware <= 0 && !forced)) {
-      if (forced) this.breakInvisible(def);
+      if (forced) this.breakInvisible(def, '');
       else if (!def.isPlayer) {
         if (!att.isPlayer) {
           this.breakInvisible(def);
@@ -1687,16 +1697,14 @@ export class Game {
         }
         // a spyglass insight lets you see through their invisibility
         if (!this.hasSpy(this.spyGroup(def), 'seeInvisible')) {
-          this.breakInvisible(def);
-          this.float(def, 'bump', '#bbb');
+          this.breakInvisible(def, this.db.str('POPUP_BUMP1', 'You stumble into an invisible ') + def.name + this.db.str('POPUP_BUMP2', '.'));
           return false;
         }
       } else {
         if (def.timers.some((t) => t.buffs.invisible && t.ticks === t.total)) return false;
         if (att.kind === 'mob') {
           if (100 * R.next() < hitChance(atk + 5, dfn)) {
-            this.breakInvisible(def);
-            this.float(def, 'bumped', '#bbb');
+            this.breakInvisible(def, this.db.str('POPUP_BUMPED', 'You have been discovered!'));
             this.alert(att, def, false);
           }
           return false;
@@ -1729,7 +1737,8 @@ export class Game {
       const cc = critChance(atk, dfn) + critBuff;
       let crit = !!opts.forceCrit || (!sneak && roll < cc);
       if (!crit && !sneak && roll < cc + spit) {
-        this.addTimer(def, { name: 'Blinded', ticks: Math.floor(25 + R.next() * 25), buffs: { blind: 1 } });
+        this.float(att, this.db.str('POPUP_SPITTINGBLOOD', 'Spitting Blood'), '#ff8040');
+        this.addTimer(def, { name: this.db.str('POPUP_SPITTINGBLOOD', 'Spitting Blood'), ticks: Math.floor(25 + R.next() * 25), buffs: { blind: 1 } });
         crit = true;
       }
       if (crit) {
@@ -1797,7 +1806,7 @@ export class Game {
             [def.x, def.y] = spot;
             def.hasDodged = true;
             dmg = 0;
-            this.float(def, 'dodge', '#9cf');
+            this.float(def, this.db.str('POPUP_DODGE', 'Dodged'), '#9cf');
           }
         }
         if (dmg >= def.totalHp && def.buff('charm_protect') > 0) {
@@ -1826,7 +1835,7 @@ export class Game {
         if (total > 0) {
           this.injure(att, def, dmg, false);
           if (critBuff > 0) att.timers = att.timers.filter((t) => !t.buffs.criticalHit);
-          if (sneak && sneakDaze > 0) this.addTimer(def, { name: 'Dazed', ticks: Math.floor((0.35 + 0.65 * R.next()) * sneakDaze), buffs: { daze: 1 } });
+          if (sneak && sneakDaze > 0) this.addTimer(def, { name: this.db.str('POPUP_SNEAKDAZE', 'Daze'), ticks: Math.floor((0.35 + 0.65 * R.next()) * sneakDaze), buffs: { daze: 1 } });
           const poly = att.buff('polyStrike'), bleed = att.buff('bleedStrike'), pois = att.buff('poisonStrike');
           if (poly > 0 && R.int(0, 99) < poly) {
             this.events.push({ type: 'sfx', name: 'spellcast' });
@@ -1834,16 +1843,16 @@ export class Game {
           }
           if (bleed > 0 && R.int(0, 99) < bleed) {
             this.removeStat(def, 'bleed');
-            this.addTimer(def, { name: 'Bleeding', ticks: Math.floor(6 * (1 / def.speedEff() + (5 + 5 * R.next()))), buffs: { bleed: -1 }, source: att });
+            this.addTimer(def, { name: this.db.str('TIMER_BLEED', 'Bleed'), ticks: Math.floor(6 * (1 / def.speedEff() + (5 + 5 * R.next()))), buffs: { bleed: -1 }, source: att });
           }
           if (pois > 0 && R.int(0, 99) < pois) {
             this.removeStat(def, 'poison');
-            this.addTimer(def, { name: 'Poisoned', ticks: Math.floor(6 * (1 / def.speedEff() + (6 + 6 * R.next()))), buffs: { poison: -1 }, source: att });
+            this.addTimer(def, { name: this.db.str('TIMER_POISON', 'Poison'), ticks: Math.floor(6 * (1 / def.speedEff() + (6 + 6 * R.next()))), buffs: { poison: -1 }, source: att });
           }
           if ((sneak || crit) && att.has('flurry')) {
             const ft = def.timers.find((t) => t.buffs.flurry_effect);
             if (ft) ft.ticks = ft.total;
-            else this.addTimer(def, { name: 'Flurry', ticks: R.int(65, 85), buffs: { defense: -4, flurry_effect: 1 } });
+            else this.addTimer(def, { name: this.db.str('POPUP_FLURRY', 'Flurry'), ticks: R.int(65, 85), buffs: { defense: -4, flurry_effect: 1 } });
           }
         } else {
           if (att.isPlayer && att.has('wrathsong')) this.wrathsongKill(att);
@@ -1871,7 +1880,7 @@ export class Game {
     if (missed) {
       this.blockSparks(att, def);
       this.events.push({ type: dmg === 0 && !def.has('invincible') ? 'miss' : 'block', a: att, d: def });
-      this.float(def, 'miss', '#bbb');
+      this.float(def, dmg === 0 && !def.has('invincible') ? this.db.str('POPUP_MISSED', 'Missed') : this.db.str('POPUP_BLOCKED', 'Blocked'), '#bbb');
       return false;
     }
     return true;
@@ -1884,7 +1893,7 @@ export class Game {
       t.buffs.damage = d + 1;
       t.buffs.stealth = -((d + 1) >> 1);
       t.ticks = Math.min(t.total, t.ticks + (t.total * 0.9) / (d + 1));
-    } else this.addTimer(p, { name: 'Wrathsong', ticks: 180, buffs: { damage: 1, wrathsong: 1 } });
+    } else this.addTimer(p, { name: this.db.str('WRATHSONG', 'Wrathsong'), ticks: 180, buffs: { damage: 1, wrathsong: 1 } });
   }
 
   // Direct damage from spells, poison, thorns and the like.
@@ -2073,7 +2082,7 @@ export class Game {
       p.level++;
       p.talentPoints++;
       if (this.dog) this.setDogLevel(this.dog, p.level);
-      this.float(p, 'Level up!', '#ffe14a');
+      this.float(p, this.db.str('UI_LEVELUP1', 'Level Up!'), '#ffe14a');
       this.msg(`You reached level ${p.level}. Spend your talent point.`);
       this.events.push({ type: 'levelup' });
     }
@@ -2528,7 +2537,10 @@ export class Game {
     if (distract > 0) {
       const tm = t.timers.find((x) => x.icon === 'dog_distract');
       if (tm) tm.ticks = tm.total;
-      else if (hit) this.addTimer(t, { name: 'Distracted', ticks: 20, icon: 'dog_distract', isItem: true, buffs: { defense: -(1 + 2 * distract) } });
+      else if (hit) {
+        this.addTimer(t, { name: this.db.str('TIMER_DISTRACT', 'Distraction'), ticks: 20, icon: 'dog_distract', isItem: true, buffs: { defense: -(1 + 2 * distract) } });
+        this.float(t, `-${1 + 2 * distract} ` + this.db.str('STAT_DEFENSE', 'Defense'), '#909090');
+      }
     }
     return hit;
   }
@@ -2989,6 +3001,12 @@ export class Game {
 
   playerActivate(S, x, y) {
     const p = this.player;
+    // the Pugilist's Tome of Throwing: no time to read, so it's thrown
+    if (S.id === 'TOME_THROW') {
+      this.msg(this.db.str('TOME_PUGILIST', "I don't have time to read!"));
+      const k = R.int(0, 3);
+      this.float(p, this.db.str(['TOME_PUGILIST_THROW', 'TOME_PUGILIST_THROW2', 'TOME_PUGILIST_THROW3', 'TOME_PUGILIST_THROW4'][k], 'Catch!'), '#ffffff');
+    }
     if (S.effect === 'enchant_weapon' && !(p.equip && p.equip.WEAPON)) {
       this.msg(this.db.str('NOTIFY_STONE_NOWEAPON', "I don't have a weapon to improve."));
       return false;

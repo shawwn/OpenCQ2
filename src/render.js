@@ -186,6 +186,24 @@ export class Renderer {
     const img = this.atlas.images[m.ts.img];
     const lit = this.stepLight(m, dt, opts.snap);
     const lv = (i) => (lit ? lit[i] : m.vis[i] ? 255 : 64);
+    // the paths in and out, drawn past the map's bottom and top edges
+    // (CqLevel.postInit7); the way out shows faintly until the stairs are found
+    const path = (kind, n) => this.atlas.images[`path_${kind}${n > 1 ? n : ''}_png`] || this.atlas.images[`path_${kind}_png`];
+    if (m.entranceX >= 0) {
+      const pi = path('entrance', m.entranceSprite);
+      if (pi) ctx.drawImage(pi, ox + (m.entranceX - 2) * T, oy + m.h * T, (pi.width / 32) * T, (pi.height / 32) * T);
+    }
+    if (m.exitX >= 0) {
+      const pi = path('exit', m.exitSprite);
+      if (pi && game.stairsFound) {
+        // as bright as the exit tiles along the top row
+        let a = 1;
+        for (let x = 0; x < m.w; x++) if (m.type[m.i(x, 0)] === 'stairs') a = Math.min(a, lv(m.i(x, 0)) / 255);
+        ctx.globalAlpha = a;
+        ctx.drawImage(pi, ox + (m.exitX - 2) * T, oy - (pi.height / 32) * T, (pi.width / 32) * T, (pi.height / 32) * T);
+        ctx.globalAlpha = 1;
+      }
+    }
     // ground and tiles, each shaded by its own tile's brightness
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++) {
@@ -351,6 +369,22 @@ export class Renderer {
       ctx.fillText(f.text, fx, fy);
     }
     ctx.globalAlpha = 1;
+    // standing on the way out: the original's prompt above the hero
+    if (p.alive && !game.inCutscene && game.atExit && game.atExit() && game.state !== 'over') {
+      const key = game.isTower ? 'NOTIFY_UPSTAIRS_M' : game.map.outdoors ? 'NOTIFY_OUTEXIT_M' : 'NOTIFY_DOWNSTAIRS_M';
+      const def = game.isTower ? 'Tap to head\nupstairs' : game.map.outdoors ? 'Tap to travel\nonwards' : 'Tap to head\ndownstairs';
+      const lines = game.db.str(key, def).split(/\\n|\n/);
+      const fx = ox + pd.x * T + T / 2;
+      let fy = oy + pd.y * T - T * 0.35 - (lines.length - 1) * fs * 1.15;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#000';
+      ctx.fillStyle = '#ffffff';
+      for (const ln of lines) {
+        ctx.strokeText(ln, fx, fy);
+        ctx.fillText(ln, fx, fy);
+        fy += fs * 1.15;
+      }
+    }
     if (this.title) {
       this.title.t += dt;
       const t = this.title.t;

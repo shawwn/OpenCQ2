@@ -79,6 +79,11 @@ export function buildLevel(plotRow, seed, { lastTile = null, lastLevel = false }
   m.spawns = g.spawns || [];
   m.rooms = g.rooms.map((r) => ({ x: r.x0, y: r.y0, w: r.x1 - r.x0, h: r.y1 - r.y0 }));
   m.start = [start.x, start.y];
+  // where the paths in and out leave the map's edges, for their pictures
+  m.entranceX = g.entranceX != null ? g.entranceX : -1;
+  m.exitX = g.exitX != null && !lastLevel ? g.exitX : -1;
+  m.entranceSprite = plotRow.EntranceSprite || 1;
+  m.exitSprite = plotRow.ExitSprite || 1;
   // distances from the start over walkable ground, for spacing things out
   const dist = new Int32Array(w * h).fill(1 << 30);
   const q = [m.i(start.x, start.y)];

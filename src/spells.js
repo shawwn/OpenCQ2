@@ -186,7 +186,7 @@ export function installSpells(Game) {
     // clerics pay in blood for unholy magic
     if (user.isPlayer && user.classId === 'CLERIC' && S.isSpell && S.unholy && eff !== 'wrath_of_god') {
       this.damage(user, user, 2, { self: true });
-      if (user.alive && user.totalHp > 0) this.addTimer(user, { name: 'Magic burn', ticks: 50, buffs: { life: -2 } });
+      if (user.alive && user.totalHp > 0) this.addTimer(user, { name: this.db.str('BUFF_MAGICBURN', 'Magic Burn'), ticks: 50, buffs: { life: -2 } });
     }
     let reflected = false;
     if (victim && victim.has('spellReflect')) reflected = true;
@@ -299,10 +299,10 @@ export function installSpells(Game) {
       const it = p.equip && p.equip[sl];
       if (!it || !it.buffs.charm_protect) continue;
       delete p.equip[sl];
-      this.float(p, it.name + ' shatters!', '#ffe0c0');
+      this.float(p, this.db.str('POPUP_NECKLACE', 'Necklace Shattered'), '#ffe040');
       if (src && src.faction === 'monster') {
         this.events.push({ type: 'sfx', name: 'spellcast' });
-        this.addTimer(src, { name: 'Charmed', ticks: R.int(90, 120), buffs: { charm: 1 } });
+        this.addTimer(src, { name: this.db.str('TIMER_CHARM', 'Charm'), ticks: R.int(90, 120), buffs: { charm: 1 } });
       }
       return true;
     }
@@ -355,7 +355,7 @@ export function installSpells(Game) {
     if (ctx.reflected && !ctx.bounced) {
       ctx.bounced = true;
       ctx.reflected = false;
-      this.float(victim, 'Reflected!', '#edd012');
+      this.float(victim, this.db.str('POPUP_REFLECTED', 'Reflected'), '#edd012');
       this.events.push({ type: 'flyBounce', a: victim, v: user, s: S });
       [user, victim] = [victim, user];
       ctx.user = user;
@@ -369,7 +369,7 @@ export function installSpells(Game) {
       if (im.resisted) {
         const poisonous = S.buffs.some(([b]) => b === 'poison');
         if (!(S.isSpell && S.magical) && !poisonous) this.float(t, S.effect === 'drop_clone' ? 'Blocked' : 'Missed', '#edd012');
-        else this.float(t, 'Resisted', '#edd012');
+        else this.float(t, this.db.str('POPUP_RESISTED', 'Resisted'), '#edd012');
       } else {
         for (const [b, v] of S.buffs) {
           if (!['life', 'attack', 'defense', 'speed', 'stealth', 'intelligence', 'faith', 'spellResist'].includes(b)) continue;
@@ -382,17 +382,17 @@ export function installSpells(Game) {
             if (victim && victim.has('magicMirror')) {
               let ticks = 12;
               for (const tm of victim.timers) if (tm.buffs.magicMirror && ticks < tm.ticks + 6) ticks = tm.ticks + 6;
-              this.addTimer(user, { name: 'Mirror leech', ticks: Math.ceil(ticks), buffs: { life: dmg }, magical: true });
+              this.addTimer(user, { name: this.db.str('BUFF_MIRRORLEECH', 'Summoned Blood'), ticks: Math.ceil(ticks), buffs: { life: dmg }, magical: true });
             } else {
               user.hp = Math.min(user.maxHp, user.hp + dmg);
               if (user.isPlayer) this.updateMinHp(user);
             }
-            this.float(user, 'Healed', '#0080ff');
+            this.float(user, this.db.str('POPUP_HEALED', 'Healed'), '#0080ff');
           }
         }
         if (S.effect === 'dispel' && t.has('magicMirror')) this.applyEffect(user, S, S.effect, S.effectVal, t === user ? null : t);
         if (hitActor.isPlayer && hitActor.buff('magic_cloak') > 0 && S.isSpell && S.id !== 'DISPEL' && (S.targetsOther || S.targetsAdjacent || S.targetsArea)) {
-          this.addTimer(hitActor, { name: 'Cloak of shadows', ticks: R.int(40, 60), buffs: { invisible: 1 }, isItem: true, magical: true });
+          this.addTimer(hitActor, { name: this.db.str('CLOAK_SHADOWS', 'Cloak of Shadows'), ticks: R.int(40, 60), buffs: { invisible: 1 }, isItem: true, magical: true });
         }
       }
       if (S.id === 'BOW' || S.id === 'BOW_POISON') this.events.push({ type: 'sfx', name: im.resisted ? 'combat_unarmed_miss' + R.int(1, 3) : 'combat_unarmed_hit' + R.int(1, 3) });
@@ -414,12 +414,12 @@ export function installSpells(Game) {
         return;
       }
       if (mana) {
-        this.float(user, 'Inspiration!', '#ffe140');
+        this.float(user, this.db.str('POPUP_INSPIRATION', 'Inspiration'), '#ffe140');
         this.refreshMana(user);
         return;
       }
       if (100 * R.next() < chance) {
-        this.float(user, 'Inspiration!', '#ffe140');
+        this.float(user, this.db.str('POPUP_INSPIRATION', 'Inspiration'), '#ffe140');
         if (s.id === 'ENSLAVE' && this.mobs.some((m) => m.alive && m.has('enslave'))) return;
         s.points = s.required;
       }
@@ -445,7 +445,7 @@ export function installSpells(Game) {
             user.mana = user.manaMax = 10000;
             this.refreshMana(user);
           }
-          this.float(user, 'Charged!', '#ffff00');
+          this.float(user, this.db.str('POPUP_CHARGED', 'Charged'), '#ffff00');
           if (val === 1) this.healPercentage(user, 25);
         }
         break;
@@ -528,7 +528,7 @@ export function installSpells(Game) {
         break;
       case 'alert_pack':
         if (user.kind === 'mob') {
-          this.float(user, 'Howl!', '#ff8040');
+          this.float(user, this.db.str('POPUP_HOWL', 'Howl'), '#ff8040');
           for (const o of this.mobs) {
             if (o === user || !o.alive || o.packId !== user.packId || o.packId == null) continue;
             if ((o.lastSawTimer || 0) < user.lastSawTimer) {
@@ -591,7 +591,7 @@ export function installSpells(Game) {
           const cost = this.recruitmentCost(target);
           if (cost > 0 && cost <= p.gold) {
             this.addTimer(target, { name: S.name, ticks: FOREVER, buffs: { charm: 1, permanentAlly: 1 }, isItem: !S.isSpell });
-            this.float(target, 'Recruited!', '#ff8040');
+            this.float(target, this.db.str('POPUP_RECRUITED', 'Recruited'), '#ff8040');
             p.gold -= cost;
             this.forceDropItem(target, true);
           }
@@ -604,7 +604,7 @@ export function installSpells(Game) {
           a.buffs.defense = (a.buffs.defense || 0) + 1;
           this.nameItem(a);
         }
-        this.float(user, '+1 defense', '#fff');
+        this.float(user, '+1 ' + this.db.str('STAT_DEFENSE', 'Defense'), '#fff');
         break;
       }
       case 'enchant_weapon': {
@@ -635,7 +635,7 @@ export function installSpells(Game) {
           const w = this.spawnMob('Wisp', spot[0], spot[1], R);
           if (w) {
             w.neverSeen = !this.visible(w.x, w.y);
-            this.float(w, 'Wisp!', '#2db6d2');
+            this.float(w, this.db.str('POPUP_FORM', 'Form Wisp'), '#2db6d2');
             this.addTimer(w, { name: S.name, ticks: FOREVER, buffs: { charm: 1, permanentAlly: 1 }, isItem: !S.isSpell });
           }
         }
@@ -654,7 +654,7 @@ export function installSpells(Game) {
         break;
       case 'enslave':
         if (target) {
-          if (target.hp >= 0.5 * target.maxHp) this.float(target, 'Failed', '#6699ff');
+          if (target.hp >= 0.5 * target.maxHp) this.float(target, this.db.str('POPUP_FAILED', 'Failed'), '#6699ff');
           else {
             if (target.isMerchant) this.makeHostile(target, true);
             this.addTimer(target, { name: S.name, ticks: FOREVER, buffs: { charm: 1, enslave: 1, permanentAlly: 1 }, isItem: !S.isSpell });
@@ -733,10 +733,10 @@ export function installSpells(Game) {
     } else if (name === 'magic_mirror') {
       const m = this.spawnMirror(user, x, y);
       if (m) {
-        this.float(m, 'Mirror!', '#2db6d2');
+        this.float(m, this.db.str('POPUP_MIRROR', 'Mirror'), '#2db6d2');
         if (duration > -1) {
-          this.addTimer(m, { name: 'Mirror', ticks: duration, buffs: { magicMirror: 1 }, magical: true });
-          if (user.faction === 'player') this.addTimer(m, { name: 'Charmed', ticks: 10 * duration, buffs: { charm: 1 } });
+          this.addTimer(m, { name: this.db.str('TIMER_MIRROR', 'Mirror'), ticks: duration, buffs: { magicMirror: 1 }, magical: true });
+          if (user.faction === 'player') this.addTimer(m, { name: this.db.str('TIMER_CHARM', 'Charm'), ticks: 10 * duration, buffs: { charm: 1 } });
         }
       }
     } else if (name === 'order_pet') {
@@ -758,7 +758,7 @@ export function installSpells(Game) {
   P.stunOther = function (a, ticks, sweep) {
     const buffs = { sleep: 1 };
     if (sweep) buffs.sweep_marker = 1;
-    this.addTimer(a, { name: 'Stunned', ticks, buffs });
+    this.addTimer(a, { name: this.db.str('TIMER_STUN', 'Stun'), ticks, buffs });
   };
 
   P.sweepInDirection = function (user, dx, dy, ticks) {
@@ -831,7 +831,7 @@ export function installSpells(Game) {
       user.facing = Math.sign(t.x - user.x) || user.facing;
       // thrown out over open air: it falls
       if (this.lethalDropFor(t, t.x, t.y)) this.fallToDeath(t);
-      this.float(user, 'Throw!', '#ed7a22');
+      this.float(user, this.db.str('POPUP_THROW', 'Throw'), '#ed7a22');
     }
     this.attack(user, t, { autoHit: true });
     if (!t.alive || t.totalHp <= 0) return;
@@ -915,9 +915,9 @@ export function installSpells(Game) {
     if (!m) return;
     m.tier = user.tier || 0;
     m.neverSeen = !this.visible(m.x, m.y);
-    this.float(m, 'Summoned!', '#2db6d2');
-    this.addTimer(m, { name: 'Summoned', ticks, buffs: { magicMirror: 1 }, magical: true });
-    if (user.faction === 'player') this.addTimer(m, { name: 'Charmed', ticks: 10 * ticks, buffs: { charm: 1 } });
+    this.float(m, this.db.str('POPUP_SUMMON', 'Summoned'), '#2db6d2');
+    this.addTimer(m, { name: this.db.str('TIMER_SUMMON', 'Summon'), ticks, buffs: { magicMirror: 1 }, magical: true });
+    if (user.faction === 'player') this.addTimer(m, { name: this.db.str('TIMER_CHARM', 'Charm'), ticks: 10 * ticks, buffs: { charm: 1 } });
   };
 
   // A weaker copy of the caster.
@@ -999,7 +999,7 @@ export function installSpells(Game) {
     const base = Math.max(1, p.buff('wrathPower'));
     const storm = user.buff('storm_and_thunder');
     const power = (base * (100 + storm)) / 100;
-    if (storm > 0) this.float(user, 'Storm!', '#0080ff');
+    if (storm > 0) this.float(user, this.db.str('POPUP_STORM', 'Storm And Thunder'), '#0080ff');
     for (const o of this.mobs.slice()) {
       if (!o.alive || o === user || !this.visible(o.x, o.y)) continue;
       if (dist(o.x, o.y, user.x, user.y) > val) continue;
@@ -1012,7 +1012,7 @@ export function installSpells(Game) {
     const life = p.buff('life');
     if (p.hp + life >= 0.5 * (p.maxHp + life)) p.minHp = R.int(1, Math.floor(0.25 * (p.maxHp + life)));
     else p.minHp = 0;
-    if (user.alive && user.totalHp > 0) this.addTimer(user, { name: 'Magic burn', ticks: 50, buffs: { life: -self } });
+    if (user.alive && user.totalHp > 0) this.addTimer(user, { name: this.db.str('BUFF_MAGICBURN', 'Magic Burn'), ticks: 50, buffs: { life: -self } });
   };
 
   P.nova = function (user) {
@@ -1050,7 +1050,7 @@ export function installSpells(Game) {
       }
     }
     if (t !== user && t.isPlayer && t.buff('classicist') > 0) this.adjustMana(t, -t.mana);
-    if (drained || shown) this.float(t, 'Dispelled', '#6699ff');
+    if (drained || shown) this.float(t, this.db.str('POPUP_DISPELLED', 'Dispelled'), '#6699ff');
     if (drained && t.faction !== user.faction && !t.isPlayer) this.addTimer(t, { name: S.name, ticks: S.duration, buffs: { sleep: 1 }, isItem: !S.isSpell });
   };
 
@@ -1072,17 +1072,17 @@ export function installSpells(Game) {
     if (hi.has('magicMirror')) {
       let ticks = 12;
       for (const tm of hi.timers) if (tm.buffs.magicMirror && ticks < tm.ticks + 6) ticks = tm.ticks + 6;
-      this.addTimer(lo, { name: 'Mirror leech', ticks: Math.ceil(ticks), buffs: { life: amt }, magical: true });
+      this.addTimer(lo, { name: this.db.str('BUFF_MIRRORLEECH', 'Summoned Blood'), ticks: Math.ceil(ticks), buffs: { life: amt }, magical: true });
     } else {
       this.heal(lo, amt - over, true);
       this.float(lo, '+' + amt, '#7dff7d');
-      if (over > 0) this.addTimer(lo, { name: 'Lifeswap', ticks: S.duration, buffs: { life: over }, magical: true });
+      if (over > 0) this.addTimer(lo, { name: this.db.str('BUFF_LIFESWAP', 'Blood Surplus'), ticks: S.duration, buffs: { life: over }, magical: true });
     }
   };
 
   P.teleportAway = function (t, val) {
     if (t.isFinal) {
-      this.float(t, 'Immune', '#6699ff');
+      this.float(t, this.db.str('POPUP_IMMUNE', 'Immune'), '#6699ff');
       return;
     }
     let x = t.x, y = t.y;
@@ -1270,9 +1270,9 @@ export function installSpells(Game) {
     for (const m of this.mobs.slice(before)) {
       if (user.faction === 'player') {
         if (user.has('permanentAlly')) this.addTimer(m, { name: S.name, ticks: FOREVER, buffs: { charm: 1, permanentAlly: 1 } });
-        else this.addTimer(m, { name: 'Charmed', ticks: 90, buffs: { charm: 1 } });
+        else this.addTimer(m, { name: this.db.str('TIMER_CHARM', 'Charm'), ticks: 90, buffs: { charm: 1 } });
       }
-      this.float(m, 'Summoned!', '#2db6d2');
+      this.float(m, this.db.str('POPUP_SUMMON', 'Summoned'), '#2db6d2');
     }
   };
 
@@ -1351,7 +1351,7 @@ export function installSpells(Game) {
   P.applyPolymorph = function (a, ticks) {
     const typeName = a.kind === 'mob' ? a.sprite || '' : '';
     if (a.sprite === 'dragon_boss' || a.isFinal || typeName.startsWith('large_') || a.behaviour === 'Trap') {
-      this.float(a, 'Immune', '#6699ff');
+      this.float(a, this.db.str('POPUP_IMMUNE', 'Immune'), '#6699ff');
       return;
     }
     this.removeTimer(a, 'polymorph');
@@ -1409,10 +1409,10 @@ export function installSpells(Game) {
       if (sp) a.polySpells.push(sp);
     }
     this.addTimer(a, {
-      name: 'Polymorph', ticks: ticks < 0 ? FOREVER : ticks, magical: true,
+      name: this.db.str('TIMER_POLYMORPH', 'Polymorph'), ticks: ticks < 0 ? FOREVER : ticks, magical: true,
       buffs: { polymorph: 1, attack: atk - a.attack, defense: dfn - a.defense, speed: spd - a.speed, life: vit - a.maxHp },
     });
-    this.float(a, 'Polymorph!', '#ff8040');
+    this.float(a, this.db.str('POPUP_POLYMORPH', 'Polymorph'), '#ff8040');
   };
 
   // ---------- timers ----------
@@ -1445,24 +1445,24 @@ export function installSpells(Game) {
           changedHp = true;
           break;
         case 'invisible':
-          this.float(a, 'Invisible', '#3260c8');
+          this.float(a, this.db.str('POPUP_INVIS', 'Vanished'), '#3260c8');
           break;
         case 'sleep':
-          this.float(a, 'Asleep', '#ffff00');
+          this.float(a, this.db.str('POPUP_SLEEP', 'Sleep'), '#ffff00');
           break;
         case 'charm':
           if (a.kind === 'mob') this.forceDropItem(a, false);
           a.faction = 'player';
-          if (!buffs.enslave && !buffs.permanentAlly) this.float(a, 'Charmed!', '#ff8040');
+          if (!buffs.enslave && !buffs.permanentAlly) this.float(a, this.db.str('POPUP_CHARM', 'Charm'), '#ff8040');
           break;
         case 'fear':
-          this.float(a, 'Afraid', '#008080');
+          this.float(a, this.db.str('POPUP_FEAR', 'Fear'), '#008080');
           break;
         case 'paralysis':
-          this.float(a, 'Paralyzed', '#008080');
+          this.float(a, this.db.str('POPUP_PARALYSIS', 'Paralysed'), '#008080');
           break;
         case 'blind':
-          this.float(a, 'Blind', '#008080');
+          this.float(a, this.db.str('POPUP_BLIND', 'Blind'), '#008080');
           break;
         case 'polymorph':
           break;
@@ -1472,17 +1472,17 @@ export function installSpells(Game) {
           break;
         case 'enslave':
           a.faction = 'player';
-          this.float(a, 'Enslaved!', '#ff8040');
+          this.float(a, this.db.str('POPUP_ENSLAVE', 'Enslave'), '#ff8040');
           break;
         case 'permanentAlly':
           a.faction = 'player';
           break;
         case 'daze':
           if (a.isPlayer) ticks = Math.floor((ticks * (100 - a.buff('daze_reduce'))) / 100);
-          this.float(a, 'Dazed', '#008080');
+          this.float(a, this.db.str('POPUP_DAZE', 'Dazed'), '#008080');
           break;
         case 'taunt':
-          this.float(a, 'Taunted', '#008080');
+          this.float(a, this.db.str('POPUP_TAUNT', 'Taunted'), '#008080');
           break;
       }
     }
@@ -1596,7 +1596,7 @@ export function installSpells(Game) {
       return;
     }
     if (t.onEnd) t.onEnd(a);
-    if (!quiet && announce && t.name) this.float(a, t.name + ' expired', '#909090');
+    if (!quiet && announce && t.name) this.float(a, t.name + ' ' + this.db.str('POPUP_EXPIRED', 'wears off'), '#909090');
     if (a.isPlayer) this.updateMinHp(a);
   };
 
@@ -1614,16 +1614,22 @@ export function installSpells(Game) {
   };
   P.removeStat = P.removeTimer;
 
-  P.breakInvisible = function (a) {
+  // CqActor.breakInvisible: text undefined gives the usual line, '' none
+  P.breakInvisible = function (a, text) {
     if (a.isMerchant && a.sneaking) a.sneaking = false;
-    if (a.has('invisible')) this.removeTimer(a, 'invisible');
+    if (!a.has('invisible')) return;
+    this.removeTimer(a, 'invisible');
+    if (text === '') return;
+    if (text == null)
+      text = a.isPlayer ? this.db.str('POPUP_INVIS_BROKEN', 'You reappear') : this.db.str('POPUP_INVIS_BREAK1', 'An invisible ') + a.name + this.db.str('POPUP_INVIS_BREAK2', ' appears!');
+    this.float(a, text, '#6699ff');
   };
 
   P.breakCharm = function (a) {
     if (a.has('charm') && !a.has('permanentAlly')) {
       a.faction = 'monster';
       this.removeTimer(a, 'charm');
-      this.float(a, 'Charm broken', '#909090');
+      this.float(a, this.db.str('POPUP_CHARM_BREAK', 'Charm broken!'), '#909090');
       if (a.kind === 'mob') this.alert(a, this.player, true);
     }
   };

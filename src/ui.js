@@ -450,7 +450,7 @@ export class UI {
       const old = p.equip[it.slot];
       if (old) put(box, this.itemCard(old, 'worn'));
       put(box, h('div', { class: 'row' },
-        h('button', { class: 'big', onclick: () => { g.resolveItem('take'); done(); } }, 'Equip'),
+        h('button', { class: 'big', onclick: () => { g.resolveItem('take'); done(); } }, p.equip[it.slot] ? `Equip (sell old for ${g.monetaryValue(p.equip[it.slot])}g)` : 'Equip'),
         h('button', { onclick: () => { g.prompt = null; done(); } }, 'Leave'),
         h('button', { onclick: () => { g.resolveItem('sell'); done(); } }, `Sell +${sellPrice}g`)));
     } else {
