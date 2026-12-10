@@ -1140,7 +1140,7 @@ export function installSpells(Game) {
     let minR = Math.floor(0.5 * val);
     for (let k = 0; k < 30; k++) {
       const nx = R.int(t.x - val, t.x + val + 1), ny = R.int(t.y - val, t.y + val + 1);
-      if ((nx - t.x) ** 2 + (ny - t.y) ** 2 >= minR * minR && this.map.inb(nx, ny) && this.map.passable(nx, ny) && !this.actorAt(nx, ny) && !this.map.opaque(nx, ny) && !(this.map.drop && this.map.drop[this.map.i(nx, ny)])) {
+      if ((nx - t.x) ** 2 + (ny - t.y) ** 2 >= minR * minR && this.map.inb(nx, ny) && this.canEnter(t, nx, ny) && !this.map.opaque(nx, ny) && !(this.map.drop && this.map.drop[this.map.i(nx, ny)])) {
         const l = this.lootAt(nx, ny);
         if (!l || l.kind !== 'chest') {
           x = nx;

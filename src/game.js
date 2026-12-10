@@ -1843,6 +1843,8 @@ export class Game {
   attack(att, def, opts = {}) {
     if (!att.alive || !def.alive) return false;
     att.justActed = true;
+    // for the combat hint, which the original dismisses on your first attack
+    if (att.isPlayer) this.playerAttacks = (this.playerAttacks || 0) + 1;
     if (def.x !== att.x) att.facing = Math.sign(def.x - att.x);
     const p = this.player;
     let forced = !!opts.autoHit;

@@ -391,7 +391,7 @@ export class UI {
       const hn = this.hint;
       const low = p.hp + p.buff('life') <= 0.5 * (p.maxHp + p.buff('life'));
       if (hn.id === 'health' && !low) this.dismissHint('health');
-      else if (hn.id === 'combat' && (g.kills > hn.kills || g.turns - hn.turn > 30)) this.dismissHint('combat');
+      else if (hn.id === 'combat' && (g.playerAttacks || 0) > hn.attacks) this.dismissHint('combat');
       else if (hn.id === 'items' && g.turns - hn.turn > 30) this.dismissHint('items');
       return;
     }
@@ -409,7 +409,7 @@ export class UI {
     const arrow = h('span', { class: 'arrow' }, at === 'hp' ? '▲' : '▼');
     const el = h('div', { class: 'hint at-' + at, onclick: () => this.dismissHint(id) }, at === 'hp' ? arrow : null, head ? h('b', {}, head) : null, h('span', {}, text), at === 'hp' ? null : arrow);
     this.root.append(el);
-    this.hint = { id, el, turn: this.game.turns, kills: this.game.kills };
+    this.hint = { id, el, turn: this.game.turns, attacks: this.game.playerAttacks || 0 };
   }
 
   dismissHint(id) {
@@ -1547,7 +1547,6 @@ export class UI {
   doCmd(cmd, fromTargeting = false, fromAuto = false, tap = false) {
     const g = this.game;
     if (!g || g.state !== 'ready' || this.overlayOpen || this.cutscene) return;
-    if (cmd.type === 'cast') this.dismissHint('combat');
     if (cmd.type === 'use') this.dismissHint('items');
     if (!fromAuto) this.autoPath = null;
     const now = performance.now();

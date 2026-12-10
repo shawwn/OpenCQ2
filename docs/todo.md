@@ -12,3 +12,4 @@ Things that differ from the original, found in the audits. Remove an entry once 
 - High score list is our own layout (same fields as HighScoreState: class, level, perks, progress, kills, gold, time, killer, spells and belt).
 - Two floats are ours by choice: "+N stat" when a spell changes a stat (in showBuff's wording), and "Carapace!" when transforming.
 - The Hero tab's inspect lens and stat explanations are ours; the original has no drop or unequip for worn gear, so neither do we.
+- Item cards show a few stats the original hides (STAT_FORMAT HIDE), such as the Consecrate marker.
