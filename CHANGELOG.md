@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (afternoon)
 
+- **Flight checked against the original:** flying over bushes now drops their -2 defense and +2 stealth, as the original (the effects panel stops listing Bushes), and fire only spares you where you're flying over it. The Teleport scroll no longer wipes your map: as the original, what was in sight becomes remembered and you see afresh from where you land.
 - **Gliding sees over things,** as the original: while you fly you see over anything you could fly over, such as bushes, the dragon's flames and town fences. Our sight check had been ignoring this for everything except a few props.
 - **Items say what they do.** Every potion, scroll, powder and other consumable now lists its effect in plain words with your current numbers: how much it heals, which skills it charges, each buff and how many turns it lasts (your Chemistry bonus included), its damage, what a whetstone will make of your weapon, and how it's used. Gear with a special effect (a legendary's Auto Charge, Sparks, Wrathsong and so on) shows what that effect does instead of just its name.
 - **Spells show their damage:** inspecting a spell, or finding one, shows its current damage range at your stats, as the original's spell popup: Pistol grows with Powder, Wrath of God also shows what it does to you, Order Pet shows your dog's damage, and Poison Arrow its extra poison and slow.

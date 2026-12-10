@@ -487,9 +487,8 @@ export function installSpells(Game) {
           [user.x, user.y] = R.pick(opts);
           if (user.isPlayer) {
             this.breakWindrunner(user);
-            // a blind jump: the map is forgotten (CqActor.applyEffect hideAll)
-            this.map.seen.fill(0);
-            if (this.map.uncovered) this.map.uncovered.fill(0);
+            // CqLevel.hideAll: what was in sight becomes remembered and sight
+            // is worked out afresh; the map you've seen stays
             this.updateFov();
             this.ach('ACH_MISC_BLINK');
           }

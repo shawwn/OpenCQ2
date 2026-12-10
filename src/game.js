@@ -78,9 +78,11 @@ export class Actor {
         if (boost) v = Math.ceil((v * 100 + (v + this.maxHp) * boost) / 100);
       }
     }
-    // standing in bushes: harder to see, easier to hit
+    // standing in bushes: harder to see, easier to hit (CqActor.getTerrainBuff),
+    // unless flying over them (updateTerrainBuff: a flier over a tile it
+    // could fly over has no terrain effect)
     const w = Actor.world;
-    if (w && w.map && (stat === 'defense' || stat === 'stealth') && w.map.get(this.x, this.y) === 'bush') v += stat === 'defense' ? -2 : 2;
+    if (w && w.map && (stat === 'defense' || stat === 'stealth') && w.map.get(this.x, this.y) === 'bush' && !w.overTerrain(this)) v += stat === 'defense' ? -2 : 2;
     return v;
   }
   stat(s) {
@@ -1192,6 +1194,12 @@ export class Game {
     return !!a.isPlayer && a.buff('flight') > 0 && m.flyable(x, y);
   }
 
+  // CqActor.updateTerrainBuff: flying over a tile fliers can cross, an actor
+  // feels nothing of it (no bush, no fire)
+  overTerrain(a) {
+    return a.buff('flight') > 0 && this.map.flyable(a.x, a.y);
+  }
+
   // Lethal drops (isTileTraversableLethalDrop): open air over a pit, which
   // knockbacks may push anyone but the dragon and the final boss into.
   lethalDropFor(a, x, y) {
@@ -1944,7 +1952,7 @@ export class Game {
     // with time frozen nothing burns and nothing charges
     if (frozen) return;
     // standing in fire burns (the terrain's fire -3), unless flying over it
-    if (this.map.get(a.x, a.y) === 'fire' && !(a.buff('flight') > 0)) this.burnOngoing(a, 3);
+    if (this.map.get(a.x, a.y) === 'fire' && !this.overTerrain(a)) this.burnOngoing(a, 3);
     if (!a.alive) return;
     this.chargeSpells(a);
   }

@@ -915,7 +915,7 @@ export class UI {
       case 'recharge':
         out.push(v === 1 ? 'Fully charges your Holy skills and restores 25% of your health' : 'Fully charges your Magic skills' + (p.buff('classicist') > 0 ? ' and refills your mana' : ''));
         break;
-      case 'blink': out.push('Teleports you to a random spot on this level, and you forget the map'); break;
+      case 'blink': out.push('Teleports you to a random spot on this level'); break;
       case 'summon': out.push(`Summons an Elemental to fight for you for ${turns(v)}`); break;
       case 'enchant_weapon':
         if (w && w.dmax) {
@@ -1515,7 +1515,7 @@ export class UI {
       entry(sheet, sprite, frac, t.name || '', t.buffs);
     }
     // standing in bushes is shown as an effect too
-    if (g.map && g.map.get(p.x, p.y) === 'bush') entry('items', 'boots', 1, this.db.str('Bushes', 'Bushes'), { stealth: 2, defense: -2 });
+    if (g.map && g.map.get(p.x, p.y) === 'bush' && !g.overTerrain(p)) entry('items', 'boots', 1, this.db.str('Bushes', 'Bushes'), { stealth: 2, defense: -2 });
     return h('div', { class: 'bflist' }, ...rows);
   }
 
