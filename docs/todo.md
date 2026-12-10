@@ -6,6 +6,7 @@ Where the original's mobile and desktop builds differ (Configuration.shouldUseMo
 
 ## Meta progression
 - Done: achievements and play stats, challenge ranks, morale, class and trait unlocks, the Alchemist's blood samples, act and Tower unlocks, continue costs, the Tower's squire chest. Achievements, Unlocks and the morale tally are our own layouts.
+- Unlock everything: the original's Options "Unlock All" (MoraleUnlocks.setUnlockCheat, "All unlocks free this session.") opened everything for that session only, while isUnlocked(id, true) kept your real unlocks apart, so achievements, morale and blood samples went on counting. Ours works the same way underneath but is a saved on/off switch, on the New adventure screen and the Unlocks screen. Chips opened only by the switch show 🔓 with what your own progress still needs, and you can still buy unlocks while it's on. Turning it off shows your own progress, including anything earned while it was on.
 - Hardcore mode exists in the original only when the morale system is off, so it does not apply to this edition.
 - Game Center achievements (ACH_GC_*) and the leaderboard upload have no equivalent here.
 

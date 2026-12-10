@@ -339,17 +339,21 @@ export class UI {
       // what is locked, as the original's character creation: acts and the
       // Tower by achievements, classes and perks by morale, the Alchemist by
       // blood samples
-      const actOpen = (c) => c === 1 || meta.isUnlocked(c === 4 ? 'TOWER' : 'ACT' + c);
+      // open: playable now (the switch counts); own: by your own progress alone
+      const actOwn = (c, strict = true) => c === 1 || meta.isUnlocked(c === 4 ? 'TOWER' : 'ACT' + c, strict);
       const clsRow = (id) => db.classes.find((c) => c.ID === id) || {};
-      const clsOpen = (id) => clsRow(id).Cost === 0 || meta.isUnlocked(id);
-      const perkOpen = (r) => !(r.Cost > 0) || meta.isUnlocked(r.ID);
+      const clsOwn = (id, strict = true) => clsRow(id).Cost === 0 || meta.isUnlocked(id, strict);
+      const perkOwn = (r, strict = true) => !(r.Cost > 0) || meta.isUnlocked(r.ID, strict);
+      const actOpen = (c) => actOwn(c, false), clsOpen = (id) => clsOwn(id, false), perkOpen = (r) => perkOwn(r, false);
+      // 🔒 locked, 🔓 open only by the Unlock everything switch
+      const mark = (open, own) => own ? '' : open ? '🔓 ' : '🔒 ';
       const buy = (id, cost) => {
         if (meta.morale < cost) return;
         meta.buyUnlock(cost, id);
         this.audio && this.audio.sfx('levelup');
         render();
       };
-      const lockNote = (text) => h('p', { class: 'small locknote' }, '🔒 ', text);
+      const lockNote = (text, open) => h('p', { class: 'small locknote' }, open ? '🔓 Open by Unlock everything. On your own, ' + text : '🔒 ' + text[0].toUpperCase() + text.slice(1));
       const chosenPerks = [0, 1].map((slot) => {
         const opts = db.perks.filter((r) => r.ClassID === sel.classId && String(r.Slot) === String(slot) && r.MoraleStatus !== 2);
         const cur = sel.perkSel[sel.classId + ':' + slot];
@@ -358,17 +362,21 @@ export class UI {
       const ready = actOpen(sel.chapter) && clsOpen(sel.classId) && chosenPerks.every(perkOpen);
       put(box,
         h('div', { class: 'row spread' }, h('h2', {}, 'New adventure'), this.moraleBadge()),
-        h('div', { class: 'row' }, ...chapters.map((c) => h('button', { class: 'chip' + (sel.chapter === c ? ' on' : '') + (actOpen(c) ? '' : ' locked'), onclick: () => { sel.chapter = c; render(); } }, (actOpen(c) ? '' : '🔒 ') + db.str('ACT' + c, 'Act ' + c))),
-          h('button', { class: 'chip' + (sel.chapter === 4 ? ' on' : '') + (actOpen(4) ? '' : ' locked'), onclick: () => { sel.chapter = 4; render(); } }, (actOpen(4) ? '' : '🔒 ') + db.str('TOWER', 'The Tower'))),
-        !actOpen(sel.chapter) ? lockNote(sel.chapter === 4 ? `Unlocks at 15 achievements (you have ${meta.countAchievements()}).` : `Complete Act ${sel.chapter - 1} to unlock.`) : null,
+        // the same switch as on the Unlocks screen: everything open to play,
+        // while your own progress keeps counting underneath
+        h('label', { class: 'toggle unlockall' }, h('input', { type: 'checkbox', checked: meta.unlockAll, onchange: (e) => { meta.setUnlockAll(e.target.checked); render(); } }),
+          ' Unlock everything', h('span', { class: 'small' }, meta.unlockAll ? ' (your own progress still counts; turn off to see it)' : ' (your progress still counts)')),
+        h('div', { class: 'row' }, ...chapters.map((c) => h('button', { class: 'chip' + (sel.chapter === c ? ' on' : '') + (actOpen(c) ? '' : ' locked'), onclick: () => { sel.chapter = c; render(); } }, mark(actOpen(c), actOwn(c)) + db.str('ACT' + c, 'Act ' + c))),
+          h('button', { class: 'chip' + (sel.chapter === 4 ? ' on' : '') + (actOpen(4) ? '' : ' locked'), onclick: () => { sel.chapter = 4; render(); } }, mark(actOpen(4), actOwn(4)) + db.str('TOWER', 'The Tower'))),
+        !actOwn(sel.chapter) ? lockNote(sel.chapter === 4 ? `it unlocks at 15 achievements (you have ${meta.countAchievements()}).` : `complete Act ${sel.chapter - 1} to unlock it.`, actOpen(sel.chapter)) : null,
         h('div', { class: 'classes' }, ...db.classes.map((c) => {
           const f = playerFrame(c.Sprite, sel.female, sel.skin, '');
           return h('button', { class: 'cls' + (sel.classId === c.ID ? ' on' : '') + (clsOpen(c.ID) ? '' : ' locked'), onclick: () => { sel.classId = c.ID; render(); } },
-            h('img', { src: this.atlas.iconUrl('player', f, 48) }), h('span', {}, (clsOpen(c.ID) ? '' : '🔒 ') + db.str(c.ID, prettify(c.ID))));
+            h('img', { src: this.atlas.iconUrl('player', f, 48) }), h('span', {}, mark(clsOpen(c.ID), clsOwn(c.ID)) + db.str(c.ID, prettify(c.ID))));
         })),
-        !clsOpen(sel.classId) ? (clsRow(sel.classId).MoraleUnlock === 1
-          ? h('div', { class: 'row' }, lockNote(`Costs ${clsRow(sel.classId).Cost} morale.`), h('button', { class: 'big', disabled: meta.morale < clsRow(sel.classId).Cost, onclick: () => buy(sel.classId, clsRow(sel.classId).Cost) }, `Unlock (${clsRow(sel.classId).Cost})`))
-          : lockNote(`Collect blood samples from bosses with the Sample Vial (${Math.min(5, meta.vials)}/5).`)) : null,
+        !clsOwn(sel.classId) ? (clsRow(sel.classId).MoraleUnlock === 1
+          ? h('div', { class: 'row' }, lockNote(`it costs ${clsRow(sel.classId).Cost} morale.`, clsOpen(sel.classId)), h('button', { class: clsOpen(sel.classId) ? '' : 'big', disabled: meta.morale < clsRow(sel.classId).Cost, onclick: () => buy(sel.classId, clsRow(sel.classId).Cost) }, `Unlock (${clsRow(sel.classId).Cost})`))
+          : lockNote(`collect blood samples from bosses with the Sample Vial to unlock it (${Math.min(5, meta.vials)}/5).`, clsOpen(sel.classId))) : null,
         h('p', { class: 'desc' }, db.descriptions.get(sel.classId) || ''),
         this.classStatLine(sel.classId, sel.difficulty),
         ...[0, 1].map((slot) => {
@@ -381,7 +389,7 @@ export class UI {
             h('div', { class: 'small' }, slot === 0 ? 'Trait' : 'Starting kit'),
             h('div', { class: 'row' }, ...opts.map((r) => h('button', { class: 'chip perk' + (r.ID === cur ? ' on' : '') + (perkOpen(r) ? '' : ' locked'), title: db.str(r.ID, r.ID), onclick: () => { sel.perkSel[key] = r.ID; render(); } }, h('img', { src: this.atlas.iconUrl('perks', r.Sprite, 28) })))),
             h('div', { class: 'small' }, h('b', {}, db.str(row.ID, prettify(row.ID))), ' · ', db.descriptions.get(row.ID) || ''),
-            perkOpen(row) ? null : h('div', { class: 'row' }, lockNote(`Costs ${row.Cost} morale.`), h('button', { disabled: meta.morale < row.Cost || !clsOpen(sel.classId), onclick: () => buy(row.ID, row.Cost) }, `Unlock (${row.Cost})`)));
+            perkOwn(row) ? null : h('div', { class: 'row' }, lockNote(`it costs ${row.Cost} morale.`, perkOpen(row)), h('button', { disabled: meta.morale < row.Cost || !clsOwn(sel.classId), onclick: () => buy(row.ID, row.Cost) }, `Unlock (${row.Cost})`)));
         }),
         h('div', { class: 'row' },
           h('button', { class: 'chip' + (!sel.female ? ' on' : ''), onclick: () => { sel.female = false; render(); } }, 'Male'),
@@ -701,6 +709,7 @@ export class UI {
       h('h2', {}, 'Unlocks'),
       h('p', {}, `As in the original, acts and the Tower open through achievements, classes and traits are bought with morale, and the Alchemist needs five blood samples. You have ${meta.morale} morale.`),
       h('label', { class: 'toggle' }, h('input', { type: 'checkbox', checked: meta.unlockAll, onchange: (e) => { meta.setUnlockAll(e.target.checked); this.showUnlockSettings(); } }), ' Unlock everything (acts, the Tower, every class and trait)'),
+      h('p', { class: 'small' }, 'This only opens things up to play. Your own progress keeps counting underneath: achievements, ranks, morale, blood samples and what you buy. Turn it off and everything is exactly where your own play has taken it. The same switch is on the New adventure screen.'),
       h('button', { onclick: () => { if (confirm('Relock everything you have bought? The morale you spent comes back; what achievements unlocked stays open.')) { meta.relockAll(); this.showUnlockSettings(); } } }, 'Relock everything'),
       h('button', { class: 'big', onclick: () => this.showTitle() }, 'Done'));
     this.openOverlay(box, false);
@@ -1259,7 +1268,7 @@ export class UI {
       h('p', { class: 'story' }, text),
       g ? this.scoreTable(g, true) : null,
       g ? this.moraleTable(g, true) : null,
-      chapter < 3 && this.meta.isUnlocked('ACT' + (chapter + 1)) ? h('p', {}, `${this.db.str('ACT' + (chapter + 1), 'Act ' + (chapter + 1))} is open.`) : null,
+      chapter < 3 && this.meta.isUnlocked('ACT' + (chapter + 1), true) ? h('p', {}, `${this.db.str('ACT' + (chapter + 1), 'Act ' + (chapter + 1))} is open.`) : null,
       h('button', { class: 'big', onclick: () => this.showHighScores(at) }, 'High scores'),
       g && g.startSel ? h('button', { onclick: () => this.restartRun(g) }, this.db.str('UI_RESTART', 'Restart')) : null,
       at ? h('button', { onclick: () => this.shareScore(at) }, this.db.str('UI_SHARE', 'Share')) : null,
