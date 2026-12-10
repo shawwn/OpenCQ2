@@ -80,7 +80,11 @@ export function installPopulate(Game) {
   P.addPack = function (rng, pack, max, packId, at, nearStart = false) {
     if (!pack) return 0;
     const m = this.map;
-    const block = nearStart ? 0 : 5;
+    let block = nearStart ? 0 : 5;
+    // deep in the tower packs may start a little closer to you
+    const idx = this.levelNumber();
+    if (idx > 20) block -= Math.min(2, (idx - 1) / 30);
+    block = Math.round(block);
     const ok = (x, y) => Math.abs(at[0] - x) + Math.abs(at[1] - y) <= 3 && m.passable(x, y) && this.validMobPos(x, y, block);
     let n = 0;
     for (let k = 1; k < 6; k++) {
@@ -214,6 +218,8 @@ export function installPopulate(Game) {
     // no packs right by the start (a wider berth when it's near an edge)
     let clear = 8;
     if (s[0] < 4 || s[0] >= m.w - 4 || s[1] < 4 || s[1] >= m.w - 4) clear += 4;
+    // deep tower floors let packs start a little nearer
+    if (this.levelNumber() > 20) clear -= Math.floor(Math.min(4, (this.levelNumber() - 1) / 20));
     const weights = new Int8Array(m.w * m.h);
     for (let y = 0; y < m.h; y++)
       for (let x = 0; x < m.w; x++)

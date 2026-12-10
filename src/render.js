@@ -298,7 +298,9 @@ export class Renderer {
       if (l.kind === 'chest') this.atlas.drawNamed(ctx, 'items', l.sprite, dx, dy, T, { alpha: a, glyph: '=', color: '#c90' });
       else if (l.kind === 'gold') this.atlas.drawNamed(ctx, 'items', 'gold', dx, dy, T, { alpha: a, glyph: '$', color: '#fd4' });
       else if (l.kind === 'health') {
-        const blink = l.age > 800 ? Math.floor(performance.now() / 100) % 2 : l.age > 500 ? Math.floor(performance.now() / 200) % 2 : 1;
+        // CqHealthPickup.draw: steady, then 0.3 s on and 0.1 s off, then a 0.1 s flicker
+        const t = performance.now() / 1000;
+        const blink = l.age < 500 ? 1 : l.age < 800 ? (t % 0.4 < 0.3 ? 1 : 0) : (t % 0.2 < 0.1 ? 1 : 0);
         if (blink) this.atlas.drawNamed(ctx, 'items', l.large ? 'health_large' : 'health_small', dx, dy, T, { alpha: a, glyph: '♥', color: '#f44' });
       } else if (l.kind === 'item') {
         const it = l.item;

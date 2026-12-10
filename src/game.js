@@ -180,6 +180,8 @@ export class Game {
       for (const [b, v] of [[pk.Buff1, pk.Buff1Val], [pk.Buff2, pk.Buff2Val], [pk.Buff3, pk.Buff3Val]]) if (b) p.intrinsic[b] = (p.intrinsic[b] || 0) + v;
     }
     p.perks = perkRows.map((r) => r.ID);
+    // GameState.finalInitPhase3: Easy (CqDifficultyScheme.m_freeAnkh) starts you with an Ankh
+    if (!this.isTower && (this.difficulty || 0) === 0) start.unshift({ id: 'ANKH', locked: false, enchant: '' });
     for (const e of start) {
       let item = this.makeItem(e.id === 'FANCY_HAT' ? (female ? 'FANCY_HAT_F' : 'FANCY_HAT_M') : e.id, 1);
       if (!item) continue;
@@ -937,7 +939,17 @@ export class Game {
     if (this.state !== 'ready' || this.prompt) return false;
     const p = this.player;
     let used = false;
-    if (cmd.type === 'move') used = this.playerMoveTracked(cmd.dx, cmd.dy);
+    if (cmd.type === 'move') {
+      let { dx, dy } = cmd;
+      // GameState's move: dazed, you stumble a random way two times in three
+      if (p.has('daze') && R.next() < 0.67) [dx, dy] = [[-1, 0], [1, 0], [0, -1], [0, 1]][R.int(0, 3)];
+      used = this.playerMoveTracked(dx, dy);
+      // pushing into a wall slides you along it toward the nearest opening
+      if (!used && this.state === 'ready' && !this.prompt) {
+        const s = this.pickBestSlide(dx, dy, cmd.hint || null);
+        if (s) used = this.playerMoveTracked(s[0], s[1]);
+      }
+    }
     else if (cmd.type === 'wait') {
       used = true;
       // GameState.playerActInPlace: you stand still, so where you're heading is here
@@ -956,6 +968,68 @@ export class Game {
     else if (cmd.type === 'combine') used = this.combineItems(cmd.a, cmd.b);
     if (used) this.endPlayerTurn();
     return used;
+  }
+
+  // GameState.pickBestSlide: blocked going (dx, dy), look along the wall both
+  // ways for the nearest gap that leads on in that direction, preferring not
+  // to go back the way you came; on a tie, the gap that runs deeper wins.
+  // hint, if given, is the side the input leaned toward.
+  pickBestSlide(dx, dy, hint) {
+    const p = this.player, m = this.map;
+    const blocks = (ox, oy) => {
+      const x = p.x + ox, y = p.y + oy;
+      if (!m.inb(x, y)) return true;
+      const t = m.get(x, y);
+      return !m.passable(x, y) && t !== 'doorClosed' && t !== 'doorOpen';
+    };
+    const a = [-dy, -dx], b = [dy, dx];
+    let goA = true, goB = true, foundA = false, foundB = false, cameA = false, cameB = false;
+    if (p.lastTile) {
+      cameA = p.lastTile[0] === p.x + a[0] && p.lastTile[1] === p.y + a[1];
+      cameB = p.lastTile[0] === p.x + b[0] && p.lastTile[1] === p.y + b[1];
+    }
+    if (hint) {
+      if (hint[0] === a[0] && hint[1] === a[1]) { goB = false; cameA = false; }
+      else if (hint[0] === b[0] && hint[1] === b[1]) { goA = false; cameB = false; }
+    }
+    let oa = [0, 0], ob = [0, 0], ta = [0, 0], tb = [0, 0];
+    for (let guard = 0; (goA || goB) && !((foundA && !cameA) || (foundB && !cameB)) && guard < 200; guard++) {
+      if (goA) {
+        oa = [oa[0] + a[0], oa[1] + a[1]];
+        if (blocks(oa[0], oa[1])) goA = false;
+        else {
+          ta = [oa[0] + dx, oa[1] + dy];
+          if (!blocks(ta[0], ta[1])) foundA = true;
+        }
+      }
+      if (goB) {
+        ob = [ob[0] + b[0], ob[1] + b[1]];
+        if (blocks(ob[0], ob[1])) goB = false;
+        else {
+          tb = [ob[0] + dx, ob[1] + dy];
+          if (!blocks(tb[0], tb[1])) foundB = true;
+        }
+      }
+    }
+    if (cameA || cameB) {
+      if (goA && cameB) { foundA = true; foundB = goB = false; }
+      if (goB && cameA) { foundB = true; foundA = goA = false; }
+    }
+    if (foundA && foundB) {
+      for (let guard = 0; goA && goB && guard < 200; guard++) {
+        ta = [ta[0] + dx, ta[1] + dy];
+        tb = [tb[0] + dx, tb[1] + dy];
+        if (blocks(ta[0], ta[1])) goA = false;
+        if (blocks(tb[0], tb[1])) goB = false;
+      }
+      if (goA || goB) {
+        foundA = foundA && goA;
+        foundB = foundB && goB;
+      }
+    }
+    if (foundA) return a;
+    if (foundB) return b;
+    return null;
   }
 
   // Resting (the original's playerActInPlace) reloads skills that charge by
@@ -1028,6 +1102,8 @@ export class Game {
     if (t === 'doorClosed') {
       if (this.doorLocked(nx, ny, nx - p.x)) return true;
       this.openDoor(nx, ny);
+      // GameState: opening a door takes half a turn (30 ticks, not 60)
+      this.halfTurn = true;
       return true;
     }
     // bumping a chest breaks it open where it stands
@@ -1678,11 +1754,16 @@ export class Game {
   // ---------- turn loop ----------
   endPlayerTurn() {
     const p = this.player;
-    p.ap -= AP_TURN;
+    // GameState.passTurn(needToRunTicks): 60 ticks a turn, 30 after opening a
+    // door; your timers and charging run only as your points reach a full turn
+    const cost = this.halfTurn ? AP_TURN / 2 : AP_TURN;
+    this.halfTurn = false;
+    // the score's clock (GameState.passTurn): the ticks a full turn would take,
+    // even after a door, as the original counts it
+    if (!p.has('freeze_time')) this.tickCount = (this.tickCount || 0) + Math.max(0, Math.ceil((2 * AP_TURN - p.ap) / p.speedEff()));
+    p.ap -= cost;
     this.turns++;
-    // the score's clock (GameState.passTurn): ticks until your next turn
-    if (!p.has('freeze_time')) this.tickCount = (this.tickCount || 0) + Math.ceil((AP_TURN - p.ap) / p.speedEff());
-    this.startOfTurn(p);
+    if (cost === AP_TURN) this.startOfTurn(p);
     if (p.alive) this.playerTurnComplete();
     if (p.alive) this.metaStatCheck();
     this.state = 'running';
@@ -1745,7 +1826,8 @@ export class Game {
   tickLoot() {
     for (const l of this.loot) {
       if (l.kind !== 'health') continue;
-      l.age = (l.age || 0) + 10 * this.diff.orbAge / 6;
+      // CqHealthPickup.tick: 10 a world tick (7 on Easy); gone at 1000
+      l.age = (l.age || 0) + Math.round(10 * this.diff.orbAge);
     }
     this.loot = this.loot.filter((l) => l.kind !== 'health' || l.age < 1000);
   }
@@ -2616,7 +2698,7 @@ export class Game {
   // Step toward (or away from) where the monster last saw its target.
   pathToLastSeen(m, flee) {
     const goal = m.lastSaw || [m.x, m.y];
-    const step = this.monsterStep(m.x, m.y, goal[0], goal[1]);
+    const step = this.monsterStep(m.x, m.y, goal[0], goal[1], m.lastSawActor);
     let dx = 0, dy = 0;
     if (step) {
       dx = step[0] - m.x;
@@ -2821,7 +2903,7 @@ export class Game {
         ty = d.orderTarget.y;
         if (d.orderTarget.faction === 'monster' && this.tryCastSpells(d, d.orderTarget)) return true;
       }
-      const step = this.monsterStep(d.x, d.y, tx, ty);
+      const step = this.monsterStep(d.x, d.y, tx, ty, d.orderTarget || null);
       if (step && this.dogStep(d, step[0] - d.x, step[1] - d.y)) {
         if (d.x === tx && d.y === ty) d.hasTarget = false;
         return true;
@@ -2840,7 +2922,7 @@ export class Game {
           d.dogRage = Math.min((d.dogRage || 0) + 1, 3);
           if (d.dogRage === 3) {
             if (tgt.faction === 'monster' && this.tryCastSpells(d, tgt)) return true;
-            const step = this.monsterStep(d.x, d.y, tgt.x, tgt.y);
+            const step = this.monsterStep(d.x, d.y, tgt.x, tgt.y, tgt);
             if (step) {
               let dx = step[0] - d.x, dy = step[1] - d.y;
               if (lowLife) {
@@ -2877,7 +2959,7 @@ export class Game {
       if (R.next() < 0.5) d.facing = -d.facing;
       return true;
     }
-    const step = this.monsterStep(d.x, d.y, p.x, p.y);
+    const step = this.monsterStep(d.x, d.y, p.x, p.y, p);
     if (!step) return true;
     if (!this.dogStep(d, step[0] - d.x, step[1] - d.y)) return this.dogClose(d);
     return true;
@@ -2904,6 +2986,8 @@ export class Game {
   moveActor(a, x, y) {
     if (x !== a.x) a.facing = Math.sign(x - a.x);
     if (this.map.get(x, y) === 'doorClosed') {
+      // as mobStep: only an aware monster opens a door, never in the Labyrinth
+      if (a.kind !== 'mob' || !(a.aware > 0) || this.map.ts.img === 'tilesets_labyrinth_png') return false;
       this.openDoor(x, y);
       return true;
     }
@@ -2969,7 +3053,9 @@ export class Game {
   // tried in one of two orders picked at random, so ties break differently
   // from turn to turn. Doors cost 10, bushes 4, other floor 1. Actors are
   // ignored. Returns the first step [x, y] or null.
-  monsterStep(sx, sy, tx, ty) {
+  // via: the actor being hunted (the original's pathfindTarget), whose own
+  // tile always counts as one step, even a doorway or a burning tile
+  monsterStep(sx, sy, tx, ty, via = null) {
     const m = this.map;
     if (!m.inb(sx, sy) || !m.inb(tx, ty)) return null;
     const W = m.w, H = m.h;
@@ -2977,9 +3063,12 @@ export class Game {
     if (!this._astar || this._astar.n !== N) this._astar = { n: N, idx: new Int32Array(N), g: new Int32Array(N), f: new Int32Array(N), parent: new Int32Array(N), search: 0 };
     const A = this._astar;
     A.search++;
-    const cost = (x, y) => {
+    const cost = (x, y) => (via && x === via.x && y === via.y ? 1 : tileCost(x, y));
+    const tileCost = (x, y) => {
       const t = m.get(x, y);
-      if (t === 'doorClosed' || t === 'doorOpen') return 10;
+      // CqLevel.updateWalkable: bushes 4, closed doors 10, burning tiles off limits
+      if (t === 'doorClosed') return 10;
+      if (t === 'fire') return -1;
       if (!m.passable(x, y)) return -1;
       return t === 'bush' ? 4 : 1;
     };
