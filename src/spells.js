@@ -400,7 +400,7 @@ export function installSpells(Game) {
         }
         if (S.effect === 'dispel' && t.has('magicMirror')) this.applyEffect(user, S, S.effect, S.effectVal, t === user ? null : t);
         if (hitActor.isPlayer && hitActor.buff('magic_cloak') > 0 && S.isSpell && S.id !== 'DISPEL' && (S.targetsOther || S.targetsAdjacent || S.targetsArea)) {
-          this.addTimer(hitActor, { name: this.db.str('CLOAK_SHADOWS', 'Cloak of Shadows'), ticks: R.int(40, 60), buffs: { invisible: 1 }, isItem: true, magical: true });
+          this.addTimer(hitActor, { name: this.db.str('CLOAK_SHADOWS', 'Cloak of Shadows'), ticks: R.int(40, 60), buffs: { invisible: 1 }, isItem: true, magical: true, icon: 'cloak_shadows' });
         }
       }
       if (S.id === 'BOW' || S.id === 'BOW_POISON') this.events.push({ type: 'sfx', name: im.resisted ? 'combat_unarmed_miss' + R.int(1, 3) : 'combat_unarmed_hit' + R.int(1, 3) });

@@ -2237,10 +2237,12 @@ export class Game {
             this.applyPolymorph(def, Math.floor(30 + 40 * R.next()));
           }
           if (bleed > 0 && R.int(0, 99) < bleed) {
+            this.events.push({ type: 'sfx', name: 'spellcast' });
             this.removeStat(def, 'bleed');
             this.addTimer(def, { name: this.db.str('TIMER_BLEED', 'Bleed'), ticks: Math.floor(6 * (1 / def.speedEff() + (5 + 5 * R.next()))), buffs: { bleed: -1 }, source: att });
           }
           if (pois > 0 && R.int(0, 99) < pois) {
+            this.events.push({ type: 'sfx', name: 'spellcast' });
             this.removeStat(def, 'poison');
             this.addTimer(def, { name: this.db.str('TIMER_POISON', 'Poison'), ticks: Math.floor(6 * (1 / def.speedEff() + (6 + 6 * R.next()))), buffs: { poison: -1 }, source: att });
           }
@@ -2885,13 +2887,16 @@ export class Game {
         m.hasRaisedAlarm = true;
         this.float(m, this.db.str('POPUP_ALARM', 'Alarm'), '#ffffff');
         // the original's onRaiseAlarm: on the last level a dragonling's alarm
-        // summons the dragon instead (not ported yet)
+        // summons the dragon instead
         const dragonling = this.isLastLevel() && String(m.sprite || '').includes('dragonling');
         if (dragonling) this.dragonTrigger(m, 'alarm');
         else this.addAlarmMobs(m);
       }
     }
     const ai = this.diff.aiLevel;
+    // (the original's packless monsters all carry pack ID -1, so on Hard one
+    // that spots you treats every other packless monster, and merchant, as its
+    // pack; an accident we don't copy: see docs/todo.md)
     if (m.packId == null && ai <= 1) return;
     for (const o of this.mobs) {
       if (o === m || !o.alive || o.kind !== 'mob') continue;
