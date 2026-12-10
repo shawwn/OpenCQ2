@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (afternoon)
 
+- **Talents that teach a new skill ask before taking a slot.** Learning Pistol (or any talent's new skill) puts it at your feet fully charged and opens the found spell dialog, so you choose which spell it replaces or leave it, as the original. Before, it silently overwrote one. Talent skills are also no longer locked, so you can swap or drop them later like any spell, and an upgrade talent keeps its old skill's charge.
 - **Combat, checked line by line against the original:** a hero's dodge only sidesteps a blow that comes along a row or column, and the dodge streak resets only when the dodge roll fails. Block sparks strike monsters only, never you or your dog. A sneak attack, or a blow on a sleeping or blinded monster, knocks its item loose only if it is still asleep or blind after the blow. **Backstab!** now needs a Thief to kill with a sneak attack, not just land one.
 - **Judgement works:** killing a marked monster heals you by its mark and rerolls your health floor, as the original.
 - **Renewal** gives the gap to your next level as ordinary XP, so the Tower's lower XP rate and XP bonuses apply to it, as the original.

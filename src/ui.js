@@ -902,6 +902,7 @@ export class UI {
       this.closeOverlay();
       this.updateHud();
       this.flushEvents();
+      if (pr.back === 'talents' && !this.overlayOpen) this.showCharacter('talents');
     };
     const sellPrice = g.monetaryValue(it);
     const box = h('div', { class: 'panel prompt' });
@@ -1098,6 +1099,8 @@ export class UI {
           if (insp) return this.inspectTalent(t, effect);
           g.learnTalent(t);
           this.updateHud();
+          // a talent's new skill asks which slot it takes, then back here
+          if (g.prompt && g.prompt.type === 'item') return this.showItemPrompt();
           this.showCharacter('talents');
         };
         grid.append(h('button', { class: 'talent' + (have ? ' have' : '') + (can ? ' can' : '') + (insp ? ' inspecting' : ''), style: `grid-column:${t.X + 1}`, disabled: can || insp ? null : true, onclick: pick },

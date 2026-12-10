@@ -3747,18 +3747,38 @@ export class Game {
       if (b === 'sneak_damage') this.showWeaponDamage(p);
       if (b === 'consecrate') this.consecrateWeapon(p, v);
     }
-    if (t.NewSkill) {
+    // CqCharacterTalent: the skill comes with the first rank only
+    if (t.NewSkill && p.talents[t.Talent] === 1) {
       const sp = this.makeSpell(t.NewSkill);
-      if (sp) {
-        sp.locked = true;
-        const oldIdx = t.OldSkill ? p.spells.findIndex((s) => s && s.id === t.OldSkill) : -1;
-        if (oldIdx >= 0) p.spells[oldIdx] = sp;
-        else if (!this.learnSpell(p, sp)) {
-          // replace the last unlocked slot
-          const k = p.spells.findIndex((s) => s && !s.locked);
-          if (k >= 0) p.spells[k] = sp;
+      if (sp && t.OldSkill) {
+        // an upgrade takes the old skill's place, keeping its charge and
+        // whether it was locked; with the old skill no longer carried there
+        // is nothing to upgrade, as the original
+        const k = p.spells.findIndex((s) => s && s.id === t.OldSkill);
+        if (k >= 0) {
+          sp.points = p.spells[k].points;
+          sp.locked = p.spells[k].locked;
+          p.spells[k] = sp;
+          this.metaSpellsEquipped();
+          if (p.buff('classicist') > 0) this.refreshMana(p);
         }
+      } else if (sp) {
+        // a new skill lands at your feet fully charged, what lay there
+        // sliding aside, and the found spell dialog asks which slot it takes
+        // (or leave it there); nothing is replaced unasked
         sp.points = sp.required;
+        const here = this.lootAt(p.x, p.y);
+        if (here) {
+          const spot = this.mobDropSpot(p.x, p.y);
+          if (spot) {
+            [here.x, here.y] = spot;
+            this.events.push({ type: 'lootFly', l: here, from: [p.x, p.y], dur: 0.4 });
+          }
+        }
+        const item = { kind: 'spell', id: sp.id, name: sp.name, sprite: sp.sprite, spell: sp };
+        const loot = { x: p.x, y: p.y, kind: 'item', item, dropped: true };
+        this.loot.push(loot);
+        this.prompt = { type: 'item', item, loot, back: 'talents' };
       }
     }
     return true;
