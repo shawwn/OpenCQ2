@@ -159,9 +159,15 @@ export function installEffects(Game) {
     if (!pick) return;
     this.float(p, this.db.str('T_TINKERER', 'Tinkerer'), '#ffe040');
     pick.enchantmentCount = (pick.enchantmentCount || 0) + 1;
-    if (PERCENT_STATS.has(pickStat)) this.buffItemPercentage(pick, pickStat);
-    else if (pickStat === 'damage') this.buffWeaponDamage(pick);
-    else pick.buffs[pickStat] = (pick.buffs[pickStat] || 0) + (pickStat === 'life' ? 2 : 1);
+    if (PERCENT_STATS.has(pickStat)) this.showBuff(p, this.buffItemPercentage(pick, pickStat), pickStat);
+    else if (pickStat === 'damage') {
+      this.buffWeaponDamage(pick);
+      this.showWeaponDamage(p);
+    } else {
+      const n = pickStat === 'life' ? 2 : 1;
+      pick.buffs[pickStat] = (pick.buffs[pickStat] || 0) + n;
+      this.showBuff(p, n, pickStat);
+    }
     this.nameItem(pick);
     this.msg(this.db.str('T_TINKERER', 'Tinkerer') + ': ' + pick.name);
   };

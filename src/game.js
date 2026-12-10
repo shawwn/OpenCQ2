@@ -3,6 +3,7 @@ import { generateLevel, openDoorGfx, LevelMap } from './mapgen.js';
 import { buildLevel } from './levelgen/index.js';
 import { TILESETS } from './tilesets.js';
 import { installSave } from './save.js';
+import { STAT_FORMAT } from './statformat.js';
 import { R, Rng } from './rng.js';
 import {
   hitChance, critChance, resistChance, effectiveSpeed, biasedRange, xpForNext, xpForLevel,
@@ -822,6 +823,64 @@ export class Game {
     if (a.isPlayer || this.visible(a.x, a.y)) this.events.push({ type: 'text', x: a.x, y: a.y, text, color });
   }
 
+  // CqActor.showBuff: a stat change, in the original's words and colours
+  showBuff(a, n, stat, color = null) {
+    const f = STAT_FORMAT[stat];
+    const name = this.db.str(stat, stat);
+    let text;
+    if (f === 'PERCENTAGE') text = `${n > 0 ? '+' : ''}${n}% ${name}`;
+    else if (f === 'PERCENTAGE_COMPOUND') {
+      const c = Math.trunc((100 * n) / (100 + n));
+      text = `${c > 0 ? '+' : ''}${c}% ${name}`;
+    } else text = `${n > 0 ? '+' : ''}${n} ${name}`;
+    this.float(a, text, color || { attack: '#4be916', defense: '#3c1cff', speed: '#edd112' }[stat] || '#ffffff');
+  }
+
+  // CqActor.showWeaponDamage: the player's damage range after a change
+  showWeaponDamage(a = this.player) {
+    let lo = 0, hi = 0;
+    for (const sl of EQUIP_SLOTS) {
+      const it = a.equip && a.equip[sl];
+      if (it) {
+        lo += it.dmin || 0;
+        hi += it.dmax || 0;
+      }
+    }
+    if (lo <= 0) {
+      lo = a.damageMin;
+      hi = a.damageMax;
+    }
+    const minB = a.buff('minDamage');
+    if (minB > 0) {
+      lo += minB;
+      while (lo > hi) {
+        lo--;
+        hi++;
+      }
+    }
+    const flat = a.buff('damage');
+    if (flat > 0) {
+      lo += flat;
+      hi += flat;
+    }
+    if (a.buff('sneakWeapon') > 0 && a.buff('sneak_damage') !== 0) {
+      const m = (100 + a.buff('sneak_damage')) / 100;
+      lo = Math.floor(lo * m);
+      hi = Math.floor(hi * m);
+    }
+    this.float(a, `${lo} - ${hi} ${this.db.str('damage', 'damage')}`, '#ed7922');
+  }
+
+  // The found-item dialog's Equip: each stat that changes (CqMobileItemDialog.equipItem)
+  showEquipBuffs(p, item, old, skipHidden = true) {
+    const shown = (k) => !skipHidden || STAT_FORMAT[k] !== 'HIDE';
+    if (old) for (const k of Object.keys(old.buffs)) {
+      const d = (item.buffs[k] || 0) - (old.buffs[k] || 0);
+      if (d !== 0 && shown(k)) this.showBuff(p, d, k);
+    }
+    for (const [k, v] of Object.entries(item.buffs)) if ((!old || !(old.buffs[k] || 0)) && shown(k)) this.showBuff(p, v, k);
+  }
+
   // ---------- player commands ----------
   // Returns true if the command used up the player's turn.
   playerAct(cmd) {
@@ -1123,7 +1182,7 @@ export class Game {
       const stack = Math.floor(this.orbHeal(l) * (100 + p.buff('healthRecovery')) / 100);
       const got = Math.min(stack, p.maxHp - p.hp);
       p.hp += got;
-      if (got > 0) this.float(p, '+' + got, '#ff4422');
+      this.showBuff(p, got, 'life', '#ff4422');
       this.updateMinHp(p);
       if (this.dog && this.dog.alive && p.buff('dogLink') > 0) {
         if (p.classId === 'RANGER') this.statAdd('ranger_doglink', stack, false);
@@ -1253,18 +1312,8 @@ export class Game {
         if (lootEntry) this.removeLoot(lootEntry);
         return;
       }
-      if (!cur || this.makesRedundant(item, cur)) {
-        p.equip[slot] = item;
-        this.onEquipped(p, item, cur);
-        this.float(p, item.name, '#ffe08a');
-        this.events.push({ type: 'sfx', name: 'itemequipped' });
-        this.pickupFx(lootEntry);
-        if (lootEntry) this.removeLoot(lootEntry);
-        if (!cur) this.msg(s('NOTIFY_GET_FIRST', "I've been wanting one of these."));
-        else autoSell(s('NOTIFY_GET_SELLOLD1', 'I will sell my old') + ' ' + cur.name + s('NOTIFY_GET_SELLOLD2', ' now.'), cur);
-        this.clampHp(p);
-        return;
-      }
+      // anything else opens the found-item dialog, empty slot or not: the
+      // original's mobile build never puts gear on you unasked
     }
     if (!lootEntry) {
       lootEntry = { x: p.x, y: p.y, kind: 'item', item };
@@ -1420,6 +1469,8 @@ export class Game {
         const old = p.equip[it.slot];
         p.equip[it.slot] = it;
         this.onEquipped(p, it, old);
+        if ((old && old.dmin) || it.dmax) this.showWeaponDamage(p);
+        this.showEquipBuffs(p, it, old);
         this.pickupFx(pr.loot);
         this.removeLoot(pr.loot);
         // the old piece is sold, as the original's found-item Equip button
@@ -1887,8 +1938,14 @@ export class Game {
           }
           if ((sneak || crit) && att.has('flurry')) {
             const ft = def.timers.find((t) => t.buffs.flurry_effect);
-            if (ft) ft.ticks = ft.total;
-            else this.addTimer(def, { name: this.db.str('POPUP_FLURRY', 'Flurry'), ticks: R.int(65, 85), buffs: { defense: -4, flurry_effect: 1 } });
+            if (ft) {
+              ft.ticks = ft.total;
+              this.float(def, this.db.str('POPUP_FLURRYSTRIKE', 'Flurry Strike'), '#ff8040');
+            } else {
+              this.float(def, this.db.str('POPUP_FLURRY', 'Flurry'), '#ff8040');
+              this.showBuff(def, -4, 'defense');
+              this.addTimer(def, { name: this.db.str('POPUP_FLURRY', 'Flurry'), ticks: R.int(65, 85), buffs: { defense: -4, flurry_effect: 1 } });
+            }
           }
         } else {
           if (att.isPlayer && att.has('wrathsong')) this.wrathsongKill(att);
@@ -2583,7 +2640,7 @@ export class Game {
       if (tm) tm.ticks = tm.total;
       else if (hit) {
         this.addTimer(t, { name: this.db.str('TIMER_DISTRACT', 'Distraction'), ticks: 20, icon: 'dog_distract', isItem: true, buffs: { defense: -(1 + 2 * distract) } });
-        this.float(t, `-${1 + 2 * distract} ` + this.db.str('STAT_DEFENSE', 'Defense'), '#909090');
+        this.showBuff(t, -(1 + 2 * distract), 'defense');
       }
     }
     return hit;
@@ -3258,6 +3315,68 @@ export class Game {
     return true;
   }
 
+  // CqPlayer.getWeaponClass, from the weapon's sprite
+  weaponClass(w) {
+    if (!w) return '';
+    const s = w.sprite;
+    if (['dagger', 'stiletto', 'athame', 'hunters_barb', 'dash_dagger'].includes(s)) return 'dagger';
+    if (['short_sword', 'rune_sword'].includes(s)) return 'short_sword';
+    if (['long_sword', 'claymore', 'broad_sword', 'jewelled_sword', 'blood_sword', 'wrathsong'].includes(s)) return 'long_sword';
+    if (['staff', 'holy_staff', 'sceptre', 'polystaff', 'shock_staff'].includes(s)) return 'staff';
+    if (['axe', 'battle_axe', 'golden_axe', 'gouge_axe'].includes(s)) return 'axe';
+    return 'mace';
+  }
+
+  // The Consecrate talent remakes your weapon: its other numeric stats go
+  // into two the weapon class favours, and it takes a legendary name.
+  consecrateWeapon(p, v) {
+    const w = p.equip.WEAPON;
+    if (!w) return;
+    if (v > 0) {
+      const [a, b, key] = {
+        dagger: ['stealth', 'speed', 'CONSECRATE_DAGGER'],
+        short_sword: ['faith', 'speed', 'CONSECRATE_SHORTSWORD'],
+        long_sword: ['faith', 'attack', 'CONSECRATE_LONGSWORD'],
+        staff: ['faith', 'damage', 'CONSECRATE_STAFF'],
+        axe: ['speed', 'damage', 'CONSECRATE_AXE'],
+        mace: ['damage', 'attack', 'CONSECRATE_MACE'],
+      }[this.weaponClass(w)];
+      let n = 1;
+      if (!w.mainBuff && !w.magicBuff) n++;
+      for (const k of Object.keys(w.buffs).reverse()) {
+        if (['speed', 'attack', 'sneakWeapon', 'heavyWeapon', a, b].includes(k)) continue;
+        if (STAT_FORMAT[k]) continue; // only numerical stats are melted down
+        this.showBuff(p, -w.buffs[k], k);
+        n += w.buffs[k];
+        delete w.buffs[k];
+      }
+      const grow = (stat, amt) => {
+        if (stat === 'damage') {
+          w.dmin += 1;
+          w.dmax += amt - 1;
+          if (w.dmin >= w.dmax) {
+            w.dmin--;
+            w.dmax++;
+          }
+          this.showWeaponDamage(p);
+        } else if (amt !== 0) {
+          w.buffs[stat] = (w.buffs[stat] || 0) + amt;
+          this.showBuff(p, amt, stat);
+        }
+      };
+      grow(a, Math.ceil(n / 2));
+      grow(b, Math.floor(n / 2));
+      w.buffs.consecrate = (w.buffs.consecrate || 0) + 1;
+      w.fixedName = this.db.str(key, '');
+    } else {
+      w.fixedName = this.db.str('CONSECRATE_RENEWAL', 'Fallen') + ' ' + (w.fixedName != null ? w.fixedName : w.name);
+      w.buffs.consecrate = (w.buffs.consecrate || 0) - 1;
+      w.legendary = true;
+      p.talentBuffs.unconsecrate = (p.talentBuffs.unconsecrate || 0) + 1;
+    }
+    this.nameItem(w);
+  }
+
   learnTalent(t) {
     if (!this.canLearnTalent(t)) return false;
     const p = this.player;
@@ -3269,6 +3388,9 @@ export class Game {
     if (p.classId === 'PUGILIST' && t.Talent === 'T_UNARMED' && p.talents[t.Talent] === this.talentTiers(t)) this.ach('ACH_PUGILIST_UNARMED');
     for (const [b, v] of [[t.Buff1, t.Buff1Val], [t.Buff2, t.Buff2Val]]) if (b) {
       p.talentBuffs[b] = (p.talentBuffs[b] || 0) + v;
+      // CqCharacterTalent.applyTalentBuff's side effects
+      if (b === 'sneak_damage') this.showWeaponDamage(p);
+      if (b === 'consecrate') this.consecrateWeapon(p, v);
     }
     if (t.NewSkill) {
       const sp = this.makeSpell(t.NewSkill);

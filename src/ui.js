@@ -8,6 +8,7 @@ import { playerFrame } from './sprites.js';
 import { isFlagStat, isPercentStat } from './loot.js';
 import { scoreOf } from './effects.js';
 import { Meta } from './meta.js';
+import { STAT_FORMAT } from './statformat.js';
 
 // continues cost no morale for now (the original charges 2000/3500/5000)
 const FREE_CONTINUES = true;
@@ -46,7 +47,6 @@ const SPARK_COLORS = (() => {
     }
   return d;
 })();
-const STAT_FORMAT = {"invisible": "SINGLE", "invincible": "SINGLE", "spellReflect": "SINGLE", "sleep": "HIDE", "charm": "HIDE", "fear": "HIDE", "paralysis": "HIDE", "blind": "HIDE", "polymorph": "HIDE", "poison": "SINGLE", "fire": "SINGLE", "bleed": "SINGLE", "freeze_time": "SINGLE", "kills_upgrade": "SINGLE", "antivenom": "SINGLE", "flight": "SINGLE", "poisonStrike": "PERCENTAGE", "calm_enemy": "SINGLE", "lifeBoost": "PERCENTAGE", "xp": "PERCENTAGE", "healthRecovery": "PERCENTAGE", "freecast": "PERCENTAGE_COMPOUND", "detectDanger": "HIDE", "frenzyResistFlag": "SINGLE", "frenzyResist": "PERCENTAGE_COMPOUND", "reduceDamage": "PERCENTAGE", "enslave": "HIDE", "permanentAlly": "HIDE", "pickpocket": "HIDE", "flurry": "HIDE", "flurry_effect": "HIDE", "dogLink": "HIDE", "shadowFaster": "PERCENTAGE", "sneak_damage": "PERCENTAGE", "discount": "PERCENTAGE_COMPOUND", "righteous": "HIDE", "criticalHit": "PERCENTAGE", "judgementPower": "PERCENTAGE", "consecrate": "HIDE", "unconsecrate": "HIDE", "orb_drop": "PERCENTAGE", "dodge_reflex": "PERCENTAGE", "uppercut_knockback": "HIDE", "fatality": "HIDE", "daze": "SINGLE", "taunt": "HIDE", "effect_duration": "PERCENTAGE", "sweep_marker": "HIDE", "jobSatisfactionActive": "SINGLE", "magicBurn": "HIDE", "sneakWeapon": "HIDE", "heavyWeapon": "HIDE", "darkRosary": "SINGLE", "vampiric": "SINGLE", "blockAutoHealing": "SINGLE", "shatterRosary": "SINGLE", "timeslip": "PERCENTAGE", "autoCharge": "SINGLE", "polyStrike": "PERCENTAGE", "lifeLeech": "PERCENTAGE", "bleedStrike": "PERCENTAGE", "preventBlock": "SINGLE", "carapace": "HIDE", "magic_cloak": "SINGLE", "windrunning": "SINGLE", "block_sparks": "SINGLE", "wrathsong": "SINGLE", "autocharm": "PERCENTAGE", "charm_protect": "SINGLE", "metabolic": "SINGLE"};
 // events that wait for a projectile to land
 const LANDING = new Set(['text', 'injured', 'hit', 'miss', 'block', 'death', 'spellBurst', 'sfx', 'playerInjured']);
 
@@ -538,15 +538,21 @@ export class UI {
     return !this.overlay.classList.contains('hidden');
   }
 
-  itemCard(it, compare, worn) {
+  itemCard(it, compare, worn, explain = false) {
     const lines = [];
     if (it.kind === 'equip') {
+      // the item's own words, as the original's item dialog shows them
+      const desc = this.db.descriptions.get(it.id);
+      if (desc) lines.push(h('i', { class: 'desc' }, desc));
       if (it.dmax > 0) lines.push(`Damage ${it.dmin}-${it.dmax}`);
       for (const [k, v] of Object.entries(it.buffs)) {
         if (k === 'sneakWeapon') lines.push('Light weapon: stronger sneak attacks');
         else if (k === 'heavyWeapon') lines.push('Heavy weapon: stronger critical hits');
         else if (isFlagStat(k)) lines.push(this.statName(k));
         else lines.push(`${v > 0 ? '+' : ''}${v}${isPercentStat(k) ? '%' : ''} ${this.statName(k)}`);
+        // inspecting: what the stat does (descriptions.txt)
+        const sd = explain && k !== 'sneakWeapon' && k !== 'heavyWeapon' && this.db.descriptions.get(k);
+        if (sd) lines.push(h('small', { class: 'statdesc' }, sd));
       }
       // what changes if you swap: green for gains, red for losses
       if (worn) {
@@ -755,7 +761,15 @@ export class UI {
         h('h3', {}, `${p.name}, level ${p.level}`),
         h('div', { class: 'statline' }, h('span', {}, h('b', {}, 'HP'), ` ${p.totalHp}/${p.totalMaxHp}`), st('attack', 'Atk'), st('defense', 'Def'), st('speed', 'Spd'), st('stealth', 'Sth'), st('intelligence', 'Int'), st('faith', 'Fth'), st('spellResist', 'Res')),
         h('p', {}, `XP ${Math.floor(p.xp)} / ${Math.floor(xpForNext(p.level))}   Gold ${p.gold}   Kills ${g.kills}`),
-        h('div', { class: 'equip' }, ...EQUIP_SLOTS.map((s) => p.equip[s] ? this.itemCard(p.equip[s]) : h('div', { class: 'card empty' }, `No ${this.slotName(s)}`))),
+        h('div', { class: 'row talenthead' },
+          h('p', {}, this.equipInspect ? 'Tap a piece of gear to read about it.' : 'Equipment'),
+          h('button', { class: 'chip lens' + (this.equipInspect ? ' on' : ''), title: 'Inspect', onclick: () => { this.equipInspect = !this.equipInspect; this.showCharacter('stats'); } }, '🔍')),
+        h('div', { class: 'equip' + (this.equipInspect ? ' inspecting' : '') }, ...EQUIP_SLOTS.map((s) => {
+          if (!p.equip[s]) return h('div', { class: 'card empty' }, `No ${this.slotName(s)}`);
+          const card = this.itemCard(p.equip[s]);
+          if (this.equipInspect) card.onclick = () => this.inspectItem(p.equip[s], () => this.showCharacter('stats'));
+          return card;
+        })),
       );
       if (g.dog && g.dog.alive) put(box, h('p', {}, `Dog: ${g.dog.hp}/${g.dog.maxHp} HP, Atk ${g.dog.attack} Def ${g.dog.defense}`));
       const timers = p.timers.filter((t) => t.name);
@@ -1210,9 +1224,9 @@ export class UI {
     this.openOverlay(box);
   }
 
-  inspectItem(it) {
+  inspectItem(it, back = null) {
     const box = h('div', { class: 'panel' });
-    put(box, this.itemCard(it), h('button', { onclick: () => this.closeOverlay() }, 'Close'));
+    put(box, this.itemCard(it, null, null, true), h('button', { onclick: () => (back ? back() : this.closeOverlay()) }, back ? 'Back' : 'Close'));
     this.openOverlay(box);
   }
 

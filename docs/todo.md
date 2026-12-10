@@ -10,4 +10,4 @@ Things that differ from the original, found in the audits. Remove an entry once 
 ## Text and screens that are ours
 - Title, help, death and victory screens are our own layout. Continue follows the original (respawn at level start) but is free for now: FREE_CONTINUES in ui.js. The original costs 2000/3500/5000 morale by difficulty, +50% per continue.
 - High score list is our own layout (same fields as HighScoreState: class, level, perks, progress, kills, gold, time, killer, spells and belt).
-- A few floats stay ours where the original shows a stat change with CqActor.showBuff (e.g. "+1 Defense"), and "Carapace!" when transforming.
+- The Hero tab's inspect lens and stat explanations are ours; the original has no drop or unequip for worn gear, so neither do we.

@@ -64,7 +64,9 @@ const groupBy = (rows, key) => {
 
 export function buildDb(texts) {
   const t = (n) => parseTable(texts['txt_' + n + '_txt'] || '');
-  const strings = new Map(t('strings').map((r) => [r.ID, r.Data]));
+  // the first entry wins, as Resources.getString's lookup
+  const strings = new Map();
+  for (const r of t('strings')) if (!strings.has(r.ID)) strings.set(r.ID, r.Data);
   const descriptions = new Map(t('descriptions').map((r) => [r.ID, r.Data]));
   const classes = t('classes').map((r) => ({
     ...r,

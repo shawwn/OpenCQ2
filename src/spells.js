@@ -372,10 +372,6 @@ export function installSpells(Game) {
         if (!(S.isSpell && S.magical) && !poisonous) this.float(t, S.effect === 'drop_clone' ? 'Blocked' : 'Missed', '#edd012');
         else this.float(t, this.db.str('POPUP_RESISTED', 'Resisted'), '#edd012');
       } else {
-        for (const [b, v] of S.buffs) {
-          if (!['life', 'attack', 'defense', 'speed', 'stealth', 'intelligence', 'faith', 'spellResist'].includes(b)) continue;
-          this.float(t, `${v > 0 ? '+' : ''}${v} ${b}`, t === user ? '#fff' : '#ff8a22');
-        }
         if (im.damage > 0 && t.alive && !t.has('invincible')) {
           const dmg = Math.min(im.damage, t.hp + t.buff('life'));
           const wasFull = t.hp >= t.maxHp;
@@ -501,6 +497,7 @@ export function installSpells(Game) {
           this.dog.orderPoint = null;
           this.dog.hasTarget = !!target;
           this.events.push({ type: 'sfx', name: 'dog_bark' });
+          this.showBuff(this.dog, 3, 'speed');
           this.addTimer(this.dog, { name: S.name, ticks: S.duration, buffs: { speed: 3 }, isItem: !S.isSpell });
         }
         break;
@@ -512,6 +509,8 @@ export function installSpells(Game) {
         for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) if (this.sweepInDirection(user, dx, dy, Math.round((0.75 + 0.75 * Math.random()) * val))) hits++;
         if (hits > 0) {
           this.events.push({ type: 'sfx', name: 'enemy_hit' });
+          this.showBuff(user, hits, 'attack');
+          this.showBuff(user, hits, 'defense');
           this.addTimer(user, { name: S.name, ticks: 60, buffs: { attack: hits, defense: hits }, isItem: !S.isSpell });
         } else this.events.push({ type: 'sfx', name: 'enemy_miss' });
         break;
@@ -582,7 +581,10 @@ export function installSpells(Game) {
           ch += 0.05 * user.stat('attack');
           ch -= 0.05 * o.defense;
           if (R.next() < ch) buffs.fear = 1;
-          else buffs.attack = -3;
+          else {
+            buffs.attack = -3;
+            this.showBuff(o, -3, 'attack');
+          }
           this.addTimer(o, { name: S.name, ticks: Math.floor(40 + R.next() * 30), buffs, magical: S.isSpell && S.magical });
         }
         break;
@@ -627,7 +629,7 @@ export function installSpells(Game) {
           a.buffs.defense = (a.buffs.defense || 0) + 1;
           this.nameItem(a);
         }
-        this.float(user, '+1 ' + this.db.str('STAT_DEFENSE', 'Defense'), '#fff');
+        this.showBuff(user, 1, 'defense');
         break;
       }
       case 'enchant_weapon': {
@@ -674,6 +676,8 @@ export function installSpells(Game) {
       case 'poison_arrow':
         if (target) {
           this.addTimer(target, { name: S.name, ticks: S.duration, buffs: { poison: -user.buff('poisonArrowDmg'), speed: -user.buff('poisonArrowSlow') }, isItem: !S.isSpell, source: user });
+          this.showBuff(target, -user.buff('poisonArrowDmg'), 'poison');
+          this.showBuff(target, -user.buff('poisonArrowSlow'), 'speed');
         }
         break;
       case 'enslave':
@@ -697,7 +701,7 @@ export function installSpells(Game) {
           let n = Math.floor(f);
           if (R.next() < f - n) n++;
           this.addTimer(target, { name: S.name, ticks: S.duration, buffs: { judgement: n }, isItem: !S.isSpell });
-          this.float(target, `+${n} judgement`, '#03df61');
+          this.showBuff(target, n, 'judgement', '#03dee1');
         }
         break;
       case 'alert_all':
@@ -1234,12 +1238,12 @@ export function installSpells(Game) {
     let text = '';
     if (c === 'WIZARD' && R.next() <= 0.5) {
       user.talentBuffs.intelligence = (user.talentBuffs.intelligence || 0) + 1;
-      this.float(user, '+1 intelligence', '#fff');
+      this.showBuff(user, 1, 'intelligence');
       text = this.db.str('TOME_intelligence', '+1 intelligence') + ' ';
     }
     const amt = st === 'life' ? 2 : 1;
     user.talentBuffs[st] = (user.talentBuffs[st] || 0) + amt;
-    this.float(user, `+${amt} ${st}`, '#fff');
+    this.showBuff(user, amt, st);
     this.msg(text + this.db.str('TOME_' + st, `+${amt} ${st}`));
   };
 
@@ -1273,7 +1277,7 @@ export function installSpells(Game) {
         const add = this.isPercent(pick) ? 10 : 1;
         it.buffs[pick] += add;
         this.nameItem(it);
-        this.float(user, `+${add} ${pick}`, '#fff');
+        this.showBuff(user, add, pick);
       }
     } else {
       for (const id of ['CARAPACE_HAT', 'CARAPACE_GLOVES', 'CARAPACE_CHEST', 'CARAPACE_BOOTS']) {
@@ -1283,7 +1287,6 @@ export function installSpells(Game) {
         user.equip[it.slot] = it;
       }
       user.talentBuffs.carapace = (user.talentBuffs.carapace || 0) + 1;
-      this.float(user, 'Carapace!', '#9f9');
     }
   };
 

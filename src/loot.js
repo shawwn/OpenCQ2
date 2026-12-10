@@ -86,7 +86,8 @@ export function installLoot(Game) {
     else if (item.mainBuff >= 2) prefix = db.str('PREFIX_MAIN_2', '');
     else if (item.mainBuff === 1) prefix = db.str('PREFIX_MAIN_1', '');
     const plus = item.enchantmentCount > 0 ? '+' + item.enchantmentCount + ' ' : '';
-    item.name = plus + (prefix ? prefix + ' ' : '') + item.baseName;
+    // a consecrated weapon keeps the name the talent gave it
+    item.name = plus + (item.fixedName != null ? item.fixedName : (prefix ? prefix + ' ' : '') + item.baseName);
     return item;
   };
 
@@ -117,6 +118,7 @@ export function installLoot(Game) {
     }
     const add = Math.floor(Math.max(1, 0.1 * v));
     addBuff(item, stat, add);
+    return add;
   };
 
   // mainFlag strengthens a stat the item already has; magicLevel adds a new one.
