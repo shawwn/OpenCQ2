@@ -6,6 +6,7 @@ import { xpForNext, xpForLevel, DIFFICULTY, EQUIP_SLOTS, hitChance as hitChanceU
 import { prettify } from './tables.js';
 import { playerFrame } from './sprites.js';
 import { isFlagStat, isPercentStat } from './loot.js';
+import { scoreOf } from './effects.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const h = (tag, attrs = {}, ...kids) => {
@@ -142,6 +143,7 @@ export class UI {
       h('p', { class: 'sub' }, 'An open engine for Cardinal Quest II'),
       save ? h('button', { class: 'big', onclick: () => this.continueRun(save) }, `Continue (${this.db.str(save.player.classId, save.player.classId)}, Act ${save.chapter} level ${save.levelIndex + 1})`) : null,
       h('button', { class: 'big', onclick: () => this.showNewGame(unlocked) }, 'New game'),
+      h('button', { onclick: () => this.showHighScores() }, 'High scores'),
       h('button', { onclick: () => this.showHelp() }, 'How to play'),
       h('button', { class: 'subtle', onclick: () => this.opts.onResetAssets && this.opts.onResetAssets() }, 'Load a different SWF'),
     );
@@ -276,6 +278,53 @@ export class UI {
     this.savedTurn = -1;
     g.saveCheckpoint();
     this.flushEvents();
+  }
+
+  // HighScoreSystem.addRecord: kept per act, best first. Returns the new
+  // record's date, which marks it in the list.
+  recordHighScore(g, finished) {
+    if (g.scoreRecorded) return g.scoreRecorded;
+    const rec = g.scoreRecord(finished);
+    const list = getJson('highscores', []);
+    list.push(rec);
+    list.sort((a, b) => scoreOf(b).total - scoreOf(a).total);
+    setJson('highscores', list);
+    g.scoreRecorded = rec.date;
+    return rec.date;
+  }
+
+  // HighScoreState: one tab per act and one for the Tower
+  showHighScores(latest = null, tab = null) {
+    const list = getJson('highscores', []);
+    const key = (r) => (r.tower ? 4 : r.chapter);
+    if (tab == null) {
+      const mine = latest && list.find((r) => r.date === latest);
+      tab = mine ? key(mine) : 1;
+    }
+    const rows = list.filter((r) => key(r) === tab);
+    const fmt = (t) => `${Math.floor(t / 6 / 60)}:${String(Math.floor(t / 6) % 60).padStart(2, '0')}`;
+    const icon = (sheet, name, px = 20) => (name != null && name !== '' ? h('img', { src: this.atlas.iconUrl(sheet, name, px) }) : null);
+    const box = h('div', { class: 'panel hiscores' },
+      h('h2', {}, 'High scores'),
+      h('div', { class: 'row tabs' }, ...[1, 2, 3, 4].map((t) => h('button', { class: 'chip' + (t === tab ? ' on' : ''), onclick: () => this.showHighScores(latest, t) }, t === 4 ? 'The Tower' : 'Act ' + t))),
+      rows.length ? h('ol', { class: 'hs' }, ...rows.map((r, i) => {
+        const where = r.finished ? 'Cleared Act' : `${r.explore}% of ${r.tower ? 'Twr' : r.chapter}-${r.area}`;
+        const cause = r.finished ? '' : r.cause === 'Alive' ? 'Alive' : 'Killed by';
+        return h('li', { class: r.date === latest ? 'latest' : '' },
+          h('div', { class: 'hs-top' },
+            h('span', { class: 'rank' }, `${i + 1}.`),
+            icon('player', playerFrame(r.sprite, r.female, r.skin, ''), 36),
+            h('div', { class: 'hs-who' },
+              h('div', {}, h('b', {}, this.db.str(r.classId, r.classId)), ` lv ${r.level} · ${['Easy', 'Normal', 'Hard'][r.difficulty] || ''}`, ...r.perks.map((x) => icon('perks', x, 16))),
+              h('div', { class: 'hs-score' }, `${scoreOf(r).total} pts`))),
+          h('div', { class: 'hs-line' }, `${where} · ${r.kills} kills · ${r.gold}g · ${fmt(r.ticks)}${r.continues ? ` · ${r.continues} continue${r.continues > 1 ? 's' : ''}` : ''}`),
+          cause ? h('div', { class: 'hs-line' }, cause, r.killerName ? ' ' : '', r.killerName ? h('span', { class: 'gold' }, r.killerName) : '', r.killerSprite ? icon('monsters', r.killerSprite, 20) : null) : null,
+          h('div', { class: 'hs-icons' }, ...r.spells.map((x) => icon('spells', x)), ...r.items.map((x) => icon('items', x))));
+      })) : h('p', { class: 'sub' }, 'No scores yet.'),
+      h('button', { class: 'big', onclick: () => this.showTitle() }, 'Title screen'));
+    this.openOverlay(box, false);
+    const mark = box.querySelector('li.latest');
+    if (mark) mark.scrollIntoView({ block: 'center' });
   }
 
   // The score and how it was made (HighScoreRecord.calcScore).
@@ -642,7 +691,7 @@ export class UI {
       this.scoreTable(g, false),
       h('button', { class: 'big', onclick: () => this.doContinue() }, 'Continue'),
       h('p', { class: 'sub' }, 'Back at the start of this level, map forgotten. Each continue costs 10% of your score.'),
-      h('button', { onclick: () => { setJson('save', undefined); this.showTitle(); } }, 'Give up (title screen)'));
+      h('button', { onclick: () => { const at = this.recordHighScore(g, false); setJson('save', undefined); this.showHighScores(at); } }, 'Give up'));
     this.openOverlay(box, false);
   }
 
@@ -650,6 +699,7 @@ export class UI {
     const unlocked = getJson('unlocked', 1);
     setJson('unlocked', Math.max(unlocked, chapter + 1));
     setJson('save', undefined);
+    const at = this.game ? this.recordHighScore(this.game, true) : null;
     const boss = { 1: 'C1BOSS', 2: 'DRAGONBOSS', 3: 'FINALBOSS' }[chapter];
     const text = (chapter === 1 && this.db.descriptions.get('AsterionDefeated')) || `${this.db.str(boss, 'The boss')} is defeated! You have completed ${this.db.str('ACT' + chapter, 'Act ' + chapter)}.`;
     const box = h('div', { class: 'panel' },
@@ -657,7 +707,8 @@ export class UI {
       h('p', { class: 'story' }, text),
       this.game ? this.scoreTable(this.game, true) : null,
       chapter < 3 ? h('p', {}, `Act ${chapter + 1} is now unlocked.`) : null,
-      h('button', { class: 'big', onclick: () => this.showTitle() }, 'Title screen'));
+      h('button', { class: 'big', onclick: () => this.showHighScores(at) }, 'High scores'),
+      h('button', { onclick: () => this.showTitle() }, 'Title screen'));
     this.openOverlay(box, false);
   }
 

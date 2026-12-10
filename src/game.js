@@ -1954,6 +1954,9 @@ export class Game {
     if (a.kind === 'mob' && a.faction !== 'player' && !a.has('magicMirror')) this.killCount = (this.killCount || 0) + 1;
     if (a.isPlayer) {
       this.events.push({ type: 'playerInjured' });
+      // who did it, for the high score list
+      const by = src && src !== a ? src : null;
+      this.killer = by ? { name: by.name, sprite: by.isPlayer ? '' : by.sprite } : null;
       if (this.tryAnkh()) {
         this.float(a, this.db.str('ANKH', 'Ankh'), '#ffe040');
         return;

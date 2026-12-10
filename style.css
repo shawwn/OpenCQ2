@@ -163,3 +163,16 @@ table.score { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 
 table.score td { padding: 3px 4px; border-bottom: 1px solid rgba(255,255,255,0.1); }
 table.score td.num { text-align: right; font-variant-numeric: tabular-nums; }
 table.score tr.total td { font-weight: bold; color: var(--gold); border-bottom: none; }
+.hiscores .tabs { flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+ol.hs { list-style: none; padding: 0; margin: 0 0 10px; max-height: 60vh; overflow-y: auto; }
+ol.hs li { padding: 8px 4px; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 13px; }
+ol.hs li.latest { background: rgba(255, 215, 100, 0.12); border-radius: 6px; }
+.hs-top { display: flex; align-items: center; gap: 8px; }
+.hs-top .rank { width: 24px; text-align: right; opacity: 0.7; }
+.hs-top img { image-rendering: pixelated; }
+.hs-who { flex: 1; }
+.hs-who img { vertical-align: middle; margin-left: 3px; image-rendering: pixelated; }
+.hs-score { color: var(--gold); font-weight: bold; }
+.hs-line { margin: 3px 0 0 32px; opacity: 0.85; }
+.hs-line img, .hs-icons img { vertical-align: middle; image-rendering: pixelated; margin-left: 3px; }
+.hs-icons { margin: 4px 0 0 32px; display: flex; gap: 2px; flex-wrap: wrap; }

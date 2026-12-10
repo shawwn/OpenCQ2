@@ -7,8 +7,7 @@ Things that differ from the original, found in the audits. Remove an entry once 
 - Morale points and unlocks (MoraleUnlocks.as): classes and perks bought with morale; perks with MoraleStatus 1 (morale_* perks) are filtered out today.
 - Alchemist unlock: blood samples from bosses with the sample vial (NOTIFY_BLOODSAMPLE, NOTIFY_BLOODSAMPLE_LAST); the vial use does nothing yet.
 - Tower challenge ranks (ChallengeRanks.as) and their chest rewards (CqLevel 4405).
-- High score list (HighScoreSystem.as, HighScoreState). The score itself, HUD counter and end screens are done (our own layout, not ChapterCompleteState's).
-- Act unlocking rules (ChapterSelectAct) vs our simple "unlocked" counter.
+- Act unlocking: Act 2 and 3 unlock by achievements for clearing the act before (same result as ours); the Tower unlocks at 15 achievements (ACH_UNLOCK_TOWER), so it waits on achievements. Ours is always open.
 
 ## Text that is ours, not the original's
 - Floating popups written in English instead of the game's strings: POPUP_CHARM, POPUP_SLEEP, POPUP_FEAR, POPUP_PARALYSIS, POPUP_BLIND, POPUP_DAZE, POPUP_TAUNT, POPUP_IMMUNE, POPUP_RESISTED, POPUP_REFLECTED, POPUP_DODGE, POPUP_EXPIRED, POPUP_INVIS*, POPUP_SUMMON, POPUP_THROW, POPUP_HOWL, POPUP_STORM, POPUP_JUDGEMENT, POPUP_FLURRY*, POPUP_FORM, POPUP_POLYMORPH, POPUP_RECRUITED, POPUP_ENSLAVE, POPUP_COIN(S), POPUP_CHARGED, POPUP_SNEAKDAZE, POPUP_SPITTINGBLOOD, POPUP_NECKLACE, TIMER_* names (BLEED, POISON, STUN, SUMMON, POLYMORPH, MIRROR, DISTRACT), BUFF_LIFESWAP, BUFF_MAGICBURN, BUFF_MIRRORLEECH, BUFF_CONTINUE.

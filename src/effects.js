@@ -249,6 +249,17 @@ export function installNotices(Game) {
   };
 }
 
+// HighScoreRecord.calcScore, for a saved record or a live one
+export function scoreOf(r) {
+  const areas = r.finished ? r.area : r.area - 1;
+  const base = r.finished ? areas * 5000 + 10000 : areas * 5000 + 50 * r.explore;
+  const kills = 100 * r.kills;
+  const gold = 10 * r.gold;
+  const time = r.ticks;
+  const mult = (1 + 0.5 * r.difficulty) * Math.pow(0.9, r.continues);
+  return { areas, explore: r.explore, base, kills, gold, time, mult, total: Math.floor((base + kills + gold - time) * mult) };
+}
+
 // Score, as the original's HighScoreRecord.calcScore: areas reached, how much
 // of this area you have seen, kills and gold, less the time taken, scaled up
 // by difficulty and down by continues.
@@ -273,15 +284,25 @@ export function installScore(Game) {
   };
 
   P.scoreParts = function (finished = false) {
-    const area = this.levelIndex + 1;
-    const areas = finished ? area : area - 1;
-    const explore = finished ? 0 : this.explorePercent();
-    const base = finished ? areas * 5000 + 10000 : areas * 5000 + 50 * explore;
-    const kills = 100 * (this.killCount || 0);
-    const gold = 10 * (this.player ? this.player.gold : 0);
-    const time = this.tickCount || 0;
-    const mult = (1 + 0.5 * (this.difficulty || 0)) * Math.pow(0.9, this.continueCount || 0);
-    return { areas, explore, base, kills, gold, time, mult, total: Math.floor((base + kills + gold - time) * mult) };
+    return scoreOf(this.scoreRecord(finished));
+  };
+
+  // HighScoreRecord, as CqPlayer.recordScore fills it in
+  P.scoreRecord = function (finished = false) {
+    const p = this.player;
+    const k = this.killer;
+    return {
+      chapter: this.chapter, tower: !!this.isTower, finished, area: this.levelIndex + 1,
+      explore: finished ? 0 : this.explorePercent(),
+      kills: this.killCount || 0, gold: p ? p.gold : 0, ticks: this.tickCount || 0,
+      difficulty: this.difficulty || 0, continues: this.continueCount || 0,
+      classId: p.classId, sprite: p.sprite, female: !!p.female, skin: p.skin || 0, level: p.level,
+      perks: (p.perks || []).map((id) => (this.db.perks.find((r) => r.ID === id) || {}).Sprite).filter(Boolean),
+      spells: p.spells.filter(Boolean).map((x) => x.sprite),
+      items: p.belt.filter(Boolean).map((x) => x.sprite),
+      cause: p.alive ? 'Alive' : 'Killed', killerName: (!p.alive && k && k.name) || '', killerSprite: (!p.alive && k && k.sprite) || '',
+      date: Date.now(),
+    };
   };
   P.score = function (finished = false) {
     return this.scoreParts(finished).total;
