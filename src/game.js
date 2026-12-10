@@ -296,6 +296,38 @@ export class Game {
     return this.db.levelsOf(this.chapter);
   }
   // Is this the act's last level? (The tower has none.)
+  // CqWorld.hasRouteToExit: a walkable path (doors count) from start to stairs
+  hasRouteToExit(m) {
+    const [sx, sy] = m.start, [ex, ey] = m.exit;
+    const seen = new Uint8Array(m.w * m.h);
+    const q = [sy * m.w + sx];
+    seen[q[0]] = 1;
+    while (q.length) {
+      const k = q.pop();
+      const x = k % m.w, y = (k / m.w) | 0;
+      if (x === ex && y === ey) return true;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= m.w || ny >= m.h) continue;
+        const j = ny * m.w + nx;
+        if (seen[j] || !(m.passable(nx, ny) || m.isDoor(nx, ny) || (nx === ex && ny === ey))) continue;
+        seen[j] = 1;
+        q.push(j);
+      }
+    }
+    return false;
+  }
+
+  // CqLevel.onEnslaveMonster: a dragonling turned may bring the dragon, and
+  // the act's boss turned to your side ends the act as if it had died
+  onEnslaveMonster(t) {
+    this.dragonTrigger(t, 'enslave');
+    if (['minotaur_boss', 'dragon_boss', 'final_boss'].includes(t.sprite) && this.isLastLevel() && !this.won) {
+      this.won = true;
+      this.events.push({ type: 'victory', chapter: this.chapter });
+    }
+  }
+
   isLastLevel(index = this.levelIndex) {
     return !this.isTower && index === this.plotRows.length - 1;
   }
@@ -317,7 +349,13 @@ export class Game {
     // the original's staged level scripts where they are ported; the start is
     // the entry tile nearest where the player left the last level
     const lastTile = index > 0 && this.player ? { x: this.player.x, y: this.player.y } : null;
-    const map = buildLevel(row, seed, { lastTile, lastLevel: isLast }) || generateLevel(row, seed, { noExit: isLast });
+    let map = buildLevel(row, seed, { lastTile, lastLevel: isLast }) || generateLevel(row, seed, { noExit: isLast });
+    // CqWorld.runRouteToExitFailsafe: a level with no way from the start to
+    // the stairs is made again
+    for (let k = 1; k <= 10 && !isLast && map.exit && !this.hasRouteToExit(map); k++) {
+      const s2 = (seed + k * 2654435761) >>> 0;
+      map = buildLevel(row, s2, { lastTile, lastLevel: isLast }) || generateLevel(row, s2, { noExit: isLast });
+    }
     this.map = map;
     // as the original's goToNextLevel: permanent allies come along, healed in full
     const allies = (this.mobs || []).filter((m) => m.alive && m.has('permanentAlly'));
@@ -741,8 +779,8 @@ export class Game {
     const m = this.map;
     m.vis.fill(0);
     const p = this.player;
-    // as the original: extra vision helps, up to 80% of full sight
-    let radius = Math.max(this.vision, Math.min(8.2 * 0.8, this.vision + 0.1 * p.buff('vision_boost')));
+    // as the original's mobile build: extra vision helps, up to 65% of full sight
+    let radius = Math.max(this.vision, Math.min(8.2 * 0.65, this.vision + 0.1 * p.buff('vision_boost')));
     if (p.has('blind')) radius = 1.5;
     const roofs = [];
     const amt = new Float32Array(m.w * m.h);
@@ -890,6 +928,10 @@ export class Game {
     if (cmd.type === 'move') used = this.playerMoveTracked(cmd.dx, cmd.dy);
     else if (cmd.type === 'wait') {
       used = true;
+      // GameState.playerActInPlace: you stand still, so where you're heading is here
+      p.lastTile = [p.x, p.y];
+      this.breakWindrunner(p);
+      this.float(p, this.db.str('POPUP_WAIT', 'Skip Turn'), '#c2881d');
       this.pickupHere(true);
       this.restCharge(p);
     } else if (cmd.type === 'cast') used = this.playerCast(cmd.slot, cmd.x, cmd.y);
@@ -1128,6 +1170,8 @@ export class Game {
   levelExit() {
     this.metaLevelExit();
     const p = this.player;
+    // for the "Area Cleared" banner (GameUI.showLevelEnding)
+    this.lastExit = { blocked: p.buff('blockAutoHealing') !== 0 };
     if (p.buff('blockAutoHealing') === 0) {
       p.hp = p.maxHp;
       if (this.dog && this.dog.alive) this.dog.hp = this.dog.maxHp;
@@ -1620,7 +1664,7 @@ export class Game {
         }
       }
       this.mobs = this.mobs.filter((m) => m.alive);
-      this.tickLoot();
+      if (!frozen) this.tickLoot();
     }
     this.state = 'ready';
   }
@@ -1640,7 +1684,8 @@ export class Game {
     for (let k = a.timers.length - 1; k >= 0; k--) {
       const t = a.timers[k];
       if (!t) continue;
-      if (frozen && !a.isPlayer && !t.buffs.freeze_time) continue;
+      // frozen time (CqLevel.tick): only the freeze itself runs down
+      if (frozen && !t.buffs.freeze_time) continue;
       if (!t.permanent) t.ticks -= dt;
       if (!t.permanent && t.ticks <= 0) {
         a.timers.splice(k, 1);
@@ -1648,6 +1693,8 @@ export class Game {
       } else this.ongoing(a, t);
       if (!a.alive) return;
     }
+    // with time frozen nothing burns and nothing charges
+    if (frozen) return;
     // standing in fire burns (the terrain's fire -3), unless flying over it
     if (this.map.get(a.x, a.y) === 'fire' && !(a.buff('flight') > 0)) this.burnOngoing(a, 3);
     if (!a.alive) return;
@@ -2039,7 +2086,11 @@ export class Game {
         if (!t.buffs.sleep) continue;
         t.ticks -= 8;
         if (!frozen) {
-          if (t.ticks <= AP_TURN / a.speedEff()) a.timers.splice(k, 1);
+          if (t.ticks <= AP_TURN / a.speedEff()) {
+            a.timers.splice(k, 1);
+            this.applyTimerEffect(a, t, true);
+            if (!a.has('sleep')) this.float(a, this.db.str('POPUP_SLEEP_BREAK', 'Sleep broken!'), '#909090');
+          }
         } else t.ticks = Math.max(t.ticks, 1);
       }
     }
@@ -2168,7 +2219,8 @@ export class Game {
     for (const s of p.spells) {
       if (!s || s.chargeStat !== 'xp') continue;
       let pts = 3200 * amount / Math.max(1, xpForNext(p.level) - xpForLevel(p.level));
-      if (s.unholy && p.buff('classicist') > 0) continue;
+      // Enslave doesn't charge while you already have a slave
+      if (s.id === 'ENSLAVE' && this.mobs.some((m) => m.alive && m.buff('enslave') > 0)) pts = 0;
       if (s.holy) pts *= Math.pow(1.15, p.stat('faith') - 10);
       else if (s.unholy) pts *= Math.pow(1.15, p.stat('intelligence') - 10);
       s.points = Math.min(s.required, s.points + pts);
@@ -2181,7 +2233,16 @@ export class Game {
       p.level++;
       this.statMin('highest_xplevel', p.level);
       p.talentPoints++;
-      if (this.dog) this.setDogLevel(this.dog, p.level);
+      if (this.dog) {
+        this.float(this.dog, this.db.str('UI_LEVEL', 'Level') + ' ' + p.level, '#ffff66');
+        this.setDogLevel(this.dog, p.level);
+      }
+      // a consecrated weapon grows with you
+      const w = p.equip.WEAPON;
+      if (p.buff('consecrate') > 0 && w && (w.buffs.consecrate || 0) > 0) {
+        this.buffWeaponDamage(w);
+        this.showWeaponDamage(p);
+      }
       this.float(p, this.db.str('UI_LEVELUP1', 'Level Up!'), '#ffe14a');
       this.msg(`You reached level ${p.level}. Spend your talent point.`);
       this.events.push({ type: 'levelup' });
@@ -2288,7 +2349,7 @@ export class Game {
 
   updateAwareness(m) {
     const p = this.player;
-    let stealth = p.stat('stealth') - Math.floor(((m.tier || 0) + 1) / 2);
+    let stealth = p.stat('stealth') + (this.hasSpy(this.spyGroup(m), 'stealth') ? 4 : 0) - Math.floor(((m.tier || 0) + 1) / 2);
     const d = this.distance(m, p);
     let chance = Math.pow(0.78, stealth + 1);
     if (p.has('invisible')) {
@@ -2309,7 +2370,8 @@ export class Game {
     if (m.big) seen = this.actorInSight(m);
     if (seen && m.sprite === 'minotaur_boss' && !m.revealed && !this.inCutscene) this.awakenBoss();
     if (seen) {
-      if (d / this.visionMult() >= 10 - stealth) chance *= 0.5;
+      // the mobile build's distance (9; the desktop one used 10)
+      if (d / this.visionMult() >= 9 - stealth) chance *= 0.5;
       if (hurt) chance = 0.5 * (1 + chance);
       m.neverSeen = false;
       if (m.aware > 0) {
@@ -2352,7 +2414,7 @@ export class Game {
       m.lastSaw = [t.x, t.y];
     } else {
       if (this.diff.aiLevel > 1 && m.aware > 0 && t === p && (R.next() < 0.3 || m.hp < m.maxHp)) {
-        const st = p.stat('stealth');
+        const st = p.stat('stealth') + (this.hasSpy(this.spyGroup(m), 'stealth') ? 4 : 0);
         const ch = Math.pow(0.85, st + 1) - 0.05 * this.distance(m, p);
         if (R.next() < ch) {
           m.lastSawTimer = Math.max(m.lastSawTimer, 9);
@@ -2392,7 +2454,9 @@ export class Game {
     }
     let target = this.perceive(m);
     if (ally && m.behaviour !== 'Trap' && m.behaviour !== 'Tentacle') {
-      const toPlayer = this.distance(m, p);
+      // how far from where you are heading (your tile plus your last step)
+      const ll = p.lastLastTile || [p.x, p.y];
+      const toPlayer = Math.hypot(m.x - (2 * p.x - ll[0]), m.y - (2 * p.y - ll[1]));
       if (target && this.distance(m, target) > 1.7 && !this.visible(target.x, target.y)) target = null;
       if (!this.visible(m.x, m.y) || (!target && toPlayer >= 0.5 * m.visionRadius * this.visionMult())) return this.returnToPlayer(m);
     }
@@ -2997,14 +3061,31 @@ export class Game {
     return this.activate(m, S);
   }
 
+  // CqActor.calculateDispelEV: what dispelling a's magic is worth to the caster
   dispelValue(caster, a) {
+    if (!a.alive || !a.timers) return 0;
+    const W = { invisible: 5, sleep: -10, charm: 10, fear: -10, paralysis: -10, blind: -10, polymorph: -10, daze: -5, taunt: -5, magicMirror: 10 };
     let v = 0;
     for (const t of a.timers) {
-      if (t.permanent) continue;
-      const sign = Object.values(t.buffs).reduce((s, x) => s + x, 0);
-      if (this.hostile(caster, a) ? sign > 0 : sign < 0) v++;
+      if (!t.magical) continue;
+      for (const [k, b] of Object.entries(t.buffs)) v += k in W ? W[k] : b;
     }
-    return v;
+    return this.factionOf(a) === this.factionOf(caster) ? -v : v;
+  }
+
+  // CqActor.assessThreat: how dangerous `foe` is to `me`, as a share of my health
+  assessThreat(me, foe) {
+    if (foe.has('sleep') || me.has('invincible')) return 0.01;
+    if (me.isPlayer && me.has('invisible')) return 0.01;
+    const fHp = foe.hp + foe.buff('life'), fAtk = foe.stat('attack'), fDef = foe.stat('defense');
+    const fSpd = effectiveSpeed(foe.stat('speed'));
+    const mHp = me.hp + me.buff('life'), mAtk = me.stat('attack'), mDef = me.stat('defense');
+    const mSpd = effectiveSpeed(me.stat('speed'));
+    const fDps = fSpd * 0.5 * (foe.damageMin + foe.damageMax) * (0.01 * hitChance(fAtk, mDef) + 0.005 * critChance(fAtk, mDef));
+    const mDps = mSpd * 0.5 * (me.damageMin + me.damageMax) * (0.01 * hitChance(mAtk, fDef) + 0.005 * critChance(mAtk, fDef));
+    let r = Math.max(1.5 * foe.damageMax, fDps * (fHp / mDps)) / mHp;
+    if (foe.has('magicMirror')) r *= 2;
+    return foe.isPlayer ? r * 3 : r;
   }
 
   tryCastSpell(m, target, s) {
@@ -3019,8 +3100,9 @@ export class Game {
         best = target;
         bv = this.dispelValue(m, target);
       }
-      for (const o of this.allActors()) {
-        if (o === m || !this.visible(o.x, o.y) || manhattan(m, o) > s.row.Range || !this.los(m.x, m.y, o.x, o.y)) continue;
+      // the target, then every visible monster (the caster too, for its own curses)
+      for (const o of this.mobs) {
+        if (!o.alive || !this.visible(o.x, o.y) || manhattan(m, o) > s.row.Range || !this.los(m.x, m.y, o.x, o.y)) continue;
         const v = this.dispelValue(m, o);
         if (v > bv) {
           best = o;
@@ -3031,6 +3113,8 @@ export class Game {
       this.cast(m, s, best.x, best.y);
       return true;
     }
+    // a monster saves its pact for a real threat
+    if (s.id === 'ELEMENTAL_PACT' && this.assessThreat(m, target) < 0.7) return false;
     const targetsOther = t === 1 || t === 3 || t === 5;
     if (targetsOther && (scared || blind)) return false;
     if (t === 5) {

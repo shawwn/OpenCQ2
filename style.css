@@ -200,3 +200,8 @@ label.toggle input { width: 22px; height: 22px; flex: none; }
 .card .desc { opacity: 0.8; font-size: 12px; }
 .card .statdesc { display: block; opacity: 0.7; font-size: 11px; margin: 0 0 4px 8px; }
 .equip.inspecting .card { outline: 1px dashed #ffd76a; cursor: pointer; }
+.levelend { position: fixed; left: 0; right: 0; top: 24%; text-align: center; z-index: 40; pointer-events: none; transition: opacity 0.8s; text-shadow: 0 2px 4px #000; }
+.levelend .l1 { font-size: 30px; font-weight: bold; color: #fff; }
+.levelend .l3 { font-size: 18px; color: #7fc8ff; margin-top: 6px; }
+.levelend .l3.blocked { color: #ff7d7d; }
+.levelend.gone { opacity: 0; }

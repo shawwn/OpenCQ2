@@ -1504,6 +1504,16 @@ export class UI {
         this.renderer.title = g.isTower ? { text: e.title, sub: 'The Tower', t: 0 } : { text: e.title || `Level ${g.levelIndex + 1}`, sub: `${g.db.str('ACT' + g.chapter, 'Act ' + g.chapter)} · ${g.levelIndex + 1} of ${g.plotRows.length}`, t: 0 };
         this.mode = null;
         this.autoPath = null;
+        // GameUI.showLevelEnding: what the stairs did for you
+        if (g.lastExit) {
+          const s = (id, fb) => g.db.str(id, fb);
+          const el = h('div', { class: 'levelend' }, h('div', { class: 'l1' }, s('UI_LEVELCOMPLETE1', 'Area Cleared')),
+            h('div', { class: 'l3' + (g.lastExit.blocked ? ' blocked' : '') }, g.lastExit.blocked ? s('UI_LEVELCOMPLETE3X', 'Healing Blocked by Rosary') : s('UI_LEVELCOMPLETE3', 'Health Restored')));
+          g.lastExit = null;
+          this.root.append(el);
+          setTimeout(() => el.classList.add('gone'), 2000);
+          setTimeout(() => el.remove(), 2800);
+        }
         this.audio && this.audio.playMusic(g.plotRow.Music || 'MainThemeOne');
         if (e.intro) setTimeout(() => this.showIntro(e.intro), 50);
         // a tower floor's line of story, under its floor headline

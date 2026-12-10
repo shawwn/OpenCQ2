@@ -624,6 +624,7 @@ export function installSpells(Game) {
             this.float(target, this.db.str('POPUP_RECRUITED', 'Recruited'), '#ff8040');
             p.gold -= cost;
             this.forceDropItem(target, true);
+            if (user.isPlayer) this.onEnslaveMonster(target);
           }
         }
         break;
@@ -693,7 +694,7 @@ export function installSpells(Game) {
             this.addTimer(target, { name: S.name, ticks: FOREVER, buffs: { charm: 1, enslave: 1, permanentAlly: 1 }, isItem: !S.isSpell });
             target.hp = target.maxHp;
             this.forceDropItem(target, true);
-            this.dragonTrigger(target, 'enslave');
+            if (user.isPlayer) this.onEnslaveMonster(target);
           }
         }
         break;
@@ -1146,6 +1147,11 @@ export function installSpells(Game) {
         }
       }
       minR -= 0.02 * val;
+    }
+    // a dragon thrown far loses its breath
+    if (t.sprite === 'dragon_boss' && t.fireCharge > 0 && Math.hypot(x - t.x, y - t.y) > 3.1) {
+      this.float(t, this.db.str('POPUP_INTERRUPTED', 'Interrupted'), '#ff8040');
+      t.fireCharge = 0;
     }
     if (t.kind === 'mob') this.forceDropItem(t, false);
     t.x = x;
