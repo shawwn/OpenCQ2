@@ -266,7 +266,9 @@ export function installPopulate(Game) {
           if (fails > 15) spacing = 4;
           if (fails > 40) spacing = 2;
           const near = this.loot.filter((l) => Math.hypot(l.x - at[0], l.y - at[1]) < spacing).length;
-          if (near === 0 && (at[0] !== s[0] || at[1] !== s[1])) {
+          // (ours) never under a monster: the original's addChests doesn't
+          // check, so a chest could start out beneath one
+          if (near === 0 && (at[0] !== s[0] || at[1] !== s[1]) && !this.actorAt(at[0], at[1])) {
             if (squire) {
               this.loot.push({ x: at[0], y: at[1], kind: 'chest', sprite: 'chest_squire' });
               squire = false;

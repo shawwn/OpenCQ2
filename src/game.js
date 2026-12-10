@@ -1755,7 +1755,12 @@ export class Game {
         this.metaSpellsEquipped();
         this.pickupFx(pr.loot);
         this.removeLoot(pr.loot);
-        if (old) this.dropLoot({ x: p.x, y: p.y, kind: 'item', item: { kind: 'spell', id: old.id, name: old.name, sprite: old.sprite, spell: old } }, true);
+        // the spell you replace goes to the floor empty (CqFoundSpellDialog
+        // and CqMobileItemDialog.selectSlot set its statPoints to 0)
+        if (old) {
+          old.points = 0;
+          this.dropLoot({ x: p.x, y: p.y, kind: 'item', item: { kind: 'spell', id: old.id, name: old.name, sprite: old.sprite, spell: old } }, true);
+        }
       } else if (it.kind === 'potion') {
         if (slot == null) return;
         const old = p.belt[slot];
@@ -3122,8 +3127,11 @@ export class Game {
   }
 
   stepRandom(a) {
-    const opts = DIRS.map(([dx, dy]) => [a.x + dx, a.y + dy]).filter(([x, y]) => this.canEnter(a, x, y));
+    let opts = DIRS.map(([dx, dy]) => [a.x + dx, a.y + dy]).filter(([x, y]) => this.canEnter(a, x, y));
     if (!opts.length) return false;
+    // (ours) a wandering monster doesn't settle on a chest if it has a choice
+    const clear = opts.filter(([x, y]) => !this.loot.some((l) => l.kind === 'chest' && l.x === x && l.y === y));
+    if (clear.length) opts = clear;
     const [x, y] = R.pick(opts);
     return this.moveActor(a, x, y);
   }
@@ -3174,12 +3182,18 @@ export class Game {
     const A = this._astar;
     A.search++;
     const cost = (x, y) => (via && x === via.x && y === via.y ? 1 : tileCost(x, y));
+    // ours: a chest costs as much as a closed door, so monsters go round
+    // rather than stand on one, yet are never shut in behind one (the
+    // original lets them walk over chests freely)
+    const chests = new Set();
+    for (const l of this.loot) if (l.kind === 'chest') chests.add(l.y * W + l.x);
     const tileCost = (x, y) => {
       const t = m.get(x, y);
       // CqLevel.updateWalkable: bushes 4, closed doors 10, burning tiles off limits
       if (t === 'doorClosed') return 10;
       if (t === 'fire') return -1;
       if (!m.passable(x, y)) return -1;
+      if (chests.has(y * W + x)) return 10;
       return t === 'bush' ? 4 : 1;
     };
     const h = (x, y) => Math.abs(x - tx) + Math.abs(y - ty);
@@ -3282,6 +3296,8 @@ export class Game {
         let cost = 1;
         const occ = nk !== goal && this.actorAt(nx, ny);
         if (occ && occ !== a) cost += opts.avoidActors ? 50 : 6;
+        // (ours) only the hero breaks chests: anyone else goes round one if it can
+        if (nk !== goal && !(a && a.isPlayer) && this.loot.some((l) => l.kind === 'chest' && l.x === nx && l.y === ny)) cost += 9;
         const ng = g.get(cur) + cost;
         if (!g.has(nk) || ng < g.get(nk)) {
           g.set(nk, ng);
@@ -3752,8 +3768,7 @@ export class Game {
       const sp = this.makeSpell(t.NewSkill);
       if (sp && t.OldSkill) {
         // an upgrade takes the old skill's place, keeping its charge and
-        // whether it was locked; with the old skill no longer carried there
-        // is nothing to upgrade, as the original
+        // whether it was locked (canLearnTalent already asks that you carry it)
         const k = p.spells.findIndex((s) => s && s.id === t.OldSkill);
         if (k >= 0) {
           sp.points = p.spells[k].points;

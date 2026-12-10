@@ -20,6 +20,7 @@ Where the original's mobile and desktop builds differ (Configuration.shouldUseMo
 - Notices and panels: in the original the toaster draws over everything. Ours stacks hints, the banner and toasts in one column and never lets them overlap a panel: during play a toast waits until the open panel closes, and on the menus the panel moves down while a toast shows.
 - The message log trims its oldest lines to stay clear of the top bar, the notices and the level's name, and the level's name waits until Area Cleared has gone. The original clears Area Cleared before the next level begins, so the two never meet there either.
 - An orb's extra healing for your dog (with Dog Link) shows no "Healed" text on the dog, as the original's does.
+- Chests and monsters: the original's addChests never checks for monsters, so a chest can start out under one, and monsters walk over chests freely. Ours never places a chest under a monster, and monsters treat a chest like a closed door when finding their way (cost 10), so they go round one when they can and cross only when it is the only way. Wandering monsters don't step onto chests when they have another choice.
 
 ## Original bugs we fixed on purpose
 - The dog's tick count (CqLevel.tick): with the Ranger's dog along, once the dog or any monster takes its turn in a world tick, the original recounts the actors as mobs.length + 1 instead of + 2, so the last monster in the level's list sits out the rest of that tick and gets roughly half its turns. We fixed it: every monster gets every tick, dog or no dog.

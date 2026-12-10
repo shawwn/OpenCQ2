@@ -1539,12 +1539,23 @@ export class UI {
     if (pre.length) req.push('a rank in ' + pre.map((x) => this.db.str(x.Talent, x.Talent)).join(' or '));
     if (t.OldSkill) req.push(this.db.str(t.OldSkill, t.OldSkill) + ' in your spells');
     const ex = t.Exclusive >= 0 ? list.find((x) => x.Index === t.Exclusive) : null;
+    // CqCharacterTalent.updateTalentPopup: what still stands in the way, in red
+    const bad = [];
+    if (!have) {
+      if (p.level < t.MinLevel) bad.push('Minimum level: ' + t.MinLevel);
+      if (pre.length && !pre.some((x) => p.talents[x.Talent] > 0)) bad.push('Buy previous talent.');
+      const consecrate = t.Buff1 === 'consecrate' || t.Buff2 === 'consecrate';
+      if (consecrate && p.buff('unconsecrate') > 0) bad.push('You have forsaken this gift.');
+      else if (ex && p.talents[ex.Talent] > 0) bad.push('You cannot have both of these talents.');
+      if (t.OldSkill && !p.spells.some((s) => s && s.id === t.OldSkill)) bad.push('You must have the skill this upgrades.');
+    }
     const box = h('div', { class: 'panel' },
       h('div', { class: 'card' }, h('img', { src: this.atlas.iconUrl('spells', t.Sprite, 48) }),
         h('div', {}, h('div', { class: 'name' }, this.db.str(t.Talent, prettify(t.Talent.replace(/^T_/, '')))),
           ...lines.map((l) => h('div', { class: 'line' }, l)),
           h('div', { class: 'line req' }, req.join(', ') + '.'),
-          ex ? h('div', { class: 'line req' }, "Can't be taken with " + this.db.str(ex.Talent, ex.Talent) + '.') : null)),
+          ex ? h('div', { class: 'line req' }, "Can't be taken with " + this.db.str(ex.Talent, ex.Talent) + '.') : null,
+          ...bad.map((l) => h('div', { class: 'line bad' }, '* ' + l)))),
       h('button', { onclick: () => this.showCharacter('talents') }, 'Back'));
     this.openOverlay(box);
   }
