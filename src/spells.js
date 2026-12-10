@@ -1026,7 +1026,12 @@ export function installSpells(Game) {
     if (this.isTower && t.isBoss && !force) return;
     const it = this.makeItem(t.dropItem);
     t.dropItem = null;
-    if (it) this.dropLoot({ x: t.x, y: t.y, kind: 'item', item: it }, true);
+    if (!it) return;
+    // CqMob.dropItem: knocked loose from the living, it lands nearby; from the
+    // dead, on the nearest free spot
+    const at = t.alive && t.hp + t.buff('life') > 0 ? this.bloodDropTile(t) : null;
+    if (at) this.loot.push({ x: at[0], y: at[1], kind: 'item', item: it });
+    else this.dropLoot({ x: t.x, y: t.y, kind: 'item', item: it }, true);
   };
 
 

@@ -365,6 +365,25 @@ export class Renderer {
       if (!a.alive && this.dying.has(a) && now >= this.dying.get(a).t0) this.drawDying(game, a, d, ox, oy, T, now);
       else this.drawActor(game, a, ox + (d.x + bx + hx) * T, oy + (d.y + by + hy) * T, T, [(d.x + bx + hx) * 16, (d.y + by + hy) * 16]);
     }
+    // CqActor.updateVisibilityTween: Sense Danger shows monsters you can't see
+    // (out of sight or invisible) within 1.2x your sight, as a dark shape
+    if (p && p.buff('detectDanger') > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.85;
+      for (const a of game.mobs) {
+        if (!a.alive || a.faction !== 'monster' || a.isMerchant) continue;
+        const seen = actors.includes(a) && !(a.has('invisible') && !game.hasSpy('', 'seeInvisible'));
+        if (seen || Math.hypot(a.x - p.x, a.y - p.y) >= (game.sightRadius || game.vision) * 1.2) continue;
+        if (a.isFinal && !a.revealed) continue;
+        const d = this.disp.get(a) || { x: a.x, y: a.y };
+        const X = ox + d.x * T, Y = oy + d.y * T;
+        if (a.sprite === 'dragon_boss') this.atlas.drawNamed(ctx, 'dragon', 'dragon_hidden', X - T * 1.5, Y - T * 2.5, T * 4, {});
+        else if (a.sprite === 'final_boss') this.atlas.drawNamed(ctx, 'finalboss', 'finalboss_hidden', X - T * 2.5, Y - T * 4.5, T * 6, {});
+        else if (a.sprite && a.sprite.startsWith('large_')) this.atlas.drawNamed(ctx, 'large', 'hidden_1', X - T / 2, Y - T, T * 2, {});
+        else this.atlas.drawNamed(ctx, 'monsters', 'hidden_1', X, Y, T, {});
+      }
+      ctx.restore();
+    }
     this.drawFx(ctx, ox, oy, T, dt);
     // pickups: rise 48 px at 2x zoom and fade over a second, easing out
     this.pickups = this.pickups.filter((q) => (q.t += dt) < 1);
@@ -679,6 +698,8 @@ export class Renderer {
   // As the original's CqActor.getGlowColor: grey for statuses, blue when
   // timed buffs outweigh debuffs, red when debuffs win, yellow when even.
   actorGlowColor(a) {
+    // CqDragon.getGlowColor: orange while it draws breath for fire
+    if (a.sprite === 'dragon_boss' && a.fireCharge > 0) return '#ff8040';
     if (!a.timers || !a.timers.length) return null;
     let up = 0, down = 0, status = false;
     for (const t of a.timers)
@@ -693,6 +714,23 @@ export class Renderer {
     if (down > up) return '#e34e4e';
     if (up > 0 && down > 0) return '#eae653';
     return null;
+  }
+
+  // a one-colour copy of a sprite canvas
+  silhouette(src, color) {
+    const c = this.silCanvas || (this.silCanvas = document.createElement('canvas'));
+    if (c.width !== src.width || c.height !== src.height) {
+      c.width = src.width;
+      c.height = src.height;
+    }
+    const x = c.getContext('2d');
+    x.globalCompositeOperation = 'copy';
+    x.drawImage(src, 0, 0);
+    x.globalCompositeOperation = 'source-in';
+    x.fillStyle = color;
+    x.fillRect(0, 0, c.width, c.height);
+    x.globalCompositeOperation = 'source-over';
+    return c;
   }
 
   linger(a, seconds) {
@@ -814,7 +852,10 @@ export class Renderer {
         const f = playerFrame(a.sprite, a.female, a.skin, w && !(a.buff('refuse_weapon') > 0) ? weaponKindFor(w.sprite) : '');
         this.atlas.drawFrame(c, 'player', f, X, Y, S, { flip, alpha, glyph: '@', color: '#fff' });
       } else if (a.sprite === 'dragon_boss') {
-        this.atlas.drawNamed(c, 'dragon', 'dragon_d', X - S * 1.5, Y - S * 2.5, S * 4, { alpha, glyph: 'D', color: '#f60' });
+        // CqDragon.updateAnimation: one sprite for each way it faces
+        const [fx, fy] = a.faceDir || [0, 1];
+        const which = Math.abs(fy) > Math.abs(fx) ? (fy < 0 ? 'dragon_u' : 'dragon_d') : fx > 0 ? 'dragon_r' : fx < 0 ? 'dragon_l' : 'dragon_d';
+        this.atlas.drawNamed(c, 'dragon', which, X - S * 1.5, Y - S * 2.5, S * 4, { alpha, glyph: 'D', color: '#f60' });
       } else if (a.sprite === 'final_boss') {
         this.atlas.drawNamed(c, 'finalboss', 'finalboss', X - S * 2.5, Y - S * 4.5, S * 6, { alpha, glyph: 'X', color: '#a0f' });
       } else if (a.sprite && a.sprite.startsWith('large_')) {
@@ -827,6 +868,14 @@ export class Renderer {
     const box = a.sprite === 'dragon_boss' ? [24, 40, 64, 64] : a.sprite === 'final_boss' ? [40, 72, 96, 96] : a.sprite && a.sprite.startsWith('large_') && !(a.polySprite && a.has('polymorph')) ? [8, 16, 32, 32] : [0, 0, 16, 16];
     const spr = art && !this.spriteOnly ? this.maskedSprite(paint, box, art[0], art[1]) : null;
     const sx0 = dx - (box[0] * T) / 16, sy0 = dy - (box[1] * T) / 16, sw = (box[2] * T) / 16, sh = (box[3] * T) / 16;
+    // CqMob.remakeTierSprite: a champion wears a thin outline of its tier's
+    // colour (purple, then orange, then red and pink by turns)
+    if (spr && a.kind === 'mob' && (a.tier || 0) > 0 && !(a.polySprite && a.has('polymorph'))) {
+      const tc = a.tier === 1 ? '#ae00ff' : a.tier === 2 ? '#df8d1a' : a.tier % 2 === 1 ? '#ff0000' : '#ff0072';
+      const sil = this.silhouette(spr, tc);
+      const o = T / 16;
+      for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) ctx.drawImage(sil, sx0 + ox * o, sy0 + oy * o, sw, sh);
+    }
     // a few stacked shadow passes give a bright, solid outline
     for (let pass = gcol ? 0 : 5; pass < 6; pass++) {
       if (pass === 5 && gcol) ctx.restore();
@@ -841,9 +890,13 @@ export class Renderer {
     // status icons from the original: '?' while unaware (centred above),
     // '!' flashing for a moment when it notices you, and charm, fear and
     // sleep markers at the top right.
-    if (a.kind === 'mob' && !a.isMerchant && a.alive) {
+    if ((a.kind === 'mob' && !a.isMerchant || a.kind === 'dog' || a.isPlayer) && a.alive) {
       let icon = null, centred = false, ia = alpha;
-      if (a.has('charm')) icon = 'status_charm_png';
+      // CqDog.draw: the charm mark while charmed or turned into something;
+      // CqPlayer.draw: the fear mark while dazed
+      if (a.kind === 'dog') icon = a.has('polymorph') || a.has('charm') ? 'status_charm_png' : null;
+      else if (a.isPlayer) icon = a.has('daze') ? 'status_fear_png' : null;
+      else if (a.has('charm')) icon = 'status_charm_png';
       else if (a.has('fear') || a.has('paralysis') || a.has('blind') || a.has('daze')) icon = 'status_fear_png';
       else if (a.has('sleep')) icon = 'status_sleep_png';
       else {
@@ -874,13 +927,20 @@ export class Renderer {
       }
     }
     const hpFrac = a.totalHp / a.totalMaxHp;
-    if (hpFrac < 0.999 || a.isBoss) {
-      const bw = a.isBoss ? T * 1.6 : T * 0.8;
-      const bx = dx + T / 2 - bw / 2, by = dy + T * 0.98;
-      ctx.fillStyle = 'rgba(0,0,0,0.7)';
-      ctx.fillRect(bx - 1, by - 1, bw + 2, 5);
-      ctx.fillStyle = a.faction === 'player' || a.isPlayer ? '#4cd964' : '#e74c3c';
-      ctx.fillRect(bx, by, bw * Math.max(0, hpFrac), 3);
+    // CqActor.updateHealthBar: an invisible enemy's bar would give it away
+    const hidden = a.faction !== 'player' && !a.isPlayer && a.buff('invisible') > 0;
+    if ((hpFrac < 0.999 || a.isBoss) && !hidden) {
+      // GameUI.addHealthBar: a tile wide (40 art pixels for big sprites), 2 + zoom high
+      const big = a.big || a.sprite === 'dragon_boss' || (a.sprite && a.sprite.startsWith('large_'));
+      const bw = big ? T * 2.5 : T;
+      const bh = Math.max(3, Math.round(T / 8));
+      const bx = dx + T / 2 - bw / 2, by = dy + T + 1;
+      ctx.fillStyle = '#444444';
+      ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = a.faction === 'player' || a.isPlayer ? '#4cd964' : '#ff0000';
+      ctx.fillRect(bx, by, bw * Math.max(0, hpFrac), bh);
     }
   }
 }

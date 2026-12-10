@@ -114,6 +114,13 @@ export function installBosses(Game) {
   // Its turn: it swipes at whatever stands just beyond its body, steps
   // toward where it last saw you, and when frustrated draws breath
   // ("Inhale") and two turns later breathes fire around that spot.
+  // CqDragon.faceDirection: up, down, left or right, by the larger step
+  P.dragonFace = function (m, dx, dy) {
+    if (!dx && !dy) return;
+    m.faceDir = Math.abs(dy) > Math.abs(dx) ? [0, Math.sign(dy)] : [Math.sign(dx), 0];
+    if (m.faceDir[0]) m.facing = m.faceDir[0];
+  };
+
   P.dragonTurn = function (m) {
     const p = this.player;
     m.frustration = (m.frustration || 0) + 1;
@@ -124,7 +131,7 @@ export function installBosses(Game) {
     else m.aware = m.maxAware;
     const target = this.perceive(m);
     if (m.has('paralysis')) {
-      if (target && target.x !== m.x) m.facing = Math.sign(target.x - m.x);
+      if (target) this.dragonFace(m, target.x - m.x, target.y - m.y);
       return;
     }
     if (!target || m.neverSeen || m.aware < 1 || m.lastSawTimer <= 0) return this.actUnaware(m);
@@ -136,7 +143,7 @@ export function installBosses(Game) {
       return;
     }
     if (m.skipNextTurn) {
-      if (m.aware > 0 && target.x !== m.x) m.facing = Math.sign(target.x - m.x);
+      if (m.aware > 0) this.dragonFace(m, target.x - m.x, target.y - m.y);
       m.skipNextTurn = false;
       return;
     }
@@ -154,7 +161,7 @@ export function installBosses(Game) {
     if (m.frustration > 7 && R.next() < 0.5) {
       const [tx, ty] = m.lastSaw || [target.x, target.y];
       this.float(m, this.db.str('POPUP_DRAGONFIRE_1', 'Inhale'), '#ff8040');
-      if (tx !== m.x) m.facing = Math.sign(tx - m.x);
+      this.dragonFace(m, tx - m.x, ty - m.y);
       m.fireTarget = [tx, ty];
       m.fireCharge = 1;
       m.frustration = -5;

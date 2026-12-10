@@ -445,7 +445,7 @@ export function installLoot(Game) {
     if (this.dog && this.dog.alive) frac = Math.min(frac, this.dog.totalHp / this.dog.totalMaxHp);
     const mult = (100 + p.buff('orb_drop')) / 100;
     const n = this.levelNumber();
-    const orb = (large) => this.dropLoot({ x: a.x, y: a.y, kind: 'health', large, age: 0 }, true);
+    const orb = (large) => this.dropHealthNearby(a, large);
     if (frac < 0.25) {
       if (rand() < 0.35 * mult) {
         orb(rand() < Math.min(0.6, this.diff.orbLarge * n));

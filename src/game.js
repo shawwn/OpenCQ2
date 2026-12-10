@@ -798,6 +798,7 @@ export class Game {
     const flying = p.buff('flight') > 0;
     // standing in tall cover (a partly see-through prop) cuts sight to 2.5
     if (!flying && m.viewFlag(p.x, p.y, false) === 1) radius = 2.5;
+    this.sightRadius = radius;
     computeFov(p.x, p.y, radius, (x, y) => m.viewFlag(x, y, flying), (x, y, a) => {
       if (!m.inb(x, y)) return;
       const k = m.i(x, y);
@@ -943,6 +944,9 @@ export class Game {
       p.lastTile = [p.x, p.y];
       this.breakWindrunner(p);
       this.float(p, this.db.str('POPUP_WAIT', 'Skip Turn'), '#c2881d');
+      // GameState.playerActInPlace: the two ticks by turns
+      this.events.push({ type: 'sfx', name: this.waitTick ? 'movement_tick2' : 'movement_tick1' });
+      this.waitTick = !this.waitTick;
       this.pickupHere(true);
       this.restCharge(p);
     } else if (cmd.type === 'cast') used = this.playerCast(cmd.slot, cmd.x, cmd.y);
@@ -1029,13 +1033,15 @@ export class Game {
     // bumping a chest breaks it open where it stands
     const chest = this.lootAt(nx, ny);
     if (chest && chest.kind === 'chest') {
+      this.events.push({ type: 'sfx', name: 'furniture_chest' });
       this.bustChest(chest);
       return true;
     }
     if (!this.canMoveTo(p, nx, ny)) return false;
     p.x = nx;
     p.y = ny;
-    this.events.push({ type: 'step' });
+    // CqActor's player move: footsteps, a rustle in bushes, none in flight
+    this.events.push({ type: 'step', bush: this.map.get(nx, ny) === 'bush', flying: p.buff('flight') > 0 });
     this.afterPlayerStep();
     return true;
   }
@@ -1298,6 +1304,31 @@ export class Game {
   removeLoot(l) {
     const k = this.loot.indexOf(l);
     if (k >= 0) this.loot.splice(k, 1);
+  }
+
+  // CqMob.getBloodDropTile: a random clear floor tile within two steps, off
+  // the monster's own row and column, with nothing in the way between
+  bloodDropTile(a) {
+    const m = this.map;
+    for (let k = 0; k < 20; k++) {
+      const x = a.x - 2 + Math.floor(R.next() * 5);
+      const y = a.y - 2 + Math.floor(R.next() * 5);
+      if (!m.inb(x, y) || x === a.x || y === a.y) continue;
+      if (!m.passable(x, y) || this.lootAt(x, y) || this.actorAt(x, y)) continue;
+      if (Math.abs(x - a.x) > 1 || Math.abs(y - a.y) > 1) {
+        const mx1 = Math.floor(0.5 * (x + a.x)), my1 = Math.floor(0.5 * (y + a.y));
+        const mx2 = Math.ceil(0.5 * (x + a.x)), my2 = Math.ceil(0.5 * (y + a.y));
+        if (!m.passable(mx1, my1) || !m.passable(mx2, my2)) continue;
+      }
+      return [x, y];
+    }
+    return null;
+  }
+
+  // CqMob.dropHealthNearby: no spot, no orb
+  dropHealthNearby(a, large) {
+    const at = this.bloodDropTile(a);
+    if (at) this.loot.push({ x: at[0], y: at[1], kind: 'health', large, age: 0 });
   }
 
   dropLoot(l, placeNear) {
@@ -2231,7 +2262,7 @@ export class Game {
       this.dropOrbsOnKill(a);
       // knockout blows with the orb perk shake loose extra health
       let bonus = a.has('daze') ? p.buff('orb_kill') : a.bonusOrbRate || 0;
-      const orb = (large) => this.dropLoot({ x: a.x, y: a.y, kind: 'health', large, age: 0 }, true);
+      const orb = (large) => this.dropHealthNearby(a, large);
       if (bonus >= 4 || (bonus >= 3 && R.next() < 0.5)) {
         orb(true);
         bonus -= 3;

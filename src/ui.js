@@ -65,6 +65,11 @@ export class UI {
     if (was >= 3) this.meta.buyUnlock(0, 'ACT3');
     if (was > 1) setJson('unlocked', 1);
     this.meta.onToast = (t) => this.showToast(t);
+    // the menus' click (MenuItemClick), for any button on a panel
+    root.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('.panel button');
+      if (b && !b.disabled) this.audio && this.audio.sfx('menuitemclick', 0.7);
+    }, true);
     this.mode = null; // null | {type:'cast', slot} | {type:'use', slot}
     this.autoPath = null;
     this.nextActionAt = 0;
@@ -143,8 +148,12 @@ export class UI {
   // ---------- screens ----------
   showTitle() {
     this.dismissHint(null);
+    const fromRun = !!this.game;
     this.game = null;
     this.pad.classList.add('hidden');
+    // NewMainMenuState: the gate, then the menu theme
+    if (!this.titleShown || fromRun) this.audio && this.audio.sfx('fortressgate');
+    this.titleShown = true;
     this.audio && this.audio.playMusic('MenuTheme');
     const save = getJson('save', null);
     const unlocked = getJson('unlocked', 1);
@@ -319,7 +328,7 @@ export class UI {
           : h('div', { class: 'row' }, ...DIFFICULTY.map((d, k) => {
             // ChapterSelectDifficulty: a tick on each difficulty this class has cleared here
             const won = getJson('highscores', []).some((r) => r.finished && !r.tower && r.chapter === sel.chapter && r.classId === sel.classId && (r.difficulty || 0) >= k);
-            return h('button', { class: 'chip' + (sel.difficulty === k ? ' on' : '') + (won ? ' cleared' : ''), title: won ? 'Cleared' : '', onclick: () => { sel.difficulty = k; render(); } }, d.name + (won ? ' ✓' : ''));
+            return h('button', { class: 'chip diff' + (sel.difficulty === k ? ' on' : '') + (won ? ' cleared' : ''), title: won ? 'Cleared' : '', onclick: () => { sel.difficulty = k; render(); } }, h('img', { src: this.imgUrl('menu_difficulty_' + (k + 1) + '_png', 32) }), d.name + (won ? ' ✓' : ''));
           })),
         h('div', { class: 'row' },
           h('button', { onclick: () => this.showTitle() }, 'Back'),
@@ -460,11 +469,30 @@ export class UI {
     const name = this.db.str(t.id, t.id);
     const text = (t.kind === 'rank' ? 'Rank reached: ' : 'Achievement: ') + name + (t.morale ? ` (+${t.morale} morale)` : '');
     if (this.game && this.addNote) this.addNote(text);
-    const el = h('div', { class: 'toast' }, t.kind === 'achievement' ? h('img', { src: this.achIconUrl(t.sprite) }) : null, h('span', {}, text));
+    // NotificationOverlayState: the name and its brief line, without a sound;
+    // a rank (the original's unlock box) chimes with MenuClear
+    const brief = t.kind === 'achievement' ? this.db.descriptions.get(t.id + '_BRF') : null;
+    const el = h('div', { class: 'toast' }, t.kind === 'achievement' ? h('img', { src: this.achIconUrl(t.sprite) }) : null, h('div', {}, h('div', {}, text), brief ? h('div', { class: 'small' }, brief) : null));
     this.root.append(el);
     setTimeout(() => el.classList.add('gone'), 3200);
     setTimeout(() => el.remove(), 4000);
-    this.audio && this.audio.sfx('levelup');
+    if (t.kind !== 'achievement') this.audio && this.audio.sfx('menu_clear', 0.85);
+  }
+
+  // a whole image from the SWF, scaled up crisply, as a data URL
+  imgUrl(name, size) {
+    this.imgUrls = this.imgUrls || new Map();
+    const key = name + '@' + size;
+    if (this.imgUrls.has(key)) return this.imgUrls.get(key);
+    const img = this.atlas.images[name];
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const x = c.getContext('2d');
+    x.imageSmoothingEnabled = false;
+    if (img) x.drawImage(img, 0, 0, size, size);
+    const url = c.toDataURL();
+    this.imgUrls.set(key, url);
+    return url;
   }
 
   // a 16px icon from the achievements sheet
@@ -990,7 +1018,7 @@ export class UI {
     const clear = { 1: ['ACT 1 CLEAR', 'MINOTAUR DEFEATED -- LOWLANDS LIBERATED'], 2: ['ACT 2 CLEAR', 'DRAGON VANQUISHED -- MOUNTAINS LIBERATED'], 3: ['ACT 3 CLEAR', 'BEAST DESTROYED -- THE WORLD IS SAFE'] }[chapter] || ['VICTORY', ''];
     const g = this.game;
     const box = h('div', { class: 'panel' },
-      h('div', { class: 'actclear' }, h('div', { class: 'big' }, clear[0]), h('div', { class: 'sub' }, clear[1])),
+      h('div', { class: 'actclear' }, g ? h('img', { class: 'diffmark', src: this.imgUrl('menu_difficulty_' + ((g.difficulty || 0) + 1) + '_png', 64) }) : null, h('div', { class: 'big' }, clear[0]), h('div', { class: 'sub' }, clear[1])),
       h('p', { class: 'story' }, text),
       g ? this.scoreTable(g, true) : null,
       g ? this.moraleTable(g, true) : null,
@@ -1000,6 +1028,9 @@ export class UI {
       at ? h('button', { onclick: () => this.shareScore(at) }, this.db.str('UI_SHARE', 'Share')) : null,
       h('button', { onclick: () => this.showTitle() }, 'Title screen'));
     this.openOverlay(box, false);
+    // ChapterCompleteState: MenuClear as the banner shows, MenuClear2 as it goes
+    this.audio && this.audio.sfx('menu_clear');
+    setTimeout(() => this.audio && this.audio.sfx('menu_clear2', 0.8), 700);
   }
 
   showIntro(introId) {
@@ -1561,6 +1592,7 @@ export class UI {
       if (used || g.state !== 'ready') this.mode = null;
       else {
         this.toast('Not a valid target.');
+        this.audio && this.audio.sfx('beeps_fail', 0.5);
         return;
       }
     }
@@ -1694,12 +1726,12 @@ export class UI {
     const g = this.game;
     if (g.state === 'dead') {
       this.autoPath = null;
-      this.audio && (this.audio.stopMusic(), this.audio.sfx('lose'));
+      this.audio && (this.audio.stopMusic(), setTimeout(() => this.audio.sfx('lose'), 1700));
       setTimeout(() => this.showDeath(), 600);
       g.state = 'over';
     } else if (g.state === 'won') {
       this.autoPath = null;
-      this.audio && (this.audio.stopMusic(), this.audio.sfx('win'));
+      this.audio && (this.audio.stopMusic(), setTimeout(() => this.audio.sfx('win', 0.75), 2200));
       setTimeout(() => this.showVictory(g.chapter), 800);
       g.state = 'over';
     }
@@ -1737,11 +1769,15 @@ export class UI {
     } else if (e.type === 'block') {
       if (seen(e.d)) A.sfx(['combat_metal_blocked1', 'combat_metal_blocked2', 'combat_metal_blocked3', 'combat_metal_blocked4']);
     } else if (e.type === 'death') {
-      if (e.a && seen(e.a)) A.sfx(e.a.kind === 'dog' ? 'animals_bark' : ['death', 'death2']);
+      // CqMob.doDeathEffect: the death cry is the act bosses' alone
+      if (e.a && seen(e.a)) {
+        if (e.a.kind === 'dog') A.sfx('animals_bark');
+        else if (['minotaur_boss', 'dragon_boss', 'final_boss'].includes(e.a.sprite)) A.sfx('death', 0.5);
+      }
     } else if (e.type === 'cast') {
       if (seen(e.a)) A.sfx(e.s.id === 'BOW' || e.s.id === 'BOW_POISON' ? 'combat_bow_fire' : e.s.id === 'PISTOL' ? 'combat_gun_fire1' : g.hostile(g.player, e.a) ? 'spellcastnegative' : 'spellcast', 0.8);
     } else if (e.type === 'levelup') A.sfx('levelup');
-    else if (e.type === 'step') A.sfx(['movement_tick1', 'movement_tick2'], 0.25);
+    else if (e.type === 'step' && !e.flying) A.sfx(e.bush ? ['movement_footstepbushes1', 'movement_footstepbushes2', 'movement_footstepbushes3'] : ['footstep1', 'footstep2', 'footstep3', 'footstep4', 'footstep5', 'footstep6']);
   }
 
   inspect(x, y, tapped = false) {

@@ -225,3 +225,6 @@ label.toggle input { width: 22px; height: 22px; flex: none; }
 .hint.at-spells, .hint.at-belt { bottom: calc(150px + env(safe-area-inset-bottom)); }
 .hint.at-hp { top: calc(70px + env(safe-area-inset-top)); }
 .hint.gone { opacity: 0; }
+.actclear .diffmark { width: 64px; height: 64px; image-rendering: pixelated; display: block; margin: 0 auto 4px; }
+.chip.diff img { width: 20px; height: 20px; image-rendering: pixelated; vertical-align: -4px; margin-right: 4px; }
+.chip.diff { white-space: nowrap; padding-left: 8px; padding-right: 8px; }
