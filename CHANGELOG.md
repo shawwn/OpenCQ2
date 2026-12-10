@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (afternoon)
 
+- **Level cleared check:** a green ✓ appears after the act and level at the top of the screen once every enemy on the level is dead. It counts what the original counts for its Clear Level achievement: monsters worth XP, including ones only charmed for a while (not traps, or a Scavenger you haven't angered).
 - **Thief stealth checked against the original:** how monsters notice you and lose you, sneak attacks (and the light weapon and Dagger Mastery bonuses), Shadow Walk and Shadow Mastery, invisibility breaking and bumping, Job Satisfaction, Ghost Run, Flash Bomb, Flurry, the Scavenger steal and the stealth gear rolls all match. Small fixes: poison and bleed strikes now play their spell sound as in the original, and the Cloak of Shadows shows its picture in your effects. One original bug left out on purpose: on Hard, any monster outside a pack could alert every other packless monster and merchant on the level.
 - **Your perks in game:** the Hero tab now shows the trait and starting kit you picked, as the original's character screen did (we had left them out). With its 🔍 on, tap one to read what it does, including the numbers the description leaves out (how much morale, how many turns, how much gold).
 - **Shadow Walk says FIND COVER:** as in the original, while an alert enemy can see you the Shadow Walk slot greys out and reads FIND COVER, fading in as it charges. Tapping it still tells you why it can't be cast.

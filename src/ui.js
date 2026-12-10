@@ -1314,7 +1314,10 @@ export class UI {
           return h('div', { class: 'bar mp' }, h('i', { style: `width:${mpMax ? (100 * mp) / mpMax : 0}%` }), h('span', {}, `MP ${mp} / ${mpMax}`));
         })() : null,
         h('div', { class: 'bar xp' }, h('i', { style: `width:${xpFrac * 100}%` })),
-        h('div', { class: 'where' }, g.isTower ? `Tower · floor ${g.levelIndex + 1}` : `${g.db.str('ACT' + g.chapter, 'Act ' + g.chapter)} · ${g.levelIndex + 1}/${g.plotRows.length}`, h('span', { class: 'gold' }, ` ${p.gold}g`), h('span', { class: 'score' }, ` ${g.score()} pts`)),
+        h('div', { class: 'where' }, g.isTower ? `Tower · floor ${g.levelIndex + 1}` : `${g.db.str('ACT' + g.chapter, 'Act ' + g.chapter)} · ${g.levelIndex + 1}/${g.plotRows.length}`,
+          // every enemy on this level is dead
+          g.levelEnemiesLeft() === 0 ? h('span', { class: 'cleared', title: 'Every enemy here is dead', 'aria-label': 'Level cleared' }, ' ✓') : null,
+          h('span', { class: 'gold' }, ` ${p.gold}g`), h('span', { class: 'score' }, ` ${g.score()} pts`)),
         this.buffList(p)),
       h('div', { class: 'topbtns' },
         h('button', { class: 'menu' + (this.mode && this.mode.type === 'inspect' ? ' on' : ''), 'aria-label': 'Inspect', onclick: () => this.toggleInspect() }, '🔍'),

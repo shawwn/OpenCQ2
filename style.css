@@ -261,3 +261,4 @@ label.toggle input { width: 22px; height: 22px; flex: none; }
 .equip.perkrow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
 .equip.perkrow .card { margin: 0; min-width: 0; }
 .equip.perkrow .card .name { overflow-wrap: anywhere; }
+.where .cleared { color: #4cd964; font-weight: 900; text-shadow: 0 0 6px rgba(76, 217, 100, 0.55); }

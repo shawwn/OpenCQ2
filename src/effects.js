@@ -246,6 +246,15 @@ export function installNotices(Game) {
     }
   };
 
+  // how many enemies are left on this level, as the original counts a clear
+  // (CqLevel's ACH_MISC_CLEARLEVEL check): monsters worth XP, or ones only
+  // charmed for a while
+  P.levelEnemiesLeft = function () {
+    let n = 0;
+    for (const m of this.mobs) if (m.alive && m.kind === 'mob' && m.xpValue > 0 && (m.faction === 'monster' || (m.has('charm') && !m.has('permanentAlly')))) n++;
+    return n;
+  };
+
   // a monster worth XP died: was it the last one?
   P.checkLevelClear = function (a) {
     if (!a || a.kind !== 'mob' || this.isLastLevel()) return;

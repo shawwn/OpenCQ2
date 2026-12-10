@@ -26,6 +26,8 @@ Where the original's mobile and desktop builds differ (Configuration.shouldUseMo
 
 - Perks on the Hero tab: the original's character screen shows both perk icons with their name and description in a popup (CqCharacterDialog.setPerkPopups), which ours had been missing. Ours shows them as cards read through the tab's 🔍, and adds exact numbers for buffs the description leaves vague, read from how the game uses them.
 
+- The level cleared ✓ next to the act and level is ours; it uses the original's own test for a cleared level (CqLevel's ACH_MISC_CLEARLEVEL check).
+
 ## Original bugs we fixed on purpose
 - Packless monsters as one pack: in CqMob's alarm, every monster outside a pack has pack ID -1, so on Hard a packless monster that spots you rolls to alert every other packless monster (and every merchant, which are monsters with ID -1 too) at 70% each, wherever they are. Ours keeps packless monsters apart: only real packmates (and the 1% chance for anything within 6 tiles on Hard) are alerted.
 - The dog's tick count (CqLevel.tick): with the Ranger's dog along, once the dog or any monster takes its turn in a world tick, the original recounts the actors as mobs.length + 1 instead of + 2, so the last monster in the level's list sits out the rest of that tick and gets roughly half its turns. We fixed it: every monster gets every tick, dog or no dog.
