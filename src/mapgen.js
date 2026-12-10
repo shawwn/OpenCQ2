@@ -79,7 +79,9 @@ export class LevelMap {
     if (!this.inb(x, y)) return 2;
     const k = this.i(x, y);
     const pv = this.propView ? this.propView[k] : 0;
-    if (flying && pv & 32768) return 0;
+    // CqLevel.updateFieldOfViewAtRange: a flier sees over any tile it could
+    // fly over (flag 32768: bushes, burning ground, fences in town, open air)
+    if (flying && ((this.fly && this.fly[k]) || pv & 32768)) return 0;
     if (OPAQUE.has(this.type[k]) || pv & 256) return 2;
     return pv & 512 ? 1 : 0;
   }

@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (afternoon)
 
+- **Gliding sees over things,** as the original: while you fly you see over anything you could fly over, such as bushes, the dragon's flames and town fences. Our sight check had been ignoring this for everything except a few props.
 - **Items say what they do.** Every potion, scroll, powder and other consumable now lists its effect in plain words with your current numbers: how much it heals, which skills it charges, each buff and how many turns it lasts (your Chemistry bonus included), its damage, what a whetstone will make of your weapon, and how it's used. Gear with a special effect (a legendary's Auto Charge, Sparks, Wrathsong and so on) shows what that effect does instead of just its name.
 - **Spells show their damage:** inspecting a spell, or finding one, shows its current damage range at your stats, as the original's spell popup: Pistol grows with Powder, Wrath of God also shows what it does to you, Order Pet shows your dog's damage, and Poison Arrow its extra poison and slow.
 - **Monsters keep off chests.** A chest is never placed under a monster, and monsters go round chests instead of standing on them, unless a chest is the only way through. (The original allows both; see docs/todo.md.)

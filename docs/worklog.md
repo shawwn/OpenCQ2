@@ -85,4 +85,5 @@ Systems not yet compared line by line, and new kinds of problem.
 - **A spell you swap out drops empty** (CqFoundSpellDialog and CqMobileItemDialog.selectSlot set its statPoints to 0).
 - **Spell damage on inspection** (CqInventoryProxy's spell popup): "X-Y damage" from the spell damage table at your current stats, Wrath of God's damage and self damage, Order Pet's dog damage, Poison Arrow's extra effects. Shown in the spell inspector and on found spells.
 - **Items say what they do.** Consumable cards gained a plain words effect block built from the same numbers using the item applies (srcFromItem, the effect switch, effect_duration, energize); checked for all 42 consumables. Gear flags show their description. The original's popup would have shown each potion buff as a stat line, which we had been dropping.
+- **Flying vision.** CqLevel.updateFieldOfViewAtRange treats any tile with flag 32768 as see-through while the hero flies. Our viewFlag only honoured that flag on props, not the tile's own flyable mark (bushes and other walkable ground, burning ground, town fences), so Glide never let you see over bushes or flames. Fixed in mapgen.js viewFlag.
 
