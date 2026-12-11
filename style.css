@@ -293,3 +293,5 @@ label.toggle input { width: 22px; height: 22px; flex: none; }
 .swapfx .swapline { margin: 3px 0; }
 .swapfx .swapline.up { color: #8fe08f; }
 .swapfx .swapline.down { color: #ff8a7a; }
+.panel h3 + .help { margin-top: 2px; }
+.help.mine { color: var(--gold); margin: 0 0 6px; }

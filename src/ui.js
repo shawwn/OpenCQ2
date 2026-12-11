@@ -297,22 +297,66 @@ export class UI {
     this.openOverlay(box, false);
   }
 
-  showHelp() {
-    const box = h('div', { class: 'panel' },
-      h('h2', {}, 'How to play'),
-      h('ul', { class: 'help' },
+  // How to play: a button per topic
+  showHelp(topic = null) {
+    const back = () => (this.game ? this.showMenu() : this.showTitle());
+    if (!topic) {
+      const box = h('div', { class: 'panel' },
+        h('h2', {}, 'How to play'),
+        h('button', { class: 'big', onclick: () => this.showHelp('basics') }, 'The basics'),
+        h('button', { onclick: () => this.showHelp('stealth') }, 'Stealth and awareness'),
+        h('button', { onclick: back }, 'Back'),
+      );
+      this.openOverlay(box);
+      return;
+    }
+    const sec = (title, ...items) => [h('h3', {}, title), h('ul', { class: 'help' }, ...items.map((t) => h('li', {}, t)))];
+    let body;
+    if (topic === 'basics') {
+      body = [h('h2', {}, 'The basics'), h('ul', { class: 'help' },
         h('li', {}, 'Use the arrows, or tap right next to your hero, to step or attack. Tap your hero to wait. Walking to a tapped spot far away can be turned on in the menu.'),
         h('li', {}, 'Tap the magnifying glass, then tap anything (monsters, items, chests, tiles, your spells and belt items) to learn about it. Tap it again to stop. A long press also works.'),
         h('li', {}, 'Swipe anywhere to take a single step in that direction.'),
         h('li', {}, 'Tap your hero to wait a turn (or pick up what you stand on).'),
         h('li', {}, 'Spells recharge as you act. Tap a glowing spell, then tap its target.'),
         h('li', {}, 'Potions and scrolls sit on your belt; tap to use.'),
-        h('li', {}, 'Monsters with a ? have not noticed you. Hitting them first deals bonus damage.'),
+        h('li', {}, "Monsters with dots over them haven't noticed you, and a ? means one is close to it. Hitting one first is a sneak attack, for extra damage. See Stealth and awareness."),
         h('li', {}, 'Find the stairs to go deeper. Defeat the boss at the end of the act.'),
         h('li', {}, 'Keyboard: arrows/WASD move, space waits, Enter descends, 1 to 5 cast, Z to N use belt items.'),
-      ),
-      h('button', { onclick: () => (this.game ? this.closeOverlay() : this.showTitle()) }, 'Back'),
-    );
+      )];
+    } else {
+      // the numbers are the game's own (CqMob.updateAwareness, alertPackmatesToEnemy, CqActor.attackOther)
+      const chance = (st) => Math.round(100 * Math.pow(0.78, st + 1));
+      const twice = (st) => Math.round(100 * Math.pow(0.78, 2 * (st + 1)));
+      const g = this.game;
+      const mine = g && g.player && g.state !== 'over' ? g.player.stat('stealth') : null;
+      body = [h('h2', {}, 'Stealth and awareness'),
+        mine != null ? h('p', { class: 'help mine' }, `Your stealth is ${mine}: a monster that can see you notices you on ${chance(mine)}% of its turns` + (mine > 0 ? `, or ${twice(mine)}% while it shows dots.` : '.')) : null,
+        ...sec('Noticing you',
+          'Each turn a monster can see you, it rolls against your stealth. The chance it notices you is 0.78 to the power of (stealth + 1): 78% at stealth 0, 61% at 1, 37% at 3, 22% at 5, 13% at 7.',
+          'From (9 − stealth) tiles away or farther, that chance is halved.',
+          'A hurt monster is far more watchful: its chance is halfway between the usual one and certain.',
+          'Tougher monsters (on later levels, elite versions, deep in the Tower) see through some of your stealth: 1 point for the first two steps of toughness, 2 for the next two, and so on. A Spyglass tip about a kind of monster can give you +4 stealth against it.',
+          'Bushes block sight, and standing in one gives you +2 stealth and −2 defense (not while flying).'),
+        ...sec('Dots and ?',
+          "Three dots: it doesn't suspect anything. Every monster starts this way.",
+          `?: it half suspects you. While your stealth is above 0, a monster with dots needs two successful rolls in the same turn to notice you (at stealth 3, 14% instead of 37%). If only the first succeeds, it gets a ?, and from then on one success is enough.`,
+          'At stealth 0 or below there is no in-between: one success alerts it.'),
+        ...sec('Once it has seen you',
+          'An alert monster shows ! for a moment. While it can see you it stays alert.',
+          'Each of its turns out of sight, its alertness drops by 1 from 6 (Easy), 7 (Normal) or 8 (Hard). A hurt monster may hold on to it. At 0 it shows a ? again, and a turn later it is back to dots.',
+          'A monster that has just seen you may call its pack: each packmate hears with a 50% (Easy), 60% (Normal) or 70% (Hard) chance, wherever it is.',
+          'On Hard only: a monster outside a pack alerts monsters within 6 tiles of it 70% of the time, and they pass it on in turn (our own rule). And while you are within 6 tiles of a monster that spots you, every other monster has a 1% chance to hear too.',
+          'With the Ghost Run trait, a hurt monster that is smart enough may raise an alarm that brings more monsters.'),
+        ...sec('Sneak attacks',
+          "Hitting a monster with dots or a ? (or striking from invisibility) is a sneak attack: its defense counts as 0, and you deal 1.5× damage, or 2.5× with a light weapon such as a dagger.",
+          'A sneak attack never crits, and it alerts the monster.'),
+        ...sec('Invisibility',
+          'While you are invisible, an alert monster drops to 2 alertness at once, then 1 less each turn, down to the dots.',
+          'Attacking ends it. Shadow Walk cannot be cast while an alert monster that is not blind or asleep can see you (the slot says FIND COVER).'),
+      ];
+    }
+    const box = h('div', { class: 'panel' }, ...body.filter(Boolean), h('button', { onclick: () => this.showHelp() }, 'Back'));
     this.openOverlay(box);
   }
 
