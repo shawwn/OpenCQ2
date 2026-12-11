@@ -1111,6 +1111,20 @@ export class UI {
         // inspecting: what the stat does (descriptions.txt)
         const sd = explain && k !== 'sneakWeapon' && k !== 'heavyWeapon' && !isFlagStat(k) && this.db.descriptions.get(k);
         if (sd) lines.push(h('small', { class: 'statdesc' }, sd));
+        // and what it means for you, as the original's item dialog
+        // (considerShowingStat): your stat now, and with this item instead of
+        // what you wear (or, for what you wear, without it)
+        const g = this.game;
+        if (explain && g && g.player && it.slot && this.statReadout(k, 0)) {
+          const p = g.player, cur = this.statValue(k, false), on = p.equip[it.slot];
+          const mine = on === it;
+          const other = mine ? cur - v : cur - ((on && on.buffs[k]) || 0) + v;
+          lines.push(h('div', { class: 'statfx' },
+            h('div', { class: 'readout' }, h('span', { class: 'dull' }, 'Current stat: '), h('span', { class: 'val' }, String(cur))),
+            ...this.readoutEls(this.statReadout(k, cur)),
+            h('div', { class: 'readout' }, h('span', { class: 'dull' }, mine ? 'Without it: ' : 'With this item: '), h('span', { class: 'val' }, String(other))),
+            ...this.readoutEls(this.statReadout(k, other))));
+        }
       }
       // what changes if you swap: green for gains, red for losses
       if (worn) {
@@ -1420,12 +1434,22 @@ export class UI {
     put(box, tabs);
     if (tab === 'stats') {
       const st = (k, label) => h('span', {}, h('b', {}, label), ' ', p.stat(k));
+      // inspecting: every stat with what it means now; tap one for the rest
+      const STATS = [['life', 'HP'], ['attack', 'Atk'], ['defense', 'Def'], ['speed', 'Spd'], ['stealth', 'Sth'], ['intelligence', 'Int'], ['faith', 'Fth'], ['spellResist', 'Res']];
+      const statCards = () => h('div', { class: 'equip statcards inspecting' }, ...STATS.map(([k, label]) => {
+        const v = this.statValue(k, true);
+        const card = h('div', { class: 'card statcard' },
+          h('div', { class: 'statname' }, h('b', {}, label), ' ', k === 'life' ? `${p.totalHp}/${p.totalMaxHp}` : String(v)),
+          h('div', {}, ...this.readoutEls(this.statReadout(k, v))));
+        card.onclick = () => this.inspectStat(k);
+        return card;
+      }));
       put(box, 
         h('h3', {}, `${p.name}, level ${p.level}`),
-        h('div', { class: 'statline' }, h('span', {}, h('b', {}, 'HP'), ` ${p.totalHp}/${p.totalMaxHp}`), st('attack', 'Atk'), st('defense', 'Def'), st('speed', 'Spd'), st('stealth', 'Sth'), st('intelligence', 'Int'), st('faith', 'Fth'), st('spellResist', 'Res')),
+        this.equipInspect ? statCards() : h('div', { class: 'statline' }, h('span', {}, h('b', {}, 'HP'), ` ${p.totalHp}/${p.totalMaxHp}`), st('attack', 'Atk'), st('defense', 'Def'), st('speed', 'Spd'), st('stealth', 'Sth'), st('intelligence', 'Int'), st('faith', 'Fth'), st('spellResist', 'Res')),
         h('p', {}, `XP ${Math.floor(p.xp)} / ${Math.floor(xpForNext(p.level))}   Gold ${p.gold}   Kills ${g.kills}`),
         h('div', { class: 'row talenthead' },
-          h('p', {}, this.equipInspect ? 'Tap a perk or gear to read about it.' : 'Perks and equipment'),
+          h('p', {}, this.equipInspect ? 'Tap a stat, perk or gear to read about it.' : 'Perks and equipment'),
           h('button', { class: 'chip lens' + (this.equipInspect ? ' on' : ''), title: 'Inspect', onclick: () => { this.equipInspect = !this.equipInspect; this.showCharacter('stats'); } }, '🔍')),
         // the trait and starting kit picked for this hero
         h('div', { class: 'equip perkrow' + (this.equipInspect ? ' inspecting' : '') }, ...(p.perks || []).map((id) => this.db.perks.find((r) => r.ID === id)).filter(Boolean).map((r) => {
@@ -1927,6 +1951,79 @@ export class UI {
   // As the original's talent popup: what the talent gives now and at the next
   // rank, as damage ranges for the damage talents and running totals with
   // their effect (to hit, turn time and so on) for stat talents.
+  // A stat's value as the original counts it. `temp` includes effects that
+  // wear off and the ground you stand on (CqActor.getBuff(stat, true), the
+  // character sheet's view); without them, as its item and talent popups.
+  // Class bonuses and perks count as talents there, so they stay in.
+  statValue(k, temp) {
+    const g = this.game, p = g.player;
+    let v = k === 'life' ? p.totalMaxHp : p.stat(k);
+    if (temp) return v;
+    const scale = k === 'metabolic' ? 1 : 1 + p.buff('metabolic');
+    for (const t of p.timers) if (t.buffs[k]) v -= scale * t.buffs[k];
+    if ((k === 'defense' || k === 'stealth') && g.map.get(p.x, p.y) === 'bush' && !g.overTerrain(p)) v -= k === 'defense' ? -2 : 2;
+    return v;
+  }
+
+  // What a stat's value means against this level's monsters, in the
+  // original's words (CqCharacterDialog.addPopupStatEffect): [label, value]
+  // pairs, or null for a stat with no readout (hp).
+  statReadout(k, v) {
+    const g = this.game;
+    // the monsters' reference attack and defense: 7 plus the level they're
+    // pitched at; in the Tower, its own blend of level and tier
+    const ref = g.isTower ? Math.round(7 + 0.4 * g.refLevel() + 3.3 * g.enemyTier()) : 7 + g.refLevel();
+    const charge = () => `${Math.trunc(100 * Math.pow(1.15, v - 10))}%`;
+    switch (k) {
+      case 'attack': return [[`To Hit (vs def ${ref})`, `${Math.trunc(hitChanceUi(v, ref))}%`], [`To Crit (vs def ${ref})`, `${Math.trunc(critChance(v, ref))}%`]];
+      case 'defense': return [[`To Block (vs atk ${ref})`, `${100 - Math.trunc(hitChanceUi(ref, v))}%`]];
+      case 'speed': {
+        const secs = 60 / effectiveSpeed(v) / 6;
+        const a = Math.floor(secs), b = Math.floor(secs * 100) - a * 100;
+        return [['Turn time', `${a}.${b < 10 ? '0' : ''}${b}s`]];
+      }
+      case 'intelligence': return [['Magic charge rate', charge()]];
+      case 'faith': return [['Holy charge rate', charge()]];
+      case 'stealth': {
+        // a tougher Tower tier sees through some of it
+        const q = Math.pow(0.78, v - Math.floor((g.enemyTier() + 1) / 2) + 1);
+        return [['Detection Chance', `${Math.trunc(Math.min(100, 100 * q * q))}-${Math.trunc(Math.min(100, 100 * q))}%`]];
+      }
+      case 'spellResist': return [['To Resist', `${resistChance(v)}%`]];
+      default: return null;
+    }
+  }
+
+  readoutEls(pairs) {
+    return (pairs || []).map(([a, b]) => h('div', { class: 'readout' }, h('span', { class: 'dull' }, a + ': '), h('span', { class: 'val' }, b)));
+  }
+
+  // A stat on the Hero tab, as the original's character sheet popup: what it
+  // does, what it means now, and where it comes from.
+  inspectStat(k) {
+    const g = this.game, p = g.player;
+    const total = this.statValue(k, true);
+    const base = k === 'life' ? p.maxHp : p[k] || 0;
+    const talents = ((p.talentBuffs && p.talentBuffs[k]) || 0) + (p.intrinsic[k] || 0);
+    let equip = 0;
+    for (const s of EQUIP_SLOTS) if (p.equip[s] && p.equip[s].buffs[k]) equip += p.equip[s].buffs[k];
+    const buffs = total - base - talents - equip;
+    const signed = (n) => (n > 0 ? '+' : '') + n;
+    const name = this.statName(k);
+    const part = (label, val) => h('div', { class: 'readout' }, h('span', { class: 'dull' }, label + ': '), h('span', { class: 'val' }, val));
+    const box = h('div', { class: 'panel' },
+      h('h3', {}, k === 'life' ? `HP ${p.totalHp}/${p.totalMaxHp}` : `${name.charAt(0).toUpperCase() + name.slice(1)} ${total}`),
+      this.db.descriptions.get(k) ? h('p', { class: 'desc' }, h('i', {}, this.db.descriptions.get(k))) : null,
+      ...this.readoutEls(this.statReadout(k, total)),
+      h('div', { class: 'breakdown' },
+        part(p.name, String(base)),
+        talents ? part('Talents', signed(talents)) : null,
+        equip ? part('Equipment', signed(equip)) : null,
+        buffs ? part('Buffs', signed(buffs)) : null),
+      h('button', { onclick: () => this.showCharacter('stats') }, 'Back'));
+    this.openOverlay(box);
+  }
+
   talentRanks(t) {
     const g = this.game, p = g.player;
     const have = p.talents[t.Talent] || 0;
@@ -1935,24 +2032,10 @@ export class UI {
     if (!shown(t.Buff1) && !shown(t.Buff2)) return [];
     const tb = (k) => (p.talentBuffs && p.talentBuffs[k]) || 0;
     const range = (r) => `${r.start}-${r.end} damage`;
+    // (as the original's talent popups: without effects that wear off)
     const statEffect = (stat, delta) => {
-      const ref = 7 + g.levelNumber(); // story mode: tier 0
-      const v = p.stat(stat) + delta;
-      if (stat === 'attack') return [`To Hit (vs def ${ref}): ${Math.trunc(hitChanceUi(v, ref))}%`, `To Crit (vs def ${ref}): ${Math.trunc(critChance(v, ref))}%`];
-      if (stat === 'defense') return [`To Block (vs atk ${ref}): ${100 - Math.trunc(hitChanceUi(ref, v))}%`];
-      if (stat === 'speed') {
-        const secs = 60 / effectiveSpeed(v) / 6;
-        const a = Math.floor(secs), b = Math.floor(secs * 100) - a * 100;
-        return [`Turn time: ${a}.${b < 10 ? '0' : ''}${b}s`];
-      }
-      if (stat === 'intelligence') return [`Magic charge rate: ${Math.trunc(100 * Math.pow(1.15, v - 10))}%`];
-      if (stat === 'faith') return [`Holy charge rate: ${Math.trunc(100 * Math.pow(1.15, v - 10))}%`];
-      if (stat === 'stealth') {
-        const q = Math.pow(0.78, v - 0 + 1);
-        return [`Detection Chance: ${Math.trunc(Math.min(100, 100 * q * q))}-${Math.trunc(Math.min(100, 100 * q))}%`];
-      }
-      if (stat === 'spellResist') return [`To Resist: ${resistChance(v)}%`];
-      return null;
+      const r = this.statReadout(stat, this.statValue(stat, false) + delta);
+      return r ? r.map(([a, b]) => `${a}: ${b}`) : null;
     };
     const statText = (extra, stat, val) => {
       const out = [];

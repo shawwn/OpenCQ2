@@ -327,3 +327,16 @@ label.toggle input { width: 22px; height: 22px; flex: none; }
 /* showLevelEnding(1): "Area Cleared" drops from above the screen, a 1 s cubic ease out */
 .levelend .l1.drop { animation: lvldrop 1s cubic-bezier(0.215, 0.61, 0.355, 1); }
 @keyframes lvldrop { from { transform: translateY(calc(-24vh - 80px)); } to { transform: none; } }
+
+/* stat readouts (CqCharacterDialog.addPopupStatEffect): dull label, bright value */
+.readout { font-size: 13px; line-height: 1.35; }
+.readout .dull { color: #a49cb4; }
+.readout .val { color: #b8e0a8; }
+.card .statfx { display: block; margin: 2px 0 6px 8px; }
+.card .statfx .readout { font-size: 12px; }
+.statcards { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.statcards .card.statcard { margin: 0; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; }
+.statcards .statname { font-size: 15px; }
+.statcards .statname b { color: var(--accent); font-weight: 600; }
+.statcards .readout { font-size: 11.5px; }
+.panel .breakdown { margin: 10px 0; padding-top: 8px; border-top: 1px solid var(--edge); }

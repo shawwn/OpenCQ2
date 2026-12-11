@@ -99,18 +99,38 @@ export class Audio {
   }
 
   // leaving the app: hold the sound, and remember to rebuild it on the next tap
+  // (faded out first: suspending in the middle of a sound cut it off with a
+  // shrill click on iPhone)
   sleep() {
     this.wasHidden = true;
-    if (this.ctx && this.ctx.state === 'running') {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime, gain = this.master.gain;
+    try {
+      gain.cancelScheduledValues(t);
+      gain.setValueAtTime(gain.value, t);
+      gain.linearRampToValueAtTime(0, t + 0.06);
+    } catch (e) {}
+    clearTimeout(this.sleepTimer);
+    this.sleepTimer = setTimeout(() => {
+      if (!document.hidden || !this.ctx || this.ctx.state !== 'running') return;
       const p = this.ctx.suspend();
       if (p && p.catch) p.catch(() => {});
-    }
+    }, 120);
   }
 
   // back in the app: try to pick the sound up again at once (Safari may
   // still want a tap, which unlock() handles)
   wake() {
-    if (!this.ctx || this.ctx.state === 'running') return;
+    clearTimeout(this.sleepTimer);
+    if (!this.ctx) return;
+    // back up from the fade
+    const t = this.ctx.currentTime, gain = this.master.gain;
+    try {
+      gain.cancelScheduledValues(t);
+      gain.setValueAtTime(gain.value, t);
+      gain.linearRampToValueAtTime(1, t + 0.06);
+    } catch (e) {}
+    if (this.ctx.state === 'running') return;
     const p = this.ctx.resume();
     if (p && p.catch) p.catch(() => {});
   }

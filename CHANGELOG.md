@@ -4,6 +4,10 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **What your stats mean:** tap the magnifier on the Hero tab and every stat shows what it does for you right now, as the original's character sheet: your chance to hit and to crit, to block, your turn time, your charge rates, how quickly monsters notice you, your chance to resist. Tap a stat for the full story: what it does, and how much comes from your class, talents, equipment and other effects.
+- **Gear shows what it does for you:** inspecting a piece of gear now shows your stat and what it means, and the same with this item (or, for what you wear, without it), as the original's item screens.
+- **Fixed: a shrill click when switching apps.** The sound now fades out in a moment instead of being cut off.
+
 - **Fixed: the music came back after you died.** The music stopped on death, but your next tap started it again. It now stays off until you continue (the level's music returns) or reach the high scores (the menu theme), as in the original. The same fix covers the silence after a victory and before a boss's theme.
 - **Music audit:** music now plays at the same level as the sound effects, as the original's defaults (it was quieter). Turning music off and on again carries on where the song was. The title's theme starts just after the gate sound, and the high scores after a run bring in the menu theme. Everything else matched: each level's theme, the Tower's, the bosses' themes two seconds into their entrances, and the stop on victory.
 
