@@ -17,11 +17,11 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [ ] blind (14 uses)
 - [ ] block_sparks (2 uses)
 - [x] blockAutoHealing (3 uses): matches
-- [ ] bow_hit_bonus (1 uses)
+- [x] bow_hit_bonus (1 uses): matches
 - [ ] bow_speed (1 uses)
 - [ ] bowDamage (1 uses)
 - [x] calm_enemy (4 uses): Thief stealth audit
-- [ ] carapace (6 uses)
+- [x] carapace (6 uses): fixed: becoming the carapace now changes your look (and keeps it after a reload) and floats your damage, as the original; upgrades and refusals match
 - [x] charm (23 uses): fixed: charming a merchant now also forgives quarrels (merchantsAngered 2+ to 1); summons, wisps, recruits, mirrors, vials, the necklace, expiry and breaking all match; map dot colours are ours (UI)
 - [ ] charm_protect (3 uses)
 - [ ] chicken (3 uses)
@@ -136,7 +136,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [ ] thorns (2 uses)
 - [ ] timeslip (2 uses)
 - [x] tinkerer (1 uses): matches (the original numbers levels from 1)
-- [ ] transmute_gold (1 uses)
+- [x] transmute_gold (1 uses): matches
 - [ ] unarmedDamage (2 uses)
 - [ ] unconsecrate (3 uses)
 - [ ] uppercut_knockback (2 uses)
@@ -145,7 +145,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [x] windrunning (5 uses): flight audit
 - [ ] wrathPower (3 uses)
 - [ ] wrathsong (3 uses)
-- [ ] xp (10 uses)
+- [x] xp (10 uses): matches (XP gain, XP-charged spells, Classicist mana, Enslave)
 
 ## Effects (CqActor.applyEffect)
 
@@ -157,7 +157,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [ ] carapace
 - [ ] charge
 - [ ] craft_item
-- [ ] dispel
+- [x] dispel: fixed: a Classicist who dispels themself loses the mana pool too, as the original; the rest matches
 - [ ] drop_clone
 - [ ] drop_clone_blocked
 - [ ] drop_clone_hit
@@ -168,7 +168,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [ ] form_wisp
 - [ ] headbutt
 - [ ] heal
-- [ ] intimidate
+- [x] intimidate: matches
 - [x] intimidateNear: matches
 - [ ] judgement
 - [ ] leech

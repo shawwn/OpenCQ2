@@ -3912,6 +3912,12 @@ export class Game {
       level: sp.level, xp: sp.xp, gold: sp.gold, talentPoints: sp.talentPoints, talents: sp.talents || {}, talentBuffs: sp.talentBuffs || {},
       intrinsic: sp.intrinsic || {}, equip: sp.equip || {}, belt: sp.belt || new Array(BELT_SLOTS).fill(null), hp: sp.hp,
     });
+    // a hero who became the carapace keeps its look (the original saves
+    // metadata_carapace for this)
+    if ((p.talentBuffs.carapace || 0) > 0) {
+      p.sprite = 'carapace';
+      p.skin = 0;
+    }
     for (const b of p.belt) if (b && !b.row) b.row = db.potionsById.get(b.id);
     p.spells = sp.spells.map((x) => {
       if (!x) return null;

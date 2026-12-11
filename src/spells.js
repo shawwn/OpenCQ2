@@ -1100,7 +1100,8 @@ export function installSpells(Game) {
         if (!t.isPlayer || R.next() < 0.5) s.points = 0;
       }
     }
-    if (t !== user && t.isPlayer && t.buff('classicist') > 0) this.adjustMana(t, -t.mana);
+    // (a Classicist dispelled, even by their own hand, loses the mana pool)
+    if (t.isPlayer && t.buff('classicist') > 0) this.adjustMana(t, -t.mana);
     if (drained || shown) this.float(t, this.db.str('POPUP_DISPELLED', 'Dispelled'), '#6699ff');
     if (drained && t.faction !== user.faction && !t.isPlayer) {
       this.addTimer(t, { name: S.name, ticks: S.duration, buffs: { sleep: 1 }, isItem: !S.isSpell });
@@ -1306,6 +1307,10 @@ export function installSpells(Game) {
         it.legendary = true;
         user.equip[it.slot] = it;
       }
+      // you become the carapace: its own look, in its one skin tone
+      user.sprite = 'carapace';
+      user.skin = 0;
+      this.showWeaponDamage(user);
       user.talentBuffs.carapace = (user.talentBuffs.carapace || 0) + 1;
       this.float(user, 'Carapace!', '#9f9'); // ours
     }
