@@ -49,6 +49,33 @@ export class Renderer {
 
   // A copy of a sheet darkened to brightness b (0..255), like the original's
   // per-tile colour tint. Cached in steps of 8.
+  // Ours: a pixel '?' in the style of the original's unaware dots (grey,
+  // outlined in near black, on the same 32 pixel square)
+  suspectIcon() {
+    if (this._suspect) return this._suspect;
+    const c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const x = c.getContext('2d');
+    const glyph = ['.###.', '#...#', '....#', '...#.', '..#..', '.....', '..#..'];
+    const ox = 14, oy = 5;
+    const on = (gx, gy) => gy >= 0 && gy < glyph.length && gx >= 0 && gx < 5 && glyph[gy][gx] === '#';
+    x.fillStyle = '#121212';
+    for (let gy = -1; gy <= glyph.length; gy++)
+      for (let gx = -1; gx <= 5; gx++) {
+        let near = false;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (on(gx + dx, gy + dy)) near = true;
+        if (near && !on(gx, gy)) x.fillRect(ox + gx, oy + gy, 1, 1);
+      }
+    for (let gy = 0; gy < glyph.length; gy++)
+      for (let gx = 0; gx < 5; gx++)
+        if (on(gx, gy)) {
+          x.fillStyle = gy === 0 || (gx === 0 && gy === 1) ? '#eeeeee' : '#adadad';
+          x.fillRect(ox + gx, oy + gy, 1, 1);
+        }
+    this._suspect = c;
+    return c;
+  }
+
   shade(img, b) {
     const q = Math.min(256, Math.max(0, Math.round(b / 8) * 8));
     if (q >= 256 || !img) return img;
@@ -1077,7 +1104,8 @@ export class Renderer {
         }
       }
     }
-    // status icons from the original: '?' while unaware (centred above),
+    // status icons from the original: dots while unaware (centred above; ours
+    // adds a '?' once it half-suspects you),
     // '!' flashing for a moment when it notices you, and charm, fear and
     // sleep markers at the top right.
     if ((a.kind === 'mob' && !a.isMerchant || a.kind === 'dog' || a.isPlayer) && a.alive) {
@@ -1096,12 +1124,14 @@ export class Renderer {
           icon = 'alert_alerted_png';
           ia = alpha * flash;
         } else if (a.aware <= 0 && a.behaviour !== 'Tentacle') {
-          icon = 'alert_unaware_png';
+          // ours: a '?' once it half-suspects you (awareness 0, where one
+          // more sighting alerts it), the original's dots before that (-1)
+          icon = a.aware === 0 ? 'suspect' : 'alert_unaware_png';
           centred = true;
         }
       }
       if (icon) {
-        const img = this.atlas.images[icon];
+        const img = icon === 'suspect' ? this.suspectIcon() : this.atlas.images[icon];
         const ix = centred ? dx : dx + T / 2, iy = dy - T / 2;
         if (img) {
           ctx.save();
