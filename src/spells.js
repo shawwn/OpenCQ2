@@ -637,6 +637,7 @@ export function installSpells(Game) {
             this.addTimer(target, { name: S.name, ticks: FOREVER, buffs: { charm: 1, permanentAlly: 1 }, isItem: !S.isSpell });
             this.float(target, this.db.str('POPUP_RECRUITED', 'Recruited'), '#ff8040');
             p.gold -= cost;
+            this.float(p, this.goldText(-cost), '#c2881d');
             this.forceDropItem(target, true);
             if (user.isPlayer) this.onEnslaveMonster(target);
           }
@@ -671,6 +672,7 @@ export function installSpells(Game) {
           if (user.isPlayer) {
             if (p.gold < val) continue;
             p.gold -= val;
+            this.float(p, this.goldText(-val), '#c2881d');
           }
           this.summonElemental(user, R.int(150, 250));
         }

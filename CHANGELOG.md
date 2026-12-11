@@ -4,6 +4,9 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **Volume:** music now starts at 70% and sound effects at 80%, and the sliders show the actual volume. If you had moved them before, they start again from these levels.
+- **Gold and morale say so:** rent from a trait, buying from a merchant, recruiting a monster and Elemental Pact's price now float "+N" or "-N" gold over you, and trait morale bonuses float "+N Morale" in cyan, as in the original. The level-clear morale now comes as you reach the stairs.
+
 - **The experience bar shows your experience** ("130 / 200": so far, and what the next level takes), as the Hero tab counts it.
 - **The magnifier turns off when you close the Hero and Talents window**, so it opens in its normal view next time (going into a detail and back keeps it on).
 

@@ -7,10 +7,13 @@ const MUSIC_FOR = {
   BossTheme: 'music_boss_mp3', FinalBossTheme: 'music_boss_final_mp3', MenuTheme: 'music_menu_mp3',
 };
 
-// the game's own levels: the original starts music and effects alike at 80
-// (Main: musicVolume and soundVolume); our sliders scale these
-const MUSIC_MIX = 0.8;
-const SFX_MIX = 0.8;
+// The sliders are the volumes themselves, as the original's options (which
+// start both at 80): ours start music at 70 and effects at 80 (Shawn's
+// choice). Kept under new names, since the old ones scaled a fixed mix.
+const MUSIC_MIX = 1;
+const SFX_MIX = 1;
+export const MUSIC_DEFAULT = 0.7;
+export const SFX_DEFAULT = 0.8;
 
 export class Audio {
   constructor(blobs) {
@@ -23,8 +26,8 @@ export class Audio {
     this.musicOn = getJson('music', true);
     this.sfxOn = getJson('sfx', true);
     // our volume sliders, 0 to 1, on top of the game's own mix
-    this.musicVol = getJson('musicVol', 1);
-    this.sfxVol = getJson('sfxVol', 1);
+    this.musicVol = getJson('musicVolume', MUSIC_DEFAULT);
+    this.sfxVol = getJson('sfxVolume', SFX_DEFAULT);
   }
 
   // Must be called from a user gesture (iOS).
@@ -240,13 +243,13 @@ export class Audio {
 
   setMusicVolume(v) {
     this.musicVol = Math.max(0, Math.min(1, v));
-    setJson('musicVol', this.musicVol);
+    setJson('musicVolume', this.musicVol);
     if (this.musicGain) this.musicGain.gain.value = MUSIC_MIX * this.musicVol;
   }
 
   setSfxVolume(v) {
     this.sfxVol = Math.max(0, Math.min(1, v));
-    setJson('sfxVol', this.sfxVol);
+    setJson('sfxVolume', this.sfxVol);
     if (this.sfxGain) this.sfxGain.gain.value = SFX_MIX * this.sfxVol;
   }
 }

@@ -46,10 +46,12 @@ export function installMetaHooks(Game) {
   };
 
   // CqPlayer.givePerkMoraleBonus
-  P.givePerkMoraleBonus = function (n) {
+  P.givePerkMoraleBonus = function (n, quiet = false) {
     if (!this.meta || n <= 0) return;
     this.metaRun.moraleEarnedPerk += n;
     this.meta.addMorale(false, n, this.metaCtx());
+    // "+N Morale", in cyan
+    if (!quiet && this.player) this.float(this.player, `+${n} Morale`, '#00ffff');
   };
 
   // GameState.finalInitPhase8: a new run
@@ -68,7 +70,9 @@ export function installMetaHooks(Game) {
   P.metaLevelExit = function () {
     const p = this.player, r = this.metaRun;
     if (!r) return;
-    this.givePerkMoraleBonus(p.buff('morale_levelclear'));
+    // (given on the stairs already when the level ending played there)
+    if (!this.levelClearMoraleGiven) this.givePerkMoraleBonus(p.buff('morale_levelclear'));
+    this.levelClearMoraleGiven = false;
     if (this.explorePercent() === 100) this.statAdd('total_100percent_explore', 1);
     const secs = Math.floor(((this.tickCount || 0) - r.tickCountAtAreaStart) / 6);
     const area = this.levelIndex + 1;

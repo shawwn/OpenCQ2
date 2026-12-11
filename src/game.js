@@ -427,7 +427,8 @@ export class Game {
   onNewLevelPerks() {
     const p = this.player;
     const rent = p.buff('earn_rent');
-    if (rent > 0) this.giveMoney(this.isTower ? Math.round(0.5 * rent) : rent);
+    // (CqPlayer.giveMoney shows what came in: "+N coins")
+    if (rent > 0) this.float(p, this.goldText(this.giveMoney(this.isTower ? Math.round(0.5 * rent) : rent)), '#c2881d');
     this.tinker();
     if (p.buff('carapace') > 0 && p.classId !== 'PUGILIST' && R.next() < 0.2)
       this.float(p, this.db.str(R.next() < 0.5 ? 'CARAPACE_CHAT1' : 'CARAPACE_CHAT2', ''), '#ffffff');
@@ -1816,6 +1817,8 @@ export class Game {
       if (p.gold < price) return false;
       p.gold -= price;
       paid = price;
+      // giveMoney(-price, true): "-N coins"
+      this.float(p, this.goldText(-price), '#c2881d');
       this.barkThanks(merchant);
     }
     merchant.stock.splice(idx, 1);

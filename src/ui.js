@@ -222,9 +222,9 @@ export class UI {
     ];
   }
 
-  // Our own volume sliders (the original has only on and off)
+  // Volume sliders: the volume itself, 0 to 100%
   volumeRow(label, key, set) {
-    const now = Math.round(100 * (this.audio ? this.audio[key] : getJson(key, 1)));
+    const now = Math.round(100 * (this.audio ? this.audio[key] : key === 'musicVol' ? getJson('musicVolume', 0.7) : getJson('sfxVolume', 0.8)));
     const pct = h('span', { class: 'volpct' }, now + '%');
     let last = 0;
     const input = h('input', {
@@ -2289,6 +2289,13 @@ export class UI {
     const el = h('div', { class: 'levelend' }, h('div', { class: 'l1 drop' }, s('UI_LEVELCOMPLETE1', 'Area Cleared')));
     this.root.append(el);
     this.audio && this.audio.sfx('levelup');
+    // the level-clear trait's morale, at once (GameState.update, stage 1)
+    const mor = p.buff('morale_levelclear');
+    if (mor > 0 && g.meta) {
+      g.givePerkMoraleBonus(mor, true);
+      g.levelClearMoraleGiven = true;
+      this.renderer.addFloat(p.x, p.y, `+${mor} Morale`, '#00ffff');
+    }
     const still = () => this.game === g;
     setTimeout(() => {
       if (!still()) return el.remove();
