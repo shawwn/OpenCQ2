@@ -1494,9 +1494,11 @@ export class UI {
           h('span', { class: 'gold' }, ` ${p.gold}g`), h('span', { class: 'score' }, ` ${g.score()} pts`)),
         this.buffList(p)),
       h('div', { class: 'topbtns' },
-        h('button', { class: 'menu' + (this.mode && this.mode.type === 'inspect' ? ' on' : ''), 'aria-label': 'Inspect', onclick: () => this.toggleInspect() }, '🔍'),
-        h('button', { class: 'menu', onclick: () => this.showMenu() }, '☰'),
-        h('button', { class: 'menu', onclick: () => this.showMap() }, '▦')),
+        // the map button is now the minimap itself
+        this.minimap(),
+        h('div', { class: 'btnpair' },
+          h('button', { class: 'menu' + (this.mode && this.mode.type === 'inspect' ? ' on' : ''), 'aria-label': 'Inspect', onclick: () => this.toggleInspect() }, '🔍'),
+          h('button', { class: 'menu', 'aria-label': 'Menu', onclick: () => this.showMenu() }, '☰'))),
     );
     // after a boss's entrance the level keeps its new music (resumed on reload)
     if (g.bossMusic && !this.cutscene && this.audio && g.state !== 'dead' && !g.won) this.audio.playMusic(g.bossMusic);
@@ -2511,6 +2513,61 @@ export class UI {
     this.openOverlay(box);
   }
 
+  // The map's tiles from (x0, y0), w by h of them, s pixels each: what you've
+  // seen, loot, the monsters in sight, and you.
+  drawMapArea(ctx, x0, y0, w, hgt, s) {
+    const g = this.game;
+    const m = g.map;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, w * s, hgt * s);
+    const inWin = (x, y) => x >= x0 && y >= y0 && x < x0 + w && y < y0 + hgt;
+    for (let y = Math.max(0, y0); y < Math.min(m.h, y0 + hgt); y++)
+      for (let x = Math.max(0, x0); x < Math.min(m.w, x0 + w); x++) {
+        const i = m.i(x, y);
+        if (!m.seen[i]) continue;
+        const t = m.type[i];
+        ctx.fillStyle = t === 'stairs' ? '#ffd84a' : !m.passable(x, y) ? '#5a5060' : t === 'doorClosed' || t === 'doorOpen' ? '#a06a30' : m.vis[i] ? '#9a9090' : '#5c5658';
+        if (!m.passable(x, y) && t !== 'doorClosed') {
+          // only draw walls that touch known floor
+          ctx.fillStyle = '#3a3340';
+        }
+        ctx.fillRect((x - x0) * s, (y - y0) * s, s, s);
+      }
+    for (const l of g.loot) if (inWin(l.x, l.y) && m.seen[m.i(l.x, l.y)]) {
+      ctx.fillStyle = l.kind === 'chest' ? '#c9822a' : l.kind === 'health' ? '#e33' : l.kind === 'gold' ? '#fd4' : '#7cf';
+      ctx.fillRect((l.x - x0) * s + s * 0.2, (l.y - y0) * s + s * 0.2, s * 0.6, s * 0.6);
+    }
+    const inset = s >= 4 ? 1 : 0;
+    for (const a of g.mobs) if (a.alive && inWin(a.x, a.y) && g.visible(a.x, a.y)) {
+      ctx.fillStyle = a.faction === 'monster' ? '#ff4040' : '#5f5';
+      ctx.fillRect((a.x - x0) * s + inset, (a.y - y0) * s + inset, s - 2 * inset, s - 2 * inset);
+    }
+    ctx.fillStyle = '#fff';
+    ctx.fillRect((g.player.x - x0) * s, (g.player.y - y0) * s, s, s);
+  }
+
+  // The minimap (ours; the original's CqMiniMapPanel was a window of the
+  // level around you too): a square window centred on you, kept inside the
+  // level. Tap it for the whole map.
+  minimap() {
+    const g = this.game;
+    const btn = h('button', { class: 'minimap', 'aria-label': 'Map', onclick: () => this.showMap() });
+    if (!g || !g.map || !g.player) return btn;
+    const m = g.map;
+    const big = window.matchMedia && window.matchMedia('(min-width: 700px) and (min-height: 700px)').matches;
+    const px = big ? 156 : 100;
+    const tile = big ? 5 : 4;
+    const n = Math.floor(px / tile);
+    const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+    const c = document.createElement('canvas');
+    c.width = c.height = Math.round(n * tile * dpr);
+    const clampWin = (p, size) => (size <= n ? Math.floor((size - n) / 2) : Math.max(0, Math.min(size - n, p - Math.floor(n / 2))));
+    const x0 = clampWin(g.player.x, m.w), y0 = clampWin(g.player.y, m.h);
+    this.drawMapArea(c.getContext('2d'), x0, y0, n, n, tile * dpr);
+    btn.append(c);
+    return btn;
+  }
+
   showMap() {
     const g = this.game;
     const m = g.map;
@@ -2520,31 +2577,7 @@ export class UI {
     c.height = m.h * s;
     c.style.width = '100%';
     c.style.imageRendering = 'pixelated';
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, c.width, c.height);
-    for (let y = 0; y < m.h; y++)
-      for (let x = 0; x < m.w; x++) {
-        const i = m.i(x, y);
-        if (!m.seen[i]) continue;
-        const t = m.type[i];
-        ctx.fillStyle = t === 'stairs' ? '#ffd84a' : !m.passable(x, y) ? '#5a5060' : t === 'doorClosed' || t === 'doorOpen' ? '#a06a30' : m.vis[i] ? '#9a9090' : '#5c5658';
-        if (!m.passable(x, y) && t !== 'doorClosed') {
-          // only draw walls that touch known floor
-          ctx.fillStyle = '#3a3340';
-        }
-        ctx.fillRect(x * s, y * s, s, s);
-      }
-    for (const l of g.loot) if (m.seen[m.i(l.x, l.y)]) {
-      ctx.fillStyle = l.kind === 'chest' ? '#c9822a' : l.kind === 'health' ? '#e33' : l.kind === 'gold' ? '#fd4' : '#7cf';
-      ctx.fillRect(l.x * s + s * 0.2, l.y * s + s * 0.2, s * 0.6, s * 0.6);
-    }
-    for (const a of g.mobs) if (a.alive && g.visible(a.x, a.y)) {
-      ctx.fillStyle = a.faction === 'monster' ? '#ff4040' : '#5f5';
-      ctx.fillRect(a.x * s + 1, a.y * s + 1, s - 2, s - 2);
-    }
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(g.player.x * s, g.player.y * s, s, s);
+    this.drawMapArea(c.getContext('2d'), 0, 0, m.w, m.h, s);
     const box = h('div', { class: 'panel' }, h('h3', {}, g.levelTitle()), c, h('button', { onclick: () => this.closeOverlay() }, 'Close'));
     this.openOverlay(box);
   }
