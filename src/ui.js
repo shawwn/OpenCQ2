@@ -1199,9 +1199,11 @@ export class UI {
     return out;
   }
 
+  // a stat's name: the original's own string when it has one (lower case,
+  // as "attack" or "dodge chance"), else its id in words the same way
   statName(k) {
     const s = this.db.strings.get(k);
-    return s || prettify(k);
+    return s || prettify(k).toLowerCase();
   }
 
   showItemPrompt() {

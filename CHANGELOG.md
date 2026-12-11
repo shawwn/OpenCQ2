@@ -4,6 +4,8 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **Stat names read as words:** names like "Unarmeddamage" now read "unarmed damage" everywhere (also bow damage, dog damage, pistol damage, spell damage, leech damage, wrath power, detect danger, uppercut knockback), in lower case like the game's other stat names.
+
 - **Animations checked against the original (every timed effect in its game code):**
   - **Deaths:** Asterion, Xiatol and the final boss now die slowly as in the original (2.22 seconds, spinning at under half speed, with a burst of blood), and so does your hero's last death. The game over screen now opens at 1.7 seconds, when the HUD goes and the losing sting plays (it came at 0.6), and monsters in sight may take one more step while it shows. The final boss's tentacles and eyes fade out instead of spinning away.
   - **The Ankh:** your death spin plays where you fell, the Ankh flashes a second later, and a second after that you're back at the level's start, as in the original (before, you reappeared and the Ankh flashed at the same instant). Coming back by Ankh or Continue no longer wipes your map: as in the original, you keep what you'd explored.
