@@ -3819,6 +3819,8 @@ export class Game {
       // CqCharacterTalent.applyTalentBuff's side effects
       if (b === 'sneak_damage') this.showWeaponDamage(p);
       if (b === 'consecrate') this.consecrateWeapon(p, v);
+      // (applyStatUpgrade) the dog you have now gets the extra health at once
+      if (b === 'dogLife' && this.dog) this.dog.lifeBuff = p.talentBuffs.dogLife;
     }
     // CqCharacterTalent: the skill comes with the first rank only
     if (t.NewSkill && p.talents[t.Talent] === 1) {

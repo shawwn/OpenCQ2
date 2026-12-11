@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **Audit fix:** learning the Ranger talent that toughens your dog now gives the dog you have its extra health at once, as in the original (before, it waited until the dog came back from death). Checked and matching: the dog's link, Flurry, the Dark Rosary, Teleport Away, speed.
 - **Audit fixes:** becoming the Carapace now changes your hero's look to the carapace (and keeps it after a reload) as in the original; a Classicist who dispels themself loses the mana pool, as in the original. Checked and matching: Transmute, the Bow's hit bonus, experience and the spells it charges, Dispel, Intimidate.
 - **Audit fixes:** Righteous and Wrathsong are magical effects as in the original, so an enemy's Dispel can end them; Wrathsong shows its icon among your effects and floats your new damage after each kill. Checked and matching: morale for clearing levels, Tinkerer, health orbs from knockouts, the Dark Rosary's block on healing, Howl, Consecrate.
 - **No accidental purchases:** when the merchant's screen or a found item's screen pops up as you walk, its buy, equip, sell, use and slot buttons are greyed out for 0.7 seconds, so taps meant for the arrows can't spend gold or swap gear. Leave works at once.

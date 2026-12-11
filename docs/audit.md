@@ -31,7 +31,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [ ] criticalHit (6 uses)
 - [x] damage (23 uses): fixed: Wrathsong's effect is magical (Dispel can end it), shows its icon, and floats your new damage after each kill; attacks, Consecrate, Tinkerer and enchanting match
 - [ ] damageMultiplier (1 uses)
-- [ ] darkRosary (3 uses)
+- [x] darkRosary (3 uses): matches (equip, unequip, shatter)
 - [ ] daze (17 uses)
 - [ ] daze_reduce (1 uses)
 - [ ] defense (43 uses)
@@ -42,8 +42,8 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [ ] dog_resurrect_speed (1 uses)
 - [ ] dogDamage (3 uses)
 - [ ] dogDistract (2 uses)
-- [ ] dogLife (4 uses)
-- [ ] dogLink (3 uses)
+- [x] dogLife (4 uses): fixed: learning the talent now gives a living dog its extra health at once, as the original; the rest matches
+- [x] dogLink (3 uses): matches (shared orbs, the dog's orbs count as yours, coming back to you)
 - [ ] earn_rent (3 uses)
 - [ ] effect_duration (1 uses)
 - [ ] energize (1 uses)
@@ -56,7 +56,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [ ] fire (9 uses)
 - [x] flight (15 uses): flight audit
 - [ ] flurry (2 uses)
-- [ ] flurry_effect (3 uses)
+- [x] flurry_effect (3 uses): matches
 - [ ] freecast (1 uses)
 - [ ] freeze_time (6 uses)
 - [ ] frenzyResist (3 uses)
@@ -123,7 +123,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [x] sneak_damage (10 uses): Thief stealth audit
 - [x] sneak_daze (1 uses): Thief stealth audit
 - [x] sneakWeapon (15 uses): Thief stealth audit
-- [ ] speed (51 uses)
+- [x] speed (51 uses): matches at the sites that matter (effective speed, slows, Order Pet, the dog's retreat, mirror clones, the Dire Wolf achievement, Chicken, Windrunner)
 - [ ] spellDamage (0 uses)
 - [ ] spellReflect (3 uses)
 - [ ] spellResist (22 uses)
@@ -192,7 +192,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [ ] strikeAdjacent
 - [ ] summon
 - [ ] sweep
-- [ ] teleport_away
+- [x] teleport_away: matches
 - [ ] tome
 - [ ] uppercut
 - [ ] wrath_of_god
