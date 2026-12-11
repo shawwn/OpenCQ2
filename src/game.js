@@ -910,8 +910,9 @@ export class Game {
     const big = opts.big != null ? opts.big : !!(opts.crit || opts.sneak || opts.spell || opts.self);
     this.events.push({ type: 'text', x: a.x, y: a.y, text: (opts.crit ? 'crit ' : '') + dmg, color, dmg: big ? 'big' : 'small' });
   }
-  float(a, text, color = '#fff') {
-    if (a.isPlayer || this.visible(a.x, a.y)) this.events.push({ type: 'text', x: a.x, y: a.y, text, color });
+  // now: shown at once rather than waiting its turn over that spot
+  float(a, text, color = '#fff', now = false) {
+    if (a.isPlayer || this.visible(a.x, a.y)) this.events.push({ type: 'text', x: a.x, y: a.y, text, color, ...(now && { now: true }) });
   }
 
   // CqActor.showBuff: a stat change, in the original's words and colours
@@ -1000,7 +1001,7 @@ export class Game {
       // GameState.playerActInPlace: you stand still, so where you're heading is here
       p.lastTile = [p.x, p.y];
       this.breakWindrunner(p);
-      this.float(p, this.db.str('POPUP_WAIT', 'Skip Turn'), '#c2881d');
+      this.float(p, this.db.str('POPUP_WAIT', 'Skip Turn'), '#c2881d', true);
       // GameState.playerActInPlace: the two ticks by turns
       this.events.push({ type: 'sfx', name: this.waitTick ? 'movement_tick2' : 'movement_tick1' });
       this.waitTick = !this.waitTick;
@@ -2327,7 +2328,7 @@ export class Game {
     if (missed) {
       this.blockSparks(att, def);
       this.events.push({ type: dmg === 0 && !def.has('invincible') ? 'miss' : 'block', a: att, d: def });
-      this.float(def, dmg === 0 && !def.has('invincible') ? this.db.str('POPUP_MISSED', 'Missed') : this.db.str('POPUP_BLOCKED', 'Blocked'), '#bbb');
+      this.float(def, dmg === 0 && !def.has('invincible') ? this.db.str('POPUP_MISSED', 'Missed') : this.db.str('POPUP_BLOCKED', 'Blocked'), '#bbb', true);
       return false;
     }
     return true;

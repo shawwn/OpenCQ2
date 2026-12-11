@@ -2573,7 +2573,7 @@ export class UI {
         setTimeout(() => this.game === g && this.updateHud(), e.t * 1000 + 20);
       }
       else if (e.type === 'spellBurst') this.renderer.spellBurst(e.x, e.y, e.s);
-      else if (e.type === 'text') this.renderer.addFloat(e.x, e.y, e.text, e.color, e.dmg);
+      else if (e.type === 'text') this.renderer.addFloat(e.x, e.y, e.text, e.color, e.dmg, e.now);
       else if (e.type === 'hit') {
         // CqActor.attackOther: a blow that lands tints the victim red and
         // knocks it back a step's breadth from the attacker (runDodge)

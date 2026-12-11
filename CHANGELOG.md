@@ -5,6 +5,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 ## 11 December 2026
 
 - **Popups over a character no longer cover each other:** as in the original, they take turns over each spot, each rising and fading before the next appears ("Level Up!", then a consecrated weapon's new damage, for example). They move as the original's too, and clear when you take the stairs.
+- **"Skip Turn" and "Missed" keep pace with the fighting again:** they appear the moment you wait or a blow misses, as damage numbers do, instead of lining up behind the popups before them. The original does this for "Skip Turn"; the "Missed" and "Blocked" over a melee miss are our own addition, so they follow the blows they belong to.
 - **The Hero window has a Close button at the top** as well as the bottom, on all three tabs.
 
 ## 10 December 2026 (evening)

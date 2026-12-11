@@ -231,13 +231,20 @@ export class Renderer {
     return [Math.floor((sx - this.cssW / 2) / T + this.cam.x + 0.5), Math.floor((sy - this.cssH / 2) / T + this.cam.y + 0.5)];
   }
 
-  addFloat(x, y, text, color, dmg) {
+  addFloat(x, y, text, color, dmg, now) {
     if (dmg) {
       // as CqFloatText.InitDamageTween, in tiles of 16 original pixels
       const big = dmg === 'big';
       if (this.floats.length > 40) this.floats.shift();
       this.floats.push({ x, y, text, color, t: 0, dmg, dur: big ? 2 : 1.5, size: (big ? 18 : 10) / 16,
         y0: 0.25 - 3 / 16 - (big ? 7 : 5) / 16, rise: (big ? 18 : 10) / 16, drift: big ? 0 : (4 / 16) * (2 * Math.random() - 1) });
+      return;
+    }
+    // showEffectText's 'now': straight up, alongside whatever is there, and
+    // holding up nothing behind it (the original's Skip Turn; our melee misses)
+    if (now) {
+      if (this.floats.length > 40) this.floats.shift();
+      this.floats.push({ x, y, text, color, t: 0, now: true });
       return;
     }
     // GameUI.showEffectText: one popup at a time over a spot; the next waits
@@ -250,7 +257,7 @@ export class Renderer {
   startFloats() {
     for (let i = 0; i < this.floatQueue.length; i++) {
       const f = this.floatQueue[i];
-      if (this.floats.some((o) => !o.dmg && o.x === f.x && o.y === f.y)) continue;
+      if (this.floats.some((o) => !o.dmg && !o.now && o.x === f.x && o.y === f.y)) continue;
       this.floats.push(f);
       this.floatQueue.splice(i--, 1);
     }
