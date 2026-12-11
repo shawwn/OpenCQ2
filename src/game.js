@@ -919,6 +919,12 @@ export class Game {
 
   // CqActor.showWeaponDamage: the player's damage range after a change
   showWeaponDamage(a = this.player) {
+    const [lo, hi] = this.weaponDamageRange(a);
+    this.float(a, `${lo} - ${hi} ${this.db.str('damage', 'damage')}`, '#ed7922');
+  }
+
+  // Your melee damage range with what you wear now (CqActor.showWeaponDamage)
+  weaponDamageRange(a = this.player) {
     let lo = 0, hi = 0;
     for (const sl of EQUIP_SLOTS) {
       const it = a.equip && a.equip[sl];
@@ -949,7 +955,7 @@ export class Game {
       lo = Math.floor(lo * m);
       hi = Math.floor(hi * m);
     }
-    this.float(a, `${lo} - ${hi} ${this.db.str('damage', 'damage')}`, '#ed7922');
+    return [lo, hi];
   }
 
   // The found-item dialog's Equip: each stat that changes (CqMobileItemDialog.equipItem)

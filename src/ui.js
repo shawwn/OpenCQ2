@@ -865,6 +865,103 @@ export class UI {
     return '';
   }
 
+  // What wearing a piece of gear would do for you, in numbers: it's put on
+  // for a moment, every figure is read, and it comes off again. Attack and
+  // defense are measured against the monsters on this level. Each line is
+  // [text, better?] (null when it's neither).
+  swapEffectLines(it) {
+    const g = this.game;
+    const p = g && g.player;
+    if (!p || !it || it.kind !== 'equip' || !it.slot) return [];
+    const read = () => {
+      const [lo, hi] = g.weaponDamageRange(p);
+      const o = { lo, hi, hp: p.totalMaxHp, crit: p.buff('criticalHit') };
+      for (const k of ['stealth', 'attack', 'defense', 'speed', 'spellResist', 'intelligence', 'faith']) o[k] = p.stat(k);
+      o.other = {};
+      return o;
+    };
+    const keys = new Set([...Object.keys(it.buffs || {}), ...Object.keys((p.equip[it.slot] || {}).buffs || {})]);
+    const before = read();
+    for (const k of keys) before.other[k] = p.buff(k);
+    const old = p.equip[it.slot];
+    p.equip[it.slot] = it;
+    let after;
+    try {
+      after = read();
+      for (const k of keys) after.other[k] = p.buff(k);
+    } finally {
+      p.equip[it.slot] = old;
+    }
+    const out = [];
+    const pc = (x) => `${Math.round(x)}%`;
+    const foes = g.mobs.filter((m) => m.alive && m.kind === 'mob' && m.faction === 'monster' && !m.isMerchant && m.behaviour !== 'Trap' && m.behaviour !== 'Tentacle' && m.attack > 0);
+    const median = (xs) => {
+      if (!xs.length) return null;
+      const v = xs.slice().sort((a, b) => a - b);
+      return v[Math.floor(v.length / 2)];
+    };
+    const D = median(foes.map((m) => m.stat('defense')));
+    const A = median(foes.map((m) => m.stat('attack')));
+    if (before.lo !== after.lo || before.hi !== after.hi)
+      out.push([`Damage ${before.lo}-${before.hi} → ${after.lo}-${after.hi}`, after.lo + after.hi > before.lo + before.hi]);
+    if (before.hp !== after.hp) out.push([`Max health ${before.hp} → ${after.hp}`, after.hp > before.hp]);
+    if (before.attack !== after.attack || before.crit !== after.crit) {
+      if (D != null) {
+        const h0 = hitChanceUi(before.attack, D), h1 = hitChanceUi(after.attack, D);
+        const c0 = Math.max(0, critChance(before.attack, D) + before.crit), c1 = Math.max(0, critChance(after.attack, D) + after.crit);
+        out.push([`Attack ${before.attack} → ${after.attack}: against this level's monsters (defense ${D}) you hit ${pc(h0)} → ${pc(h1)} of the time and crit ${pc(c0)} → ${pc(c1)}`, h1 + c1 > h0 + c0]);
+      } else out.push([`Attack ${before.attack} → ${after.attack}`, after.attack > before.attack]);
+    }
+    if (before.defense !== after.defense) {
+      if (A != null) {
+        const h0 = hitChanceUi(A, before.defense), h1 = hitChanceUi(A, after.defense);
+        out.push([`Defense ${before.defense} → ${after.defense}: this level's monsters (attack ${A}) hit you ${pc(h0)} → ${pc(h1)} of the time`, h1 < h0]);
+      } else out.push([`Defense ${before.defense} → ${after.defense}`, after.defense > before.defense]);
+    }
+    if (before.stealth !== after.stealth) {
+      // CqMob.updateAwareness: each turn an unaware monster can see you
+      // (with stealth above 0, one that hasn't begun to suspect you, at
+      // awareness -1, must succeed twice in the turn: the chance squared)
+      const n = (s) => 100 * Math.pow(0.78, s + 1);
+      const n0 = (s) => (s > 0 ? 100 * Math.pow(0.78, 2 * (s + 1)) : n(s));
+      const far = (s) => Math.max(1, 9 - s);
+      out.push([`Stealth ${before.stealth} → ${after.stealth}: an unaware monster that can see you notices you on ${pc(n(before.stealth))} → ${pc(n(after.stealth))} of its turns (${pc(n0(before.stealth))} → ${pc(n0(after.stealth))} before it suspects anything), half as often from ${far(before.stealth)} → ${far(after.stealth)} tiles away or more`, after.stealth > before.stealth]);
+    }
+    if (before.speed !== after.speed) {
+      const t = (v) => (10 * effectiveSpeed(v) / effectiveSpeed(10)).toFixed(1).replace(/\.0$/, '');
+      out.push([`Speed ${before.speed} → ${after.speed}: you get ${t(before.speed)} → ${t(after.speed)} turns for every 10 a speed 10 monster gets`, after.speed > before.speed]);
+    }
+    if (before.spellResist !== after.spellResist)
+      out.push([`Spell resist ${before.spellResist} → ${after.spellResist}: you shrug off enemy spells ${pc(Math.max(0, resistChance(before.spellResist)))} → ${pc(Math.max(0, resistChance(after.spellResist)))} of the time`, after.spellResist > before.spellResist]);
+    const rate = (v) => pc(100 * Math.pow(1.15, v - 10));
+    if (before.intelligence !== after.intelligence) out.push([`Intelligence ${before.intelligence} → ${after.intelligence}: Magic skills charge at ${rate(before.intelligence)} → ${rate(after.intelligence)} of the normal rate`, after.intelligence > before.intelligence]);
+    if (before.faith !== after.faith) out.push([`Faith ${before.faith} → ${after.faith}: Holy skills charge at ${rate(before.faith)} → ${rate(after.faith)} of the normal rate`, after.faith > before.faith]);
+    // everything else: the total, and what the stat does (descriptions.txt)
+    const done = new Set(['stealth', 'attack', 'defense', 'speed', 'spellResist', 'intelligence', 'faith', 'life', 'lifeBoost', 'damage', 'minDamage', 'criticalHit', 'sneakWeapon', 'heavyWeapon']);
+    for (const k of keys) {
+      if (done.has(k)) continue;
+      const b0 = before.other[k] || 0, b1 = after.other[k] || 0;
+      if (b0 === b1) continue;
+      const desc = isFlagStat(k) ? '' : this.db.descriptions.get(k) || '';
+      const name = isFlagStat(k) ? (this.db.descriptions.get(k) || this.statName(k)) : `${this.statName(k)} ${b0}${isPercentStat(k) ? '%' : ''} → ${b1}${isPercentStat(k) ? '%' : ''}`;
+      out.push([(isFlagStat(k) ? (b1 > b0 ? 'Gain: ' : 'Lose: ') : '') + name + (desc ? `: ${desc}` : ''), b1 > b0]);
+    }
+    // light and heavy weapons
+    for (const [k, gain, lose] of [['sneakWeapon', 'Light weapon: sneak attacks deal 2.5× damage instead of 1.5×', 'No longer a light weapon: sneak attacks deal 1.5× damage'], ['heavyWeapon', 'Heavy weapon: critical hits deal 2× damage instead of 1.5×', 'No longer a heavy weapon: critical hits deal 1.5× damage']]) {
+      const b0 = before.other[k] || 0, b1 = after.other[k] || 0;
+      if (b0 !== b1) out.push([b1 > b0 ? gain : lose, b1 > b0]);
+    }
+    return out;
+  }
+
+  // the swap lines as a block for a card
+  swapEffectBlock(it) {
+    const lines = this.swapEffectLines(it);
+    if (!lines.length) return h('div', { class: 'swapfx' }, h('div', { class: 'swaphead' }, 'If you equip it: no change to your numbers'));
+    return h('div', { class: 'swapfx' }, h('div', { class: 'swaphead' }, 'If you equip it:'),
+      ...lines.map(([t, up]) => h('div', { class: 'swapline ' + (up === true ? 'up' : up === false ? 'down' : '') }, t)));
+  }
+
   itemCard(it, compare, worn, explain = false) {
     const lines = [];
     if (it.kind === 'equip') {
@@ -1011,6 +1108,7 @@ export class UI {
     if (it.kind === 'equip') {
       const old = p.equip[it.slot];
       if (old) put(box, this.itemCard(old, 'worn'));
+      put(box, this.swapEffectBlock(it));
       put(box, h('div', { class: 'row' },
         h('button', { class: 'big guard', onclick: () => { g.resolveItem('take'); done(); } }, p.equip[it.slot] ? `Equip (sell old for ${g.monetaryValue(p.equip[it.slot])}g)` : 'Equip'),
         h('button', { onclick: () => { g.prompt = null; done(); } }, 'Leave'),
@@ -1146,8 +1244,9 @@ export class UI {
           const worn = it.kind === 'equip' ? p.equip[it.slot] : null;
           return h('div', { class: 'shoprow' },
             h('div', { class: 'shopitem' },
-              this.itemCard(it, null, worn),
-              it.kind === 'equip' ? (worn ? h('div', { class: 'worn' }, h('div', { class: 'wornlabel' }, 'Currently equipped'), this.itemCard(worn)) : h('div', { class: 'wornlabel' }, 'Nothing equipped in this slot')) : null),
+              this.itemCard(it),
+              it.kind === 'equip' ? (worn ? h('div', { class: 'worn' }, h('div', { class: 'wornlabel' }, 'Currently equipped'), this.itemCard(worn)) : h('div', { class: 'wornlabel' }, 'Nothing equipped in this slot')) : null,
+              it.kind === 'equip' && usable ? this.swapEffectBlock(it) : null),
             h('button', { class: 'guard', disabled: !usable || (!steal && p.gold < g.priceOf(it)) ? true : null, style: usable ? null : 'color:#e34e4e', onclick: () => { g.buy(mer, k); this.closeOverlay(); this.updateHud(); if (g.prompt && g.prompt.type === 'item') this.showItemPrompt(); else if (mer.isMerchant) this.showShop(mer); else g.prompt = null; } }, steal ? this.db.str('UI_STEAL', 'Steal!') : `${g.priceOf(it)}g`));
         }),
         mer.stock.length ? null : h('p', {}, 'Sold out.'),

@@ -32,6 +32,8 @@ Where the original's mobile and desktop builds differ (Configuration.shouldUseMo
 
 - Pop-up screens met while walking (merchant, found item) grey out their buy and take buttons for 0.7 s (guardTaps): ours, against taps meant for the arrows.
 
+- "If you equip it" on the found-gear screen and in the shop (swapEffectLines) is ours: the original showed the item's stats only. The figures come from the game's own formulas (updateAwareness, the hit, crit and resist tables, effective speed, skill charge rates), measured against the monsters on the current level.
+
 ## Original bugs we fixed on purpose
 - Packless monsters as one pack: in CqMob's alarm, every monster outside a pack has pack ID -1, so on Hard a packless monster that spots you rolls to alert every other packless monster (and every merchant, which are monsters with ID -1 too) at 70% each, wherever they are. Ours replaces this with a rule of our own (Shawn's call): on Hard a packless monster's alarm reaches each monster within 6 tiles of it at 70% (the original's Hard pack chance), and cascades on from each one it alerts, the last seen news 3 turns staler per step. Merchants and allies aren't told; a boss not yet seen isn't either. Easy and Normal are as the original: packless monsters alert no one.
 - The dog's tick count (CqLevel.tick): with the Ranger's dog along, once the dog or any monster takes its turn in a world tick, the original recounts the actors as mobs.length + 1 instead of + 2, so the last monster in the level's list sits out the rest of that tick and gets roughly half its turns. We fixed it: every monster gets every tick, dog or no dog.
