@@ -4,6 +4,8 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **Audit 6 of 10 (difficulty and Tower rules):** everything matched but one detail, Ghost Run's chest XP in the Tower, which could be one point off; fixed.
+
 - **Your dog and other allies arrive as in the original:** on a random free tile within two steps of you when a level starts (further out only if none is free), not always the nearest one in view; in the Labyrinth never beside a door.
 - **Audits 3 to 5 finished** (every number in our ported functions, every tile check, every random range): beyond the fixes above, everything matched, including every random range, the forcefields of the Palace (walkable, blocking sight), falling when flight ends over open air, and the level generators.
 

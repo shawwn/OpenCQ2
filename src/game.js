@@ -1417,8 +1417,9 @@ export class Game {
         const r = this.plotRow;
         const lv = Math.round(1 + ((r.Level - 1) * 6) / 19);
         xp = Math.round(20 * Math.pow(1.9 - 0.05 * lv, lv - 1));
-        xp *= r.EnemyCount / 15;
-        xp *= Math.pow(3, r.Tier || 0);
+        // (an int there: each step drops the fraction)
+        xp = Math.trunc(xp * (r.EnemyCount / 15));
+        xp = Math.trunc(xp * Math.pow(3, r.Tier || 0));
       } else {
         const n = this.levelIndex + 1;
         xp = Math.round((30 - 5 * this.chapter) * Math.pow(1.9 - 0.05 * n, n - 1));
