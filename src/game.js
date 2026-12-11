@@ -1431,11 +1431,11 @@ export class Game {
       const x = a.x - 2 + Math.floor(R.next() * 5);
       const y = a.y - 2 + Math.floor(R.next() * 5);
       if (!m.inb(x, y) || x === a.x || y === a.y) continue;
-      if (!m.passable(x, y) || this.lootAt(x, y) || this.actorAt(x, y)) continue;
+      if (!m.standable(x, y) || this.lootAt(x, y) || this.actorAt(x, y)) continue;
       if (Math.abs(x - a.x) > 1 || Math.abs(y - a.y) > 1) {
         const mx1 = Math.floor(0.5 * (x + a.x)), my1 = Math.floor(0.5 * (y + a.y));
         const mx2 = Math.ceil(0.5 * (x + a.x)), my2 = Math.ceil(0.5 * (y + a.y));
-        if (!m.passable(mx1, my1) || !m.passable(mx2, my2)) continue;
+        if (!m.standable(mx1, my1) || !m.standable(mx2, my2)) continue;
       }
       return [x, y];
     }
@@ -1505,7 +1505,7 @@ export class Game {
   // fewest steps away. We keep loot off the stairs.
   mobDropSpot(x, y) {
     const m = this.map;
-    const free = (i, j) => m.inb(i, j) && m.passable(i, j) && !this.lootAt(i, j) && m.get(i, j) !== 'stairs';
+    const free = (i, j) => m.inb(i, j) && m.standable(i, j) && !this.lootAt(i, j) && m.get(i, j) !== 'stairs';
     if (free(x, y)) return [x, y];
     for (let r = 0; r < 48; r++) {
       let best = null, bd = 200;
@@ -1536,7 +1536,7 @@ export class Game {
         for (let dx = -r; dx <= r; dx++) {
           if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
           const nx = x + dx, ny = y + dy;
-          if (this.map.passable(nx, ny) && !this.lootAt(nx, ny) && this.map.get(nx, ny) !== 'stairs') return [nx, ny];
+          if (this.map.standable(nx, ny) && !this.lootAt(nx, ny) && this.map.get(nx, ny) !== 'stairs') return [nx, ny];
         }
     return null;
   }

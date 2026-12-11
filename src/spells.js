@@ -1032,9 +1032,14 @@ export function installSpells(Game) {
     if (!it) return;
     // CqMob.dropItem: knocked loose from the living, it lands nearby; from the
     // dead, on the nearest free spot
+    // (CqMob.getDropTile), and either way it flies out of the monster for
+    // 0.6 s, easing out (tweenDroppedLoot)
     const at = t.alive && t.hp + t.buff('life') > 0 ? this.bloodDropTile(t) : null;
-    if (at) this.loot.push({ x: at[0], y: at[1], kind: 'item', item: it });
-    else this.dropLoot({ x: t.x, y: t.y, kind: 'item', item: it }, true);
+    if (at) {
+      const l = { x: at[0], y: at[1], kind: 'item', item: it };
+      this.loot.push(l);
+      this.events.push({ type: 'lootFly', l, from: [t.x, t.y], dur: 0.6 });
+    } else this.dropLoot({ x: t.x, y: t.y, kind: 'item', item: it }, 'mob');
   };
 
 
@@ -1356,11 +1361,11 @@ export function installSpells(Game) {
     let best = null, score = 0, ties = 0;
     for (let x = t.x - 2; x <= t.x + 2; x++)
       for (let y = t.y - 2; y <= t.y + 2; y++) {
-        if (!this.map.inb(x, y) || !this.map.passable(x, y) || this.lootAt(x, y)) continue;
+        if (!this.map.inb(x, y) || !this.map.standable(x, y) || this.lootAt(x, y)) continue;
         if (Math.abs(x - t.x) > 1 || Math.abs(y - t.y) > 1) {
           const ax = Math.floor(0.5 * (x + t.x)), ay = Math.floor(0.5 * (y + t.y));
           const bx = Math.ceil(0.5 * (x + t.x)), by = Math.ceil(0.5 * (y + t.y));
-          if (!this.map.passable(ax, ay) || !this.map.passable(bx, by)) continue;
+          if (!this.map.standable(ax, ay) || !this.map.standable(bx, by)) continue;
         }
         const d = vx * (x - t.x) + vy * (y - t.y);
         const s = 1 + (d >= 0 ? 2 : 0) + (this.actorAt(x, y) ? 0 : 1);
