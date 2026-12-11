@@ -1493,10 +1493,13 @@ export function installSpells(Game) {
       if (a.isPlayer) this.ach('ACH_MISC_ANTIVENOM');
       return null;
     }
+    // CqActor.addTimer: a merchant can't be charmed, only calmed, and
+    // charming one also forgives most of your quarrels with merchants
     if (a.isMerchant && buffs.charm && !buffs.permanentAlly) {
       delete buffs.charm;
       buffs.calm_enemy = 1;
       this.makeCalm(a);
+      if (this.merchantsAngered >= 2) this.merchantsAngered = 1;
     }
     let ticks = t.ticks;
     let changedHp = false;
@@ -1523,6 +1526,7 @@ export function installSpells(Game) {
           if (a.kind === 'mob') this.forceDropItem(a, false);
           a.faction = 'player';
           if (!buffs.enslave && !buffs.permanentAlly) this.float(a, this.db.str('POPUP_CHARM', 'Charm'), '#ff8040');
+          this.metaGainAlly();
           break;
         case 'fear':
           this.float(a, this.db.str('POPUP_FEAR', 'Fear'), '#008080');

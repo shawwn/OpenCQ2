@@ -361,7 +361,10 @@ export function installRespawn(Game) {
     p.alive = true;
     p.hp = p.maxHp;
     for (const t of p.timers.splice(0)) this.applyTimerEffect(p, t, true);
-    for (const s of p.spells) if (s) s.points = s.required;
+    // CqPlayer.rechargeSpells: everything refills, but Enslave stays empty
+    // while you already have a slave
+    const slave = this.mobs.some((m) => m.alive && m.buff('enslave') > 0);
+    for (const s of p.spells) if (s) s.points = s.id === 'ENSLAVE' && slave ? 0 : s.required;
     if (p.buff('classicist') > 0) {
       p.mana = p.manaMax = 10000;
       this.refreshMana(p);

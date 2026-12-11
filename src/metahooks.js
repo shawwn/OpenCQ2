@@ -140,8 +140,15 @@ export function installMetaHooks(Game) {
     if (p.classId === 'FIGHTER' && p.stat('attack') >= 20) this.ach('ACH_FIGHTER_ATTACK20');
     if (p.classId === 'THIEF' && p.stat('speed') >= 20) this.ach('ACH_THIEF_SPEED20');
     if (p.classId === 'RANGER' && p.stat('stealth') >= 5) this.ach('ACH_RANGER_STEALTH5');
-    // CqPlayer.onGainAlly: five allies at once
-    if (p.classId === 'WIZARD' && this.mobs.filter((m) => m.alive && m.faction === 'player').length >= 5) this.ach('ACH_WIZARD_ALLIES');
+  };
+
+  // CqPlayer.onGainAlly, called when a charm takes hold (CqActor.addTimer's
+  // charm case): five allies at once. Only then, as the original: summons
+  // alone don't earn it.
+  P.metaGainAlly = function () {
+    const p = this.player;
+    if (!p || !this.meta || p.classId !== 'WIZARD') return;
+    if (this.mobs.filter((m) => m !== p && m.alive && m.faction === 'player').length >= 5) this.ach('ACH_WIZARD_ALLIES');
   };
 
   // CqActor.addTimer, for the hero: two Rage potions at once, four good effects at once

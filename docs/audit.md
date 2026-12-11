@@ -1,0 +1,220 @@
+# Mechanics audit
+
+Every mechanic the original has, to compare one at a time against ours: each stat in CqStat (with how many places the original reads it), each effect in CqActor.applyEffect, each monster behaviour, and each tile flag. Picks are made at random from the unchecked ones. For each: find every use in the original, find ours, compare, fix or document.
+
+Status: `[x]` checked (what was found), `[ ]` not yet.
+
+## Stats (CqStat)
+
+- [ ] antiSpellResist (2 uses)
+- [ ] antivenom (2 uses)
+- [ ] attack (46 uses)
+- [ ] autoCharge (1 uses)
+- [x] autocharm (1 uses): matches; ours won't charm you when you hurt yourself (the original could)
+- [ ] berserk_speed (1 uses)
+- [ ] bleed (12 uses)
+- [ ] bleedStrike (1 uses)
+- [ ] blind (14 uses)
+- [ ] block_sparks (2 uses)
+- [ ] blockAutoHealing (3 uses)
+- [ ] bow_hit_bonus (1 uses)
+- [ ] bow_speed (1 uses)
+- [ ] bowDamage (1 uses)
+- [x] calm_enemy (4 uses): Thief stealth audit
+- [ ] carapace (6 uses)
+- [x] charm (23 uses): fixed: charming a merchant now also forgives quarrels (merchantsAngered 2+ to 1); summons, wisps, recruits, mirrors, vials, the necklace, expiry and breaking all match; map dot colours are ours (UI)
+- [ ] charm_protect (3 uses)
+- [ ] chicken (3 uses)
+- [ ] classicist (15 uses)
+- [ ] combine_chance (1 uses)
+- [ ] consecrate (12 uses)
+- [ ] criticalHit (6 uses)
+- [ ] damage (23 uses)
+- [ ] damageMultiplier (1 uses)
+- [ ] darkRosary (3 uses)
+- [ ] daze (17 uses)
+- [ ] daze_reduce (1 uses)
+- [ ] defense (43 uses)
+- [ ] detectDanger (7 uses)
+- [ ] discount (2 uses)
+- [ ] dodge_reflex (1 uses)
+- [ ] dog_defense (1 uses)
+- [ ] dog_resurrect_speed (1 uses)
+- [ ] dogDamage (3 uses)
+- [ ] dogDistract (2 uses)
+- [ ] dogLife (4 uses)
+- [ ] dogLink (3 uses)
+- [ ] earn_rent (3 uses)
+- [ ] effect_duration (1 uses)
+- [ ] energize (1 uses)
+- [ ] enrage (1 uses)
+- [x] enslave (7 uses): fixed: Enslave stayed charged on revival with a slave; the five allies achievement now checks only when a charm takes hold
+- [ ] faith (29 uses)
+- [ ] faith_thorns (2 uses)
+- [ ] fatality (1 uses)
+- [ ] fear (16 uses)
+- [ ] fire (9 uses)
+- [x] flight (15 uses): flight audit
+- [ ] flurry (2 uses)
+- [ ] flurry_effect (3 uses)
+- [ ] freecast (1 uses)
+- [ ] freeze_time (6 uses)
+- [ ] frenzyResist (3 uses)
+- [x] frenzyResistFlag (4 uses): matches (melee, spells on targets, self damage)
+- [x] ghost_run (5 uses): Thief stealth audit
+- [ ] gun_reload (2 uses)
+- [ ] healthRecovery (2 uses)
+- [x] heavyWeapon (7 uses): numbers pass (crit multiplier)
+- [ ] hellhound (2 uses)
+- [ ] hits (4 uses)
+- [ ] intelligence (31 uses)
+- [ ] invincible (10 uses)
+- [x] invisible (31 uses): Thief stealth audit
+- [x] jobSatisfaction (2 uses): Thief stealth audit
+- [x] jobSatisfactionActive (4 uses): Thief stealth audit
+- [ ] judgement (5 uses)
+- [ ] judgementPower (1 uses)
+- [ ] kills_upgrade (2 uses)
+- [ ] leechDamage (0 uses)
+- [ ] legendary_drop (1 uses)
+- [ ] life (115 uses)
+- [ ] lifeBoost (3 uses)
+- [ ] lifeLeech (1 uses)
+- [x] magic_cloak (1 uses): Thief stealth audit
+- [ ] magicBurn (0 uses)
+- [ ] magicMirror (17 uses)
+- [ ] metabolic (4 uses)
+- [ ] minDamage (5 uses)
+- [ ] morale_combine (1 uses)
+- [ ] morale_fireballkill (1 uses)
+- [ ] morale_goldbonus (1 uses)
+- [ ] morale_levelclear (2 uses)
+- [ ] morale_paladinkill (1 uses)
+- [ ] morale_stealthkill (1 uses)
+- [ ] morale_stunnedkill (1 uses)
+- [ ] noncombatant (3 uses)
+- [ ] none (19 uses)
+- [ ] orb_drop (1 uses)
+- [ ] orb_kill (3 uses)
+- [ ] pain (2 uses)
+- [ ] paralysis (16 uses)
+- [ ] permanentAlly (16 uses)
+- [x] pickpocket (1 uses): Thief stealth audit (talent commented out in the original)
+- [ ] pistolDamage (0 uses)
+- [ ] poison (16 uses)
+- [x] poisonArrowDmg (4 uses): matches
+- [ ] poisonArrowSlow (4 uses)
+- [ ] poisonStrike (1 uses)
+- [ ] polymorph (14 uses)
+- [ ] polyStrike (1 uses)
+- [ ] preventBlock (1 uses)
+- [ ] reduceDamage (6 uses)
+- [ ] refuse_armor (4 uses)
+- [ ] refuse_weapon (4 uses)
+- [ ] rest (2 uses)
+- [x] righteous (2 uses): matches
+- [ ] salvage_gear (1 uses)
+- [x] scavenger_steal (9 uses): Thief stealth audit
+- [ ] sense_legendary (1 uses)
+- [x] shadowFaster (1 uses): Thief stealth audit
+- [x] shadowwalk_duration (1 uses): Thief stealth audit
+- [x] shatterRosary (3 uses): matches (on death, and instead of the last point from the drain)
+- [ ] sleep (22 uses)
+- [x] sneak_damage (10 uses): Thief stealth audit
+- [x] sneak_daze (1 uses): Thief stealth audit
+- [x] sneakWeapon (15 uses): Thief stealth audit
+- [ ] speed (51 uses)
+- [ ] spellDamage (0 uses)
+- [ ] spellReflect (3 uses)
+- [ ] spellResist (22 uses)
+- [ ] spitting_blood (2 uses)
+- [x] stealth (26 uses): Thief stealth audit
+- [ ] storm_and_thunder (3 uses)
+- [ ] sweep_knockback (1 uses)
+- [x] sweep_marker (1 uses): set by Sweep, never read: no effect
+- [ ] taunt (3 uses)
+- [ ] thorns (2 uses)
+- [ ] timeslip (2 uses)
+- [ ] tinkerer (1 uses)
+- [ ] transmute_gold (1 uses)
+- [ ] unarmedDamage (2 uses)
+- [ ] unconsecrate (3 uses)
+- [ ] uppercut_knockback (2 uses)
+- [ ] vampiric (6 uses)
+- [x] vision_boost (1 uses): matches (base sight is always 8.2)
+- [x] windrunning (5 uses): flight audit
+- [ ] wrathPower (3 uses)
+- [ ] wrathsong (3 uses)
+- [ ] xp (10 uses)
+
+## Effects (CqActor.applyEffect)
+
+- [ ] alert_all
+- [ ] alert_pack
+- [ ] aoe_blind
+- [ ] blink
+- [ ] calm_enemies
+- [ ] carapace
+- [ ] charge
+- [ ] craft_item
+- [ ] dispel
+- [ ] drop_clone
+- [ ] drop_clone_blocked
+- [ ] drop_clone_hit
+- [ ] elemental_pact
+- [ ] enchant_armour
+- [ ] enchant_weapon
+- [ ] enslave
+- [ ] form_wisp
+- [ ] headbutt
+- [ ] heal
+- [ ] intimidate
+- [x] intimidateNear: matches
+- [ ] judgement
+- [ ] leech
+- [ ] lifeswap
+- [ ] nova
+- [ ] order_pet
+- [ ] poison_arrow
+- [ ] polymorph
+- [ ] recharge
+- [ ] recruit
+- [ ] renewal
+- [ ] resurrect_pet
+- [ ] reveal
+- [ ] reveal_loot
+- [ ] reveal_map
+- [ ] reveal_walls
+- [x] riposte: matches (checked in the stealth audit and the numbers pass)
+- [ ] samplevial
+- [ ] spellbook
+- [x] spyglass: matches (every outcome's use: speed, attack, defense, dodge, crits, stealth, spells, merchant prices, see invisible, chicken)
+- [ ] strikeAdjacent
+- [ ] summon
+- [ ] sweep
+- [ ] teleport_away
+- [ ] tome
+- [ ] uppercut
+- [ ] wrath_of_god
+
+## Monster behaviours
+
+- [ ] Normal
+- [ ] Ranged
+- [ ] Cautious
+- [ ] Civilian
+- [ ] Boss
+- [ ] Trap
+- [ ] Tentacle
+
+## Tile flags (CqTile)
+
+- [ ] 1 walkable
+- [ ] 2 door
+- [ ] 8 bush
+- [x] 16 burning: flight audit
+- [x] 32 drop below: flight audit
+- [ ] 256 blocks view
+- [x] 512 partly blocks view: flight audit
+- [x] 32768 can be flown over: flight audit
+- [ ] 65536 room
