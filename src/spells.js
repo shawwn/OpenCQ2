@@ -1228,7 +1228,7 @@ export function installSpells(Game) {
     else if (pick === 'HOLY_LIGHT') drop('MAGIC_ARMOR');
     if (pick === 'DETECT_DANGER') {
       user.talentBuffs.detectDanger = (user.talentBuffs.detectDanger || 0) + 1;
-      this.msg('You can now sense hidden dangers.');
+      this.msg(this.db.str('SPELLBOOK_detectDanger', 'You feel perceptive!'));
     } else {
       const it = this.makeItem(pick);
       if (it) this.dropLoot({ x: user.x, y: user.y, kind: 'item', item: it }, true);

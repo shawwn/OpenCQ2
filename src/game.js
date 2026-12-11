@@ -2339,8 +2339,9 @@ export class Game {
     if (a.isMerchant && !ongoing && src && this.factionOf(src) === 'player' && !a.hostileMerchant) this.makeHostile(a, false);
     if (!a.alive) return;
     if (!ongoing) {
-      this.removeStat(a, 'fear');
-      this.removeStat(a, 'paralysis');
+      // CqActor.doInjure: a blow ends fear and paralysis, and says so
+      if (this.removeStat(a, 'fear') > 0) this.float(a, this.db.str('POPUP_FEAR_BREAK', 'Fear broken!'), '#909090');
+      if (this.removeStat(a, 'paralysis') > 0) this.float(a, this.db.str('POPUP_PARALYSIS_BREAK', 'Paralysis broken!'), '#909090');
       this.chargeOnHit(a, 'pain', dmg);
       const enrage = a.buff('enrage');
       if (enrage > 0) {

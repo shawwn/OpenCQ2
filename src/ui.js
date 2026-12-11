@@ -1105,9 +1105,19 @@ export class UI {
     const w = p.equip && p.equip.WEAPON, arm = p.equip && p.equip.ARMOR;
     switch (S.effect) {
       case 'heal': out.push(v >= 100 ? 'Restores all your health' : `Restores ${v}% of your health`); break;
-      case 'recharge':
+      case 'recharge': {
         out.push(v === 1 ? 'Fully charges your Holy skills and restores 25% of your health' : 'Fully charges your Magic skills' + (p.buff('classicist') > 0 ? ' and refills your mana' : ''));
+        // name them: Holy skills have a cyan border, Magic ones red
+        const hit = p.spells.filter((sp) => sp && (v === 1 ? sp.holy : sp.unholy));
+        if (!hit.length) out.push(`You have no ${v === 1 ? 'Holy' : 'Magic'} skills right now`);
+        else {
+          const low = hit.filter((sp) => sp.points < sp.required).map((sp) => `${sp.name} (${Math.floor((100 * sp.points) / sp.required)}%)`);
+          const full = hit.filter((sp) => sp.points >= sp.required).map((sp) => sp.name);
+          if (low.length) out.push('Refills ' + low.join(', '));
+          if (full.length) out.push('Already full: ' + full.join(', '));
+        }
         break;
+      }
       case 'blink': out.push('Teleports you to a random spot on this level'); break;
       case 'summon': out.push(`Summons an Elemental to fight for you for ${turns(v)}`); break;
       case 'enchant_weapon':
@@ -1320,7 +1330,9 @@ export class UI {
             h('div', { class: 'shopitem' },
               this.itemCard(it),
               it.kind === 'equip' ? (worn ? h('div', { class: 'worn' }, h('div', { class: 'wornlabel' }, 'Currently equipped'), this.itemCard(worn)) : h('div', { class: 'wornlabel' }, 'Nothing equipped in this slot')) : null,
-              it.kind === 'equip' && usable ? this.swapEffectBlock(it) : null),
+              it.kind === 'equip' && usable ? this.swapEffectBlock(it) : null,
+              // CqShopDialog.updateDialog: gear this hero can't wear says so, in red
+              usable ? null : h('div', { style: 'color:#e34e4e' }, this.db.str('UI_ITEM_BLOCKED', "You can't equip this."))),
             h('button', { class: 'guard', disabled: !usable || (!steal && p.gold < g.priceOf(it)) ? true : null, style: usable ? null : 'color:#e34e4e', onclick: () => { g.buy(mer, k); this.closeOverlay(); this.updateHud(); if (g.prompt && g.prompt.type === 'item') this.showItemPrompt(); else if (mer.isMerchant) this.showShop(mer); else g.prompt = null; } }, steal ? this.db.str('UI_STEAL', 'Steal!') : `${g.priceOf(it)}g`));
         }),
         mer.stock.length ? null : h('p', {}, 'Sold out.'),
@@ -1785,8 +1797,11 @@ export class UI {
     const lines = [];
     // the original's skill type line
     lines.push(this.db.str(s.holy && s.unholy ? 'SKILL_DUAL' : s.holy ? 'SKILL_HOLY' : s.unholy ? 'SKILL_MAGICAL' : 'SKILL_PHYSICAL', ''));
-    const d = this.db.descriptions.get(s.id);
+    // CqInventoryProxy: Riposte shows its short text (ours lists the weapon effects in numbers)
+    const d = (s.id === 'RIPOSTE' && this.db.descriptions.get('RIPOSTE_DETAIL')) || this.db.descriptions.get(s.id);
     if (d) lines.push(d);
+    // and a Classicist's XP-charged Magic skill says its mana comes back only with XP
+    if (s.unholy && s.chargeStat === 'xp' && g.player && g.player.buff('classicist') > 0) lines.push(this.db.descriptions.get('CLASSICIST_XP') || 'Classicist: The mana used casting this spell will only recover as you gain XP.');
     // what it does, in numbers (green)
     const numbers = [...this.spellDamageLines(s.id), ...this.spellEffectLines(s)];
     const T = r.Target;
@@ -1999,7 +2014,8 @@ export class UI {
     const p = g.player;
     const have = p.talents[t.Talent] || 0;
     const lines = [];
-    const d = this.db.descriptions.get(t.Talent);
+    // (CqCharacterTalent.updateTalentPopup: the Tower has its own Tinkerer text)
+    const d = (t.Talent === 'T_TINKERER' && g.isTower && this.db.descriptions.get('T_TINKERER_TOWER')) || this.db.descriptions.get(t.Talent);
     if (d) lines.push(d);
     // stat gains per rank (a taught skill is described below instead)
     lines.push(...this.talentRanks(t));
