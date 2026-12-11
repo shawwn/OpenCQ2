@@ -4,6 +4,16 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **Animations checked against the original (every timed effect in its game code):**
+  - **Deaths:** Asterion, Xiatol and the final boss now die slowly as in the original (2.22 seconds, spinning at under half speed, with a burst of blood), and so does your hero's last death. The game over screen now opens at 1.7 seconds, when the HUD goes and the losing sting plays (it came at 0.6), and monsters in sight may take one more step while it shows. The final boss's tentacles and eyes fade out instead of spinning away.
+  - **The Ankh:** your death spin plays where you fell, the Ankh flashes a second later, and a second after that you're back at the level's start, as in the original (before, you reappeared and the Ankh flashed at the same instant). Coming back by Ankh or Continue no longer wipes your map: as in the original, you keep what you'd explored.
+  - **Xiatol's entrance:** the dragon now swoops in from above as the camera reaches it, fading in, instead of simply being there.
+  - **Blows that land a beat later:** Auto Charge's leap strikes 0.2 seconds after the leap, a Charge 0.2 seconds after the rush, and an uppercut victim hits whatever it's thrown into 0.15 seconds later.
+  - **Inspiration:** a free cast chimes at once and refills the slot 0.3 seconds later with its Inspiration text.
+  - **Thrown items' copies** (the Chakram) fly to where they land, and over a chasm they spin and shrink away. The Spider Queen's summoned spiders slide out of her.
+  - **Kept ours by choice:** how creatures move and attack, and how the camera follows.
+- **Leave and Menu at the top:** the merchant's screen and What's new now have Leave or Menu at the very top as well as the bottom.
+
 - **Fixed: monsters starting inside closed doors.** A monster placed as part of a group (and sometimes a summon, your dog, a boss's minions or a dodge sidestep) could be put on a closed door tile, then walk out of it without ever opening it, even while unaware of you, which unaware monsters can never do. That's the ogre you saw walk through a door. As in the original, actors and chests are now only placed on open ground: in 126 generated levels, none start in a doorway (46 did before). The same rule now covers where loot lands: a dying monster's drop, health orbs, a knocked-loose key and a clone's dropped item never land on a closed door.
 - **A knocked-loose key flies out:** when you hit a lieutenant (or anyone carrying an item) and it drops, the item now flies out of the monster to where it lands over 0.6 seconds, as in the original, instead of appearing there at once.
 

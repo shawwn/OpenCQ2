@@ -427,16 +427,25 @@ export function installSpells(Game) {
         if (s.chargeStat === 'xp') this.adjustMaxMana(user, -cost);
         return;
       }
+      // CqItem.exhaustSpell: a chime at once, and 0.3 s later (rechargeSpell)
+      // the Inspiration text and the charge back in the slot
+      const inspiration = () => {
+        this.events.push({ type: 'sfx', name: 'potionequipped', vol: 0.7 });
+        this.float(user, this.db.str('POPUP_INSPIRATION', 'Inspiration'), '#ffe140');
+        const e = this.events[this.events.length - 1];
+        if (e && e.type === 'text') e.after = 0.3;
+        this.events.push({ type: 'slotHold', s, t: 0.3 });
+      };
       if (mana) {
         inspired();
-        this.float(user, this.db.str('POPUP_INSPIRATION', 'Inspiration'), '#ffe140');
+        inspiration();
         this.refreshMana(user);
         return;
       }
       if (100 * R.next() >= chance) uninspired();
       else {
         inspired();
-        this.float(user, this.db.str('POPUP_INSPIRATION', 'Inspiration'), '#ffe140');
+        inspiration();
         if (s.id === 'ENSLAVE' && this.mobs.some((m) => m.alive && m.has('enslave'))) return;
         s.points = s.required;
       }
@@ -549,7 +558,10 @@ export function installSpells(Game) {
             user.x = loc % 256;
             user.y = Math.floor(loc / 256);
             if (user.alive && target.alive) {
+              // CqActor chargeImpact: the blow lands 0.2 s after the rush
+              this.events.push({ type: 'wait', t: 0.2 });
               this.attack(user, target, { autoHit: true });
+              this.events.push({ type: 'flyEnd' });
               if (user.isPlayer && user.classId === 'FIGHTER' && target.kind === 'mob' && target.behaviour === 'Ranged' && !target.alive) this.ach('ACH_FIGHTER_CHARGE');
             }
           }
@@ -829,8 +841,11 @@ export function installSpells(Game) {
         if (blocker && blocker !== t) {
           const att = user;
           if (blocker.alive) {
+            // uppercutImpact: what it is thrown into is hit 0.15 s later
             blocker.bonusOrbRate = att.buff('orb_kill');
+            this.events.push({ type: 'wait', t: 0.15 });
             this.attack(att, blocker, { autoHit: true });
+            this.events.push({ type: 'flyEnd' });
             blocker.bonusOrbRate = 0;
           }
         }
@@ -1350,6 +1365,9 @@ export function installSpells(Game) {
         else this.addTimer(m, { name: this.db.str('TIMER_CHARM', 'Charm'), ticks: 90, buffs: { charm: 1 } });
       }
       this.float(m, this.db.str('POPUP_SUMMON', 'Summoned'), '#2db6d2');
+      // CqActor.applyEffect summon_c2spiderminions: the spiders slide out of
+      // their summoner (0.3 s, easing out); Asterion's minions just appear
+      if (packType === 'C2SpiderMinions') this.events.push({ type: 'actorSlide', a: m, from: [user.x, user.y] });
     }
   };
 
@@ -1361,7 +1379,9 @@ export function installSpells(Game) {
     let best = null, score = 0, ties = 0;
     for (let x = t.x - 2; x <= t.x + 2; x++)
       for (let y = t.y - 2; y <= t.y + 2; y++) {
-        if (!this.map.inb(x, y) || !this.map.standable(x, y) || this.lootAt(x, y)) continue;
+        // open ground or a drop (flag 32), where it falls
+        const drop = this.map.inb(x, y) && this.map.drop && this.map.drop[this.map.i(x, y)];
+        if (!this.map.inb(x, y) || !(this.map.standable(x, y) || drop) || this.lootAt(x, y)) continue;
         if (Math.abs(x - t.x) > 1 || Math.abs(y - t.y) > 1) {
           const ax = Math.floor(0.5 * (x + t.x)), ay = Math.floor(0.5 * (y + t.y));
           const bx = Math.ceil(0.5 * (x + t.x)), by = Math.ceil(0.5 * (y + t.y));
@@ -1380,7 +1400,17 @@ export function installSpells(Game) {
       }
     if (!best) return;
     const it = this.makeItem(S.id);
-    if (it) this.loot.push({ x: best[0], y: best[1], kind: 'item', item: it });
+    if (!it) return;
+    // it flies out of the target for 0.3 s, easing out; over a drop it
+    // starts to spin and shrink at 0.2 s and is gone at 0.65 s
+    const m = this.map;
+    if (m.drop && m.drop[m.i(best[0], best[1])] && !m.standable(best[0], best[1])) {
+      this.events.push({ type: 'itemFall', from: [t.x, t.y], to: best, sheet: it.kind === 'spell' ? 'spells' : 'items', sprite: it.sprite });
+      return;
+    }
+    const l = { x: best[0], y: best[1], kind: 'item', item: it };
+    this.loot.push(l);
+    this.events.push({ type: 'lootFly', l, from: [t.x, t.y], dur: 0.3 });
   };
 
   P.showWalls = function (cx, cy, r) {

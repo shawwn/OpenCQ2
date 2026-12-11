@@ -1179,7 +1179,12 @@ export class Game {
         this.events.push({ type: 'step' });
         if (p.buff('windrunning') > 0 && this.activateWindrunner) this.activateWindrunner(p);
         this.updateFov();
-        if (this.hostile(p, o) && this.canAttack(p, o)) this.attack(p, o);
+        // GameState.tryToActInDirection: the blow lands 0.2 s after the leap
+        if (this.hostile(p, o) && this.canAttack(p, o)) {
+          this.events.push({ type: 'wait', t: 0.2 });
+          this.attack(p, o);
+          this.events.push({ type: 'flyEnd' });
+        }
         if (p.alive && !(p.buff('flight') > 0) && m.drop && m.drop[m.i(p.x, p.y)]) this.fallToDeath(p);
         return true;
       }

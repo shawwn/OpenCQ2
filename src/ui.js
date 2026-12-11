@@ -272,8 +272,9 @@ export class UI {
         body.push(h('p', { class: 'small' }, ...inline(line)));
       }
     }
-    const box = h('div', { class: 'panel' }, h('h2', {}, "What's new"), ...body,
-      h('button', { class: 'big', onclick: () => this.showTitle() }, this.db.str('UI_MENU', 'Menu')));
+    const menu = () => h('button', { class: 'big', onclick: () => this.showTitle() }, this.db.str('UI_MENU', 'Menu'));
+    // a way out at the very top as well as the bottom
+    const box = h('div', { class: 'panel' }, menu(), h('h2', {}, "What's new"), ...body, menu());
     this.openOverlay(box, false);
   }
 
@@ -693,6 +694,30 @@ export class UI {
   // the ankh shows through as the white fades (0.3 s), and from 0.9 s it
   // fades out over 0.6 s. Sized as the original: the art scaled by the
   // screen against 320 by 480, 45% of the way down the free space.
+  // CqPlayer.deathEffectComplete and resurrect: your death spin plays where
+  // you fell (1 s), then the Ankh flashes, and a second later you slide to
+  // where you rise. The view stays on the spot (and on what you could see
+  // from it) until then, and nothing can be done meanwhile.
+  ankhRevival(e) {
+    const g = this.game, m = g.map, p = g.player;
+    const live = { vis: m.vis, light: m.light };
+    if (e.vis) m.vis = e.vis;
+    if (e.light) m.light = e.light;
+    this.cutscene = true;
+    this.renderer.revive = { x: e.from[0], y: e.from[1], t0: performance.now() };
+    setTimeout(() => this.game === g && this.flashAnkh(), 1000);
+    setTimeout(() => {
+      if (this.game !== g) return;
+      m.vis = live.vis;
+      m.light = live.light;
+      g.updateFov();
+      this.renderer.revive = null;
+      this.renderer.slideFrom(p, e.from[0], e.from[1]);
+      this.cutscene = false;
+      this.updateHud();
+    }, 2000);
+  }
+
   flashAnkh() {
     const img = this.atlas.images.giant_ankh_png;
     if (!img) return;
@@ -799,6 +824,8 @@ export class UI {
     if (this.meta.morale < cost) return;
     this.meta.payMorale(cost);
     g.useContinue();
+    // GameUI.showUI: the HUD comes back
+    this.hudTop.style.visibility = this.hudBottom.style.visibility = this.pad.style.visibility = '';
     this.afterLoad();
     this.audio && this.audio.playMusic(g.bossMusic || g.plotRow.Music || 'MainThemeOne');
     this.savedTurn = -1;
@@ -1321,7 +1348,9 @@ export class UI {
     const g = this.game;
     const render = () => {
       const p = g.player;
+      const leave = () => h('button', { onclick: () => { g.prompt = null; this.closeOverlay(); } }, 'Leave');
       const box = h('div', { class: 'panel shop' },
+        leave(),
         h('h2', {}, 'Merchant'),
         h('p', {}, `You have ${p.gold} gold.`),
         ...mer.stock.map((it, k) => {
@@ -1338,7 +1367,7 @@ export class UI {
             h('button', { class: 'guard', disabled: !usable || (!steal && p.gold < g.priceOf(it)) ? true : null, style: usable ? null : 'color:#e34e4e', onclick: () => { g.buy(mer, k); this.closeOverlay(); this.updateHud(); if (g.prompt && g.prompt.type === 'item') this.showItemPrompt(); else if (mer.isMerchant) this.showShop(mer); else g.prompt = null; } }, steal ? this.db.str('UI_STEAL', 'Steal!') : `${g.priceOf(it)}g`));
         }),
         mer.stock.length ? null : h('p', {}, 'Sold out.'),
-        h('button', { onclick: () => { g.prompt = null; this.closeOverlay(); } }, 'Leave'),
+        leave(),
       );
       this.openOverlay(box);
       this.guardTaps(box);
@@ -1466,7 +1495,7 @@ export class UI {
       p.belt.some((b) => b && b.id === 'POT_SAMPLEVIAL') ? h('p', { class: 'warn' }, this.db.str('GAMEOVER_SAMPLINGVIAL', 'You are holding a Sampling Vial! You will lose it here unless you continue.')) : null,
       this.scoreTable(g, false),
       h('button', { class: 'big', disabled: this.meta.morale < this.continueCost(g), onclick: () => this.doContinue() }, this.continueCost(g) ? `Continue (${this.continueCost(g)} morale)` : 'Continue'),
-      h('p', { class: 'sub' }, (this.continueCost(g) ? `You have ${this.meta.morale} morale. ` : '') + 'Continuing puts you back at the start of this level with the map forgotten, and costs 10% of your score.'),
+      h('p', { class: 'sub' }, (this.continueCost(g) ? `You have ${this.meta.morale} morale. ` : '') + 'Continuing puts you back at the start of this level and costs 10% of your score.'),
       this.moraleTable(g, false),
       h('button', { onclick: () => { const at = this.recordHighScore(g, false); setJson('save', undefined); this.showHighScores(at); } }, 'Give up'),
       g.startSel ? h('button', { onclick: () => { this.recordHighScore(g, false); setJson('save', undefined); this.restartRun(g); } }, this.db.str('UI_RESTART', 'Restart')) : null);
@@ -1546,7 +1575,7 @@ export class UI {
     this.hudBottom.innerHTML = '';
     const spells = h('div', { class: 'spells' }, ...p.spells.map((s, k) => {
       if (!s) return h('div', { class: 'slot empty' });
-      const frac = Math.min(1, s.points / s.required);
+      const frac = this.slotHold && this.slotHold.get(s) > performance.now() ? 0 : Math.min(1, s.points / s.required);
       // CqInventoryProxy: Shadow Walk says FIND COVER while an alert enemy can
       // see you (canShadowWalk), fading in from 60% charge to full
       let cover = 0;
@@ -2294,16 +2323,29 @@ export class UI {
         delay = 0;
         continue;
       }
+      // a blow that lands a moment after the move that causes it
+      if (e.type === 'wait') {
+        delay += e.t;
+        continue;
+      }
       if (e.type === 'death' && e.a) {
         if (delay > 0) this.renderer.linger(e.a, delay);
-        this.renderer.die(e.a, e.loot, delay);
+        // CqMob.doDeathEffect: the act bosses die slowly (2.22 s at 0.45 of
+        // the spin) and bleed 15 drops; CqPlayer.doDeathEffect: so does your
+        // last death, while one an Ankh will undo is the usual 1 s
+        const boss = ['minotaur_boss', 'dragon_boss', 'final_boss'].includes(e.a.sprite);
+        const last = e.a.isPlayer && !e.a.alive;
+        this.renderer.die(e.a, e.loot, delay, boss || last ? { dur: 2.22, mult: 0.45, at: { x: e.a.x, y: e.a.y } } : {});
+        if (boss) setTimeout(() => this.game === g && this.renderer.particles(e.a.x, e.a.y, 15, 0.4, 'injure', 44 / 32), delay * 1000);
       }
       // a drop waits for the blow that caused it, hidden until then
       if (e.type === 'lootFly') {
         this.renderer.flyLoot(e.l, e.from, e.dur, delay, e.orb);
         continue;
       }
-      if (delay > 0 && LANDING.has(e.type)) later(e, delay);
+      // (some land a set time after the rest: e.after)
+      const d = delay + (e.after || 0);
+      if (d > 0 && LANDING.has(e.type)) later(e, d);
       else this.playEvent(e);
     }
     this.afterEvents();
@@ -2313,7 +2355,7 @@ export class UI {
     const g = this.game;
     if (!g) return;
     {
-      if (e.type === 'ankh') this.flashAnkh();
+      if (e.type === 'ankh') this.ankhRevival(e);
       if (e.type === 'msg') {
         if (e.delay) setTimeout(() => this.game === g && this.addNote(e.text), e.delay * 1000);
         else this.addNote(e.text);
@@ -2324,6 +2366,14 @@ export class UI {
       else if (e.type === 'pickupFx') this.renderer.addPickup(e.x, e.y, e.sheet, e.sprite);
       else if (e.type === 'sparkle') this.renderer.particles(e.x, e.y, e.n, 0.2, 'chest');
       else if (e.type === 'smoke') this.renderer.smoke(e.x, e.y, e.n);
+      else if (e.type === 'itemFall') this.renderer.itemFall(e.from, e.to, e.sheet, e.sprite);
+      else if (e.type === 'actorSlide') this.renderer.slideFrom(e.a, e.from[0], e.from[1]);
+      else if (e.type === 'flyIn') (this.renderer.flyIn || (this.renderer.flyIn = new Map())).set(e.a, performance.now() + e.delay * 1000);
+      else if (e.type === 'slotHold') {
+        // the slot shows empty until the refund lands
+        (this.slotHold || (this.slotHold = new Map())).set(e.s, performance.now() + e.t * 1000);
+        setTimeout(() => this.game === g && this.updateHud(), e.t * 1000 + 20);
+      }
       else if (e.type === 'spellBurst') this.renderer.spellBurst(e.x, e.y, e.s);
       else if (e.type === 'text') this.renderer.addFloat(e.x, e.y, e.text, e.color, e.dmg);
       else if (e.type === 'hit') {
@@ -2358,7 +2408,7 @@ export class UI {
       else if (e.type === 'pan') this.startPan(e);
       // (a change of music due later is dropped if you've left the run by then)
       else if (e.type === 'music') setTimeout(() => this.game === g && this.audio && (e.name ? this.audio.playMusic(e.name) : this.audio.stopMusic && this.audio.stopMusic()), (e.delay || 0) * 1000);
-      else if (e.type === 'fadeOut') this.renderer.die(e.a, false, 0);
+      else if (e.type === 'fadeOut') this.renderer.die(e.a, false, 0, { fade: true, dur: 2 });
       else if (e.type === 'newLevel') {
         this.snapCam = true;
         // the original flashes half-white when a level ends
@@ -2423,8 +2473,23 @@ export class UI {
       // the death screen and its sting belong to this death: not if you've
       // left for the title meanwhile, nor once a continue has you back up
       const still = () => this.game === g && g.state === 'over' && !g.player.alive;
+      // CqPlayer.doDeathEffect: the music stops; at 1.7 s the HUD goes, the
+      // losing sting plays and the game over screen opens; each monster in
+      // sight has an 80% chance to take one more turn 2 to 6 s in
       this.audio && (this.audio.stopMusic(), setTimeout(() => still() && this.audio.sfx('lose'), 1700));
-      setTimeout(() => still() && this.showDeath(), 600);
+      setTimeout(() => {
+        if (!still()) return;
+        this.hudTop.style.visibility = this.hudBottom.style.visibility = this.pad.style.visibility = 'hidden';
+        this.showDeath();
+      }, 1700);
+      for (const mo of g.mobs) {
+        if (!mo.alive || !g.visible(mo.x, mo.y) || !(Math.random() < 0.8)) continue;
+        setTimeout(() => {
+          if (!still() || !mo.alive) return;
+          g.advanceMob(mo);
+          this.flushEvents();
+        }, (2 + 4 * Math.random()) * 1000);
+      }
       g.state = 'over';
     } else if (g.state === 'won') {
       this.autoPath = null;
@@ -2498,7 +2563,8 @@ export class UI {
       if (seen(e.d)) A.sfx(['combat_metal_blocked1', 'combat_metal_blocked2', 'combat_metal_blocked3', 'combat_metal_blocked4']);
     } else if (e.type === 'death') {
       // CqMob.doDeathEffect: the death cry is the act bosses' alone
-      if (e.a && seen(e.a)) {
+      if (e.a && e.a.isPlayer) A.sfx('death', e.a.alive ? 0.5 : 1);
+      else if (e.a && seen(e.a)) {
         if (e.a.kind === 'dog') A.sfx('animals_bark');
         else if (['minotaur_boss', 'dragon_boss', 'final_boss'].includes(e.a.sprite)) A.sfx('death', 0.5);
       }

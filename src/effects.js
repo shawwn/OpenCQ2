@@ -374,9 +374,8 @@ export function installRespawn(Game) {
       this.dog = null;
       this.resurrectDog(true);
     }
-    // the map is forgotten
-    m.seen.fill(0);
-    if (m.uncovered) m.uncovered.fill(0);
+    // CqLevel.hideAll: what was in sight becomes remembered ground; the rest
+    // of the map is kept (updateFov below does that)
     this.addTimer(p, { name: this.db.str(ankh ? 'ANKH' : 'BUFF_CONTINUE', ankh ? 'Ankh' : 'Continue'), ticks: 60, buffs: { invincible: 1 }, icon: 'ankh', isItem: true });
     this.updateFov();
     this.state = 'ready';
@@ -396,9 +395,13 @@ export function installRespawn(Game) {
     const b = p.belt[k];
     b.count = (b.count || 1) - 1;
     if (b.count <= 0) p.belt[k] = null;
+    // for the screen: where you fell, and what you could see from there
+    // (CqPlayer.deathEffectComplete runs the Ankh only once your death spin
+    // is over, and resurrect a second after that)
+    const from = [p.x, p.y], vis = this.map.vis.slice(), light = this.map.light ? this.map.light.slice() : null;
     this.respawnPlayer(true);
     // GameUI.flashAnkh: the giant ankh over the screen
-    this.events.push({ type: 'ankh' });
+    this.events.push({ type: 'ankh', from, vis, light });
     this.ach('ACH_MISC_RESURRECT');
     this.events.push({ type: 'sfx', name: 'potionequipped' });
     return true;

@@ -280,13 +280,21 @@ export class Renderer {
     return c;
   }
 
+  // Ours (Shawn prefers it to the original's even 0.2 s slide): each step
+  // eases toward its tile. A jump of more than 3 tiles (a teleport) is shown
+  // at once, unless a slide was set up on purpose (slideFrom).
   posOf(a, dt, snap) {
     let d = this.disp.get(a);
-    if (!d || snap || Math.abs(d.x - a.x) + Math.abs(d.y - a.y) > 3) {
-      d = { x: a.x, y: a.y };
+    if (!d || snap || Math.abs(d.tx - a.x) + Math.abs(d.ty - a.y) > 3) {
+      d = { x: a.x, y: a.y, tx: a.x, ty: a.y };
       this.disp.set(a, d);
       return d;
     }
+    d.tx = a.x;
+    d.ty = a.y;
+    // advanced once a frame even when asked twice (the camera's focus)
+    if (d.frame === this.frameNo) return d;
+    d.frame = this.frameNo;
     const k = Math.min(1, dt * 16);
     d.x += (a.x - d.x) * k;
     d.y += (a.y - d.y) * k;
@@ -297,6 +305,7 @@ export class Renderer {
 
   draw(game, dt, opts = {}) {
     this.game = game;
+    this.frameNo = (this.frameNo || 0) + 1;
     const ctx = this.ctx;
     const dpr = this.dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -310,7 +319,8 @@ export class Renderer {
     const focus = this.camFocus || p;
     const k = Math.min(1, dt * (this.camFocus ? 5 : 12));
     const pd = this.posOf(p, dt, opts.snap);
-    const fd = focus === p ? pd : this.posOf(focus, dt, opts.snap);
+    // (while an Ankh brings you back, the view stays where you fell)
+    const fd = this.revive ? { x: this.revive.x, y: this.revive.y } : focus === p ? pd : this.posOf(focus, dt, opts.snap);
     if (opts.snap) {
       this.cam.x = focus.x;
       this.cam.y = focus.y;
@@ -493,10 +503,31 @@ export class Renderer {
       }
       const bt = (now - st.t0) / 1000;
       const hy = hy0 - (a.alive && bt < 0.2 ? (Math.sin(15 * bt) * 1.2) / 16 : 0);
-      if (!a.alive && this.dying.has(a) && now >= this.dying.get(a).t0) this.drawDying(game, a, d, ox, oy, T, now);
+      if (!a.alive && this.dying.has(a) && now >= this.dying.get(a).t0) this.drawDying(game, a, this.dying.get(a).at || d, ox, oy, T, now);
+      else if (a.isPlayer && this.revive) {
+        // an Ankh: your death spin where you fell, then nothing until you rise
+        const rv = this.revive;
+        if (now < rv.t0 + 1000 && this.dying.has(a)) this.drawDying(game, a, { x: rv.x, y: rv.y }, ox, oy, T, now);
+      }
       else {
         this.curFade = a.isPlayer ? 1 : this.fade.get(a);
-        this.drawActor(game, a, ox + (d.x + bx + hx) * T, oy + (d.y + by + hy) * T, T, [(d.x + bx + hx) * 16, (d.y + by + hy) * 16]);
+        // CqDragon.draw while it flies in (hoverProgress 0 to 1 over a second,
+        // evenly): unseen before, then dropping from up to 100 px (at 2x zoom)
+        // above and from behind its facing, fading in as the square root
+        let fx = 0, fy = 0;
+        const flyT0 = this.flyIn && this.flyIn.get(a);
+        if (flyT0 !== undefined) {
+          const pr = Math.min(1, Math.max(0, (now - flyT0) / 1000));
+          if (pr >= 0.999) this.flyIn.delete(a);
+          if (pr <= 0.005) continue;
+          const q2 = (1 - pr) ** 2, q4 = (1 - pr) ** 4;
+          const f = a.faceDir || [a.facing || 1, 0];
+          const [sx, sy] = f[0] > 0 ? [-30, -10] : f[0] < 0 ? [30, -10] : f[1] < 0 ? [5, 20] : [-5, -20];
+          fx = (sx * q2) / 32;
+          fy = (sy * q2 - 100 * q4) / 32;
+          this.curFade *= Math.sqrt(pr);
+        }
+        this.drawActor(game, a, ox + (d.x + bx + hx + fx) * T, oy + (d.y + by + hy + fy) * T, T, [(d.x + bx + hx + fx) * 16, (d.y + by + hy + fy) * 16]);
         this.curFade = 1;
       }
     }
@@ -756,10 +787,15 @@ export class Renderer {
   // As the original's doDeathEffect: tinted 0xFF8080, spinning at 200 to 300
   // degrees a second either way (faster for a monster that carried loot, which
   // also gives off a grey sparkle) and shrinking to nothing over half a second.
-  die(a, loot, delay = 0) {
-    const mult = loot ? 1.6 : 1;
+  // opts.dur and opts.mult: the act bosses' death and your last one take 2.22 s
+  // at 0.45 of the spin (CqMob and CqPlayer doDeathEffect); opts.fade is
+  // CqActor.fadeOut (the final boss's tentacles and eyes): no tint and no
+  // spin, the alpha stepping 0.15 a frame to nothing while it shrinks at 0.3
+  // of its size a second, gone at opts.dur.
+  die(a, loot, delay = 0, opts = {}) {
+    const mult = (loot ? 1.6 : 1) * (opts.mult || 1);
     const speed = (200 + 100 * Math.random()) * mult * (Math.random() < 0.5 ? -1 : 1);
-    this.dying.set(a, { t0: performance.now() + delay * 1000, dur: a.isPlayer ? 1 : 0.5, speed });
+    this.dying.set(a, { t0: performance.now() + delay * 1000, dur: opts.dur || (a.isPlayer ? 1 : 0.5), speed, fade: !!opts.fade, at: opts.at || null });
     if (loot) setTimeout(() => this.particles(a.x, a.y, 20, 0.2, 'chest'), delay * 1000);
   }
   // As the original's injure effect: ten red droplets from whoever is hurt.
@@ -782,9 +818,9 @@ export class Renderer {
         vx: (-5 + 10 * Math.random()) / 32, vy: (-12 + 9 * Math.random()) / 32, age: 0, life: 0.8 + 1.2 * Math.random(),
         ang: ((360 * Math.random() - 180) * Math.PI) / 180, spin: ((720 * Math.random() - 360) * Math.PI) / 180, c1: col(), c2: col() });
   }
-  particles(x, y, n, life, kind) {
+  particles(x, y, n, life, kind, speed = 100 / 32) {
     for (let k = 0; k < n; k++)
-      this.fx.push({ x, y, vx: (Math.random() * 2 - 1) * 100 / 32, vy: (Math.random() * 2 - 1) * 100 / 32, age: 0, life, kind,
+      this.fx.push({ x, y, vx: (Math.random() * 2 - 1) * speed, vy: (Math.random() * 2 - 1) * speed, age: 0, life, kind,
         s0: 1, color: kind === 'injure' ? '#dd1111' : '#e1e1e1' });
   }
   drawDying(game, a, d, ox, oy, T, now) {
@@ -823,9 +859,17 @@ export class Renderer {
     const ctx = this.ctx;
     ctx.save();
     ctx.translate(ox + (d.x + 0.5) * T, oy + (d.y + 0.5) * T);
-    ctx.rotate((st.speed * t * Math.PI) / 180);
-    ctx.scale(1 - k, 1 - k);
-    ctx.drawImage(c, -size / 2, -size / 2);
+    if (st.fade) {
+      // CqActor.fadeOut: the sprite as it is, fading and slowly shrinking
+      ctx.globalAlpha = Math.max(0, 1 - 0.15 * 30 * t);
+      const s = Math.max(0, 1 - 0.3 * 0.5 * t);
+      ctx.scale(s, s);
+      ctx.drawImage(m, -size / 2, -size / 2);
+    } else {
+      ctx.rotate((st.speed * t * Math.PI) / 180);
+      ctx.scale(1 - k, 1 - k);
+      ctx.drawImage(c, -size / 2, -size / 2);
+    }
     ctx.restore();
   }
 
@@ -920,6 +964,12 @@ export class Renderer {
     this.lootAnim.set(l, { fx: from[0], fy: from[1], dur, t0: performance.now() + delay * 1000, orb, srcSeen });
   }
 
+  // CqPlayer.respawn: moveToPixel from where you fell to where you rise,
+  // sliding the usual way however far that is
+  slideFrom(a, x, y) {
+    this.disp.set(a, { x, y, tx: a.x, ty: a.y });
+  }
+
   linger(a, seconds) {
     this.lingering.set(a, performance.now() + seconds * 1000);
   }
@@ -940,7 +990,26 @@ export class Renderer {
     o /= 32; // original pixels at 2x zoom, in tiles
     return h.dir === 0 ? [0, o] : h.dir === 1 ? [-o, 0] : h.dir === 2 ? [0, -o] : [o, 0];
   }
+  // CqActor.dropCloneItem over a drop: the copy flies out (0.3 s, easing
+  // out), and from 0.2 s spins at 100 degrees a second and shrinks away
+  // over 0.45 s
+  itemFall(from, to, sheet, sprite) {
+    (this.falls || (this.falls = [])).push({ from, to, sheet, sprite, t: 0 });
+  }
+
   drawFx(ctx, ox, oy, T, dt) {
+    this.falls = (this.falls || []).filter((f) => (f.t += dt) < 0.65);
+    for (const f of this.falls) {
+      const e = 1 - Math.pow(1 - Math.min(1, f.t / 0.3), 3);
+      const x = f.from[0] + (f.to[0] - f.from[0]) * e, y = f.from[1] + (f.to[1] - f.from[1]) * e;
+      const s = f.t < 0.2 ? 1 : Math.max(0, 1 - (f.t - 0.2) / 0.45);
+      ctx.save();
+      ctx.translate(ox + (x + 0.5) * T, oy + (y + 0.5) * T);
+      if (f.t > 0.2) ctx.rotate((-100 * (f.t - 0.2) * Math.PI) / 180);
+      ctx.scale(s, s);
+      this.atlas.drawNamed(ctx, f.sheet, f.sprite, -0.4 * T, -0.4 * T, T * 0.8);
+      ctx.restore();
+    }
     for (const s of this.shots) {
       s.t += (dt * (1 - (s.t0 || 0))) / Math.max(0.001, s.dur);
       const tx = s.to.x, ty = s.to.y;

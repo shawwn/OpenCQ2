@@ -105,6 +105,9 @@ export function installBosses(Game) {
     d.revealed = true;
     this.boss = d;
     d.facing = Math.sign(p.x - bx) || 1;
+    this.dragonFace(d, p.x - bx, p.y - by);
+    // CqDragon.cutsceneFlyIn: unseen for 1.5 s, then it swoops in
+    this.events.push({ type: 'flyIn', a: d, delay: 1.5 });
     this.panTo(d, 1.2, 3.6);
     this.huntTo(d, p.x, p.y, p, false);
     this.music('BossTheme', 2);
