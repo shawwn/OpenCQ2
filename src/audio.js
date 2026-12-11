@@ -28,21 +28,50 @@ export class Audio {
 
   // Must be called from a user gesture (iOS).
   unlock() {
-    if (!this.ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      this.ctx = new AC();
-      this.master = this.ctx.createGain();
-      this.master.connect(this.ctx.destination);
-      this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = MUSIC_MIX * this.musicVol;
-      this.musicGain.connect(this.master);
-      this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.value = SFX_MIX * this.sfxVol;
-      this.sfxGain.connect(this.master);
+    if (!this.ctx) this.makeContext();
+    if (!this.ctx) return;
+    // iOS Safari leaves the context 'interrupted' (not just 'suspended') after
+    // you switch apps, so anything but running gets a resume; if a context
+    // won't come back, a fresh one replaces it
+    if (this.ctx.state !== 'running') {
+      const ctx = this.ctx;
+      const p = ctx.resume();
+      if (p && p.catch) p.catch(() => {});
+      setTimeout(() => {
+        if (this.ctx !== ctx || ctx.state === 'running' || document.hidden) return;
+        try { ctx.close(); } catch (e) {}
+        this.makeContext();
+        this.ctx.resume();
+        const want = this.wantMusic;
+        this.music = null;
+        this.musicKey = null;
+        if (want) this.playMusic(want);
+      }, 400);
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
     if (this.wantMusic && !this.music) this.playMusic(this.wantMusic);
+  }
+
+  makeContext() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.connect(this.ctx.destination);
+    this.musicGain = this.ctx.createGain();
+    this.musicGain.gain.value = MUSIC_MIX * this.musicVol;
+    this.musicGain.connect(this.master);
+    this.sfxGain = this.ctx.createGain();
+    this.sfxGain.gain.value = SFX_MIX * this.sfxVol;
+    this.sfxGain.connect(this.master);
+    // decoded sounds belong to no context, so they carry over
+  }
+
+  // back in the app: try to pick the sound up again at once (Safari may
+  // still want a tap, which unlock() handles)
+  wake() {
+    if (!this.ctx || this.ctx.state === 'running') return;
+    const p = this.ctx.resume();
+    if (p && p.catch) p.catch(() => {});
   }
 
   async buffer(key) {

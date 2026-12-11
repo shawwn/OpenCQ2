@@ -4,6 +4,8 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **Fixed: no sound after switching apps on iPhone.** Safari puts a page's sound on hold when you switch away, in a state our sound code didn't recognise, so it stayed silent after you came back. It now resumes as soon as you return (or on your next tap, if Safari insists), and starts afresh if Safari won't resume it.
+
 - **Fixed: the menu music followed you into the game.** Continuing a saved run from the title screen left the title's menu theme playing in the level. It now starts the level's own music (or the boss's, if the boss had already appeared), as the original does when it loads a level.
 - **Music starts on your first tap:** iPhone browsers only allow sound after a tap, and Safari counts the end of a touch rather than its start, so the title's menu theme could stay silent until a later tap (often the Continue button, which is how it ended up in the level). Sound now starts from whichever part of your first tap the browser accepts.
 
