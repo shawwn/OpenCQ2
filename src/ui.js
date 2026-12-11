@@ -2190,6 +2190,7 @@ export class UI {
     // coming back to the app: sound picks up again
     document.addEventListener('visibilitychange', () => { if (this.audio) document.hidden ? this.audio.sleep() : this.audio.wake(); });
     window.addEventListener('pagehide', () => this.audio && this.audio.sleep());
+    window.addEventListener('blur', () => this.audio && document.hidden && this.audio.sleep());
     window.addEventListener('pageshow', () => this.audio && this.audio.wake());
     this.canvas.addEventListener('pointerdown', (e) => {
       start = { x: e.clientX, y: e.clientY, t: performance.now() };

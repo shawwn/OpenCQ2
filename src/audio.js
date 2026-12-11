@@ -37,6 +37,16 @@ export class Audio {
       this.rebuild();
       return;
     }
+    // or a context that says it's running but whose clock has stopped (iOS can
+    // do this without telling the page it left): rebuilt too
+    const now = performance.now();
+    if (this.ctx.state === 'running' && this.lastCheck && now - this.lastCheck > 300 && this.ctx.currentTime - this.lastCtxTime < 0.05) {
+      this.lastCheck = 0;
+      this.rebuild();
+      return;
+    }
+    this.lastCheck = now;
+    this.lastCtxTime = this.ctx.currentTime;
     // iOS Safari leaves the context 'interrupted' (not just 'suspended') after
     // you switch apps, so anything but running gets a resume; if a context
     // won't come back, a fresh one replaces it
@@ -86,6 +96,8 @@ export class Audio {
     const want = this.wantMusic;
     this.stopMusic();
     if (want) this.playMusic(want);
+    this.lastCheck = performance.now();
+    this.lastCtxTime = this.ctx.currentTime;
   }
 
   // leaving the app: hold the sound, and remember to rebuild it on the next tap
