@@ -157,7 +157,8 @@ export class Game {
     if (st.BonusStat) p.intrinsic[st.BonusStat] = st.BonusVal;
     p.level = 1;
     p.xp = 0;
-    p.gold = 0;
+    // every hero sets out with 90 gold (the CqPlayer constructor)
+    p.gold = 90;
     p.talentPoints = 0;
     p.talents = {};
     p.talentBuffs = {};

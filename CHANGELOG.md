@@ -4,6 +4,12 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **Audit 10 of 10 (side by side with the original), and the audits are done:**
+  - **Difficulties have the original's names:** Normal, Hard and Suicide (ours said Easy, Normal and Hard). A new player now starts on Normal, the original's first, as it does; before, ours started you on the original's Hard. Your last choice is still remembered.
+  - **Every hero sets out with 90 gold**, as in the original (ours started with none).
+  - **Each story level's opening line for your class:** the original shows one under the level's name ("Fresh slaughter. The scent's as familiar as it is unwelcome." for the Fighter in the village); ours now shows it, as the Tower's floor lines already were.
+  - Checked against the original: the Fighter's starting stats, equipment, belt and skill, and the trait chosen by default.
+
 - **Fixed: Vital Strike with some weapons did nothing extra.** The original sorts weapons into families by name, and ours guessed: with a Claymore, Rune Sword, Stiletto, Hunter's Barb, Athame, Bludgeon, Sceptre, Big Stick, Maelstrom or Wrathsong, Vital Strike missed its bleeding, crippling or stunning. Now every weapon uses the original's list (anything not listed counts as a mace, as there), and your hero holds the Rune Sword as a short sword and the Maelstrom as a mace, as in the original.
 - **Audit 9 of 10 (every function of the original's game code accounted for):** beyond the weapon families, only platform features remain (the original vibrates the phone when you're hurt; Safari on iPhone has no way to do that).
 

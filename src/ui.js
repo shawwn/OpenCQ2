@@ -346,16 +346,16 @@ export class UI {
           'At stealth 0 or below there is no in-between: one success alerts it.'),
         ...sec('Once it has seen you',
           'An alert monster shows ! for a moment. While it can see you it stays alert.',
-          'Each of its turns out of sight, its alertness drops by 1 from 6 (Easy), 7 (Normal) or 8 (Hard). A hurt monster may hold on to it. At 0 it shows a ? again, and a turn later it is back to dots.',
-          'A monster that has just seen you may call its pack: each packmate hears with a 50% (Easy), 60% (Normal) or 70% (Hard) chance, wherever it is.',
-          'On Hard only: a monster outside a pack alerts monsters within 6 tiles of it 70% of the time, and they pass it on in turn (our own rule). And while you are within 6 tiles of a monster that spots you, every other monster has a 1% chance to hear too.',
+          'Each of its turns out of sight, its alertness drops by 1 from 6 (Normal), 7 (Hard) or 8 (Suicide). A hurt monster may hold on to it. At 0 it shows a ? again, and a turn later it is back to dots.',
+          'A monster that has just seen you may call its pack: each packmate hears with a 50% (Normal), 60% (Hard) or 70% (Suicide) chance, wherever it is.',
+          'On Suicide only: a monster outside a pack alerts monsters within 6 tiles of it 70% of the time, and they pass it on in turn (our own rule). And while you are within 6 tiles of a monster that spots you, every other monster has a 1% chance to hear too.',
           'With the Ghost Run trait, a hurt monster that is smart enough may raise an alarm that brings more monsters.'),
         ...sec('Sneak attacks',
           "Hitting a monster with dots or a ? (or striking from invisibility) is a sneak attack: its defense counts as 0, and you deal 1.5× damage, or 2.5× with a light weapon such as a dagger.",
           'A sneak attack never crits, and it alerts the monster.'),
         ...sec('Invisibility',
           "While you are invisible, an alert monster drops to 2 alertness on its next turn, then 1 less on each of its turns after that: the ? at 0, the dots at −1. They are the monster's turns, so a slower monster takes more of yours.",
-          'On Hard only, an alert monster may sense you anyway: each of its turns it has a 30% chance to try (every turn if it is hurt), and the try succeeds with 0.85 to the power of (stealth + 1), less 5% for each tile between you. Each success adds 1 alertness back and keeps it hunting where it last saw you.',
+          'On Suicide only, an alert monster may sense you anyway: each of its turns it has a 30% chance to try (every turn if it is hurt), and the try succeeds with 0.85 to the power of (stealth + 1), less 5% for each tile between you. Each success adds 1 alertness back and keeps it hunting where it last saw you.',
           'A monster that walks into you while you are invisible rolls to hit you; if it would have hit, you are discovered and it is fully alert again (except on the very turn you vanished).',
           'Attacking ends it. Shadow Walk cannot be cast while an alert monster that is not blind or asleep can see you (the slot says FIND COVER).'),
       ];
@@ -368,7 +368,8 @@ export class UI {
     const db = this.db;
     // as the original's favourites: act, class, look, difficulty and each
     // class's own perk picks are remembered between runs
-    const sel = { classId: db.classes[0].ID, chapter: 1, difficulty: 1, female: false, skin: 0, perkSel: {} };
+    // (ChapterState: the last difficulty chosen, else the first, Normal)
+    const sel = { classId: db.classes[0].ID, chapter: 1, difficulty: 0, female: false, skin: 0, perkSel: {} };
     const saved = getJson('create', null);
     if (saved) {
       if (db.classes.some((c) => c.ID === saved.classId)) sel.classId = saved.classId;
@@ -896,7 +897,7 @@ export class UI {
             h('span', { class: 'rank' }, `${i + 1}.`),
             icon('player', playerFrame(r.sprite, r.female, r.skin, ''), 36),
             h('div', { class: 'hs-who' },
-              h('div', {}, h('b', {}, this.db.str(r.classId, r.classId)), ` lv ${r.level} · ${['Easy', 'Normal', 'Hard'][r.difficulty] || ''}`, ...r.perks.map((x) => icon('perks', x, 16))),
+              h('div', {}, h('b', {}, this.db.str(r.classId, r.classId)), ` lv ${r.level} · ${(DIFFICULTY[r.difficulty] || {}).name || ''}`, ...r.perks.map((x) => icon('perks', x, 16))),
               h('div', { class: 'hs-score' }, `${scoreOf(r).total} pts`))),
           h('div', { class: 'hs-line' }, `${where} · ${r.kills} kills · ${r.gold}g · ${fmt(r.ticks)}${r.continues ? ` · ${r.continues} continue${r.continues > 1 ? 's' : ''}` : ''}`),
           cause ? h('div', { class: 'hs-line' }, cause, r.killerName ? ' ' : '', r.killerName ? h('span', { class: 'gold' }, r.killerName) : '', r.killerSprite ? icon('monsters', r.killerSprite, 20) : null) : null,
@@ -927,7 +928,7 @@ export class UI {
         row(`${g.killCount || 0} kills`, s.kills),
         row(`${p.gold} gold`, s.gold),
         row(`Time (${mins}:${String(secs).padStart(2, '0')})`, -s.time),
-        row(`Difficulty: ${['Easy', 'Normal', 'Hard'][g.difficulty || 0] || ''}`, '×' + diffMult.toFixed(1)),
+        row(`Difficulty: ${g.isTower ? 'Tower' : (DIFFICULTY[g.difficulty || 0] || {}).name || ''}`, '×' + diffMult.toFixed(1)),
         g.continueCount ? row(`${g.continueCount} continue${g.continueCount > 1 ? 's' : ''}`, '×' + contMult.toFixed(2)) : null,
         h('tr', { class: 'total' }, h('td', {}, 'Score'), h('td', { class: 'num' }, s.total + ' pts'))));
   }
@@ -1585,11 +1586,16 @@ export class UI {
     setTimeout(() => this.audio && this.audio.sfx('menu_clear2', 0.8), 700);
   }
 
-  showIntro(introId) {
+  showIntro(introId, title = '', classLine = null) {
     const key = { C1_START: 'AsterionIntro' }[introId];
     const text = key && this.db.descriptions.get(key);
-    if (!text) return;
-    const box = h('div', { class: 'panel' }, h('p', { class: 'story' }, text), h('button', { class: 'big', onclick: () => this.closeOverlay() }, 'Onward'));
+    const line = classLine ? classLine.replace(/\\n/g, '\n') : null;
+    if (!text && !line) return;
+    const box = h('div', { class: 'panel' },
+      text ? h('p', { class: 'story' }, text) : null,
+      line ? h('h3', {}, title) : null,
+      line ? h('p', { class: 'story' }, h('i', {}, line)) : null,
+      h('button', { class: 'big', onclick: () => this.closeOverlay() }, 'Onward'));
     this.openOverlay(box);
   }
 
@@ -2622,7 +2628,10 @@ export class UI {
           setTimeout(() => el.remove(), 2800);
         }
         this.audio && this.audio.playMusic(g.plotRow.Music || 'MainThemeOne');
-        if (e.intro) setTimeout(() => this.showIntro(e.intro), 50);
+        // GameUI.showPlotDlg: under a story level's name, a line for your class
+        // (<Intro>_<CLASS>), shown as the Tower's floor lines are
+        const classLine = e.intro && g.player && g.db.descriptions.get(e.intro + '_' + g.player.classId);
+        if (e.intro) setTimeout(() => this.showIntro(e.intro, e.title, classLine), 50);
         // a tower floor's line of story, under its floor headline
         const twr = e.towerText && g.db.descriptions.get(e.towerText);
         if (twr) setTimeout(() => this.openOverlay(h('div', { class: 'panel' }, h('h3', {}, e.title), h('p', { class: 'story' }, twr.replace(/\\n/g, '\n')), h('button', { class: 'big', onclick: () => this.closeOverlay() }, 'Onward'))), 50);
