@@ -4,6 +4,9 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **Fixed: the menu music followed you into the game.** Continuing a saved run from the title screen left the title's menu theme playing in the level. It now starts the level's own music (or the boss's, if the boss had already appeared), as the original does when it loads a level.
+- **Music starts on your first tap:** iPhone browsers only allow sound after a tap, and Safari counts the end of a touch rather than its start, so the title's menu theme could stay silent until a later tap (often the Continue button, which is how it ended up in the level). Sound now starts from whichever part of your first tap the browser accepts.
+
 - **Stat names read as words:** names like "Unarmeddamage" now read "unarmed damage" everywhere (also bow damage, dog damage, pistol damage, spell damage, leech damage, wrath power, detect danger, uppercut knockback), in lower case like the game's other stat names.
 
 - **Animations checked against the original (every timed effect in its game code):**

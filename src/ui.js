@@ -505,6 +505,14 @@ export class UI {
     // going back after a death counts as a continue, which costs score
     if (continued) g.continueCount = (g.continueCount || 0) + 1;
     this.afterLoad();
+    // CqLevel.resumeMusic on a loaded level: its own music (or the boss's, once
+    // a boss has made its entrance), not the title screen's
+    this.levelMusic();
+  }
+
+  levelMusic() {
+    const g = this.game;
+    if (g && this.audio) this.audio.playMusic(g.bossMusic || g.plotRow.Music || 'MainThemeOne');
   }
 
   // CqTutorial: three hints, each shown once (Options can bring them back).
@@ -827,7 +835,7 @@ export class UI {
     // GameUI.showUI: the HUD comes back
     this.hudTop.style.visibility = this.hudBottom.style.visibility = this.pad.style.visibility = '';
     this.afterLoad();
-    this.audio && this.audio.playMusic(g.bossMusic || g.plotRow.Music || 'MainThemeOne');
+    this.levelMusic();
     this.savedTurn = -1;
     g.saveCheckpoint();
     this.flushEvents();
@@ -2163,9 +2171,10 @@ export class UI {
   // ---------- input ----------
   bindInput() {
     let start = null;
+    // browsers start sound only from a tap or a key; iOS Safari counts the
+    // end of a touch (and the click), not its start, so listen for all of them
     const unlock = () => this.audio && this.audio.unlock();
-    window.addEventListener('pointerdown', unlock, true);
-    window.addEventListener('keydown', unlock, true);
+    for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock, true);
     this.canvas.addEventListener('pointerdown', (e) => {
       start = { x: e.clientX, y: e.clientY, t: performance.now() };
       clearTimeout(this.pressTimer);
