@@ -928,8 +928,14 @@ export class UI {
       out.push([`Stealth ${before.stealth} → ${after.stealth}: an unaware monster that can see you notices you on ${pc(n(before.stealth))} → ${pc(n(after.stealth))} of its turns (${pc(n0(before.stealth))} → ${pc(n0(after.stealth))} before it suspects anything), half as often from ${far(before.stealth)} → ${far(after.stealth)} tiles away or more`, after.stealth > before.stealth]);
     }
     if (before.speed !== after.speed) {
-      const t = (v) => (10 * effectiveSpeed(v) / effectiveSpeed(10)).toFixed(1).replace(/\.0$/, '');
-      out.push([`Speed ${before.speed} → ${after.speed}: you get ${t(before.speed)} → ${t(after.speed)} turns for every 10 a speed 10 monster gets`, after.speed > before.speed]);
+      // against the fastest monster here that moves (not merchants, summons,
+      // traps or tentacles)
+      let fast = null;
+      for (const m of foes) if (!m.summoned && (!fast || m.stat('speed') > fast.stat('speed'))) fast = m;
+      const vs = fast ? fast.stat('speed') : 10;
+      const t = (v) => (10 * effectiveSpeed(v) / effectiveSpeed(vs)).toFixed(1).replace(/\.0$/, '');
+      const who = fast ? `the fastest monster here (${fast.name}, speed ${vs})` : 'a speed 10 monster';
+      out.push([`Speed ${before.speed} → ${after.speed}: you get ${t(before.speed)} → ${t(after.speed)} turns for every 10 that ${who} gets`, after.speed > before.speed]);
     }
     if (before.spellResist !== after.spellResist)
       out.push([`Spell resist ${before.spellResist} → ${after.spellResist}: you shrug off enemy spells ${pc(Math.max(0, resistChance(before.spellResist)))} → ${pc(Math.max(0, resistChance(after.spellResist)))} of the time`, after.spellResist > before.spellResist]);

@@ -667,6 +667,7 @@ export function installSpells(Game) {
         const spot = this.findSummonSpot(user);
         if (spot) {
           const w = this.spawnMob('Wisp', spot[0], spot[1], R);
+          if (w) w.summoned = true;
           if (w) {
             w.neverSeen = !this.visible(w.x, w.y);
             this.float(w, this.db.str('POPUP_FORM', 'Form Wisp'), '#2db6d2');
@@ -951,6 +952,7 @@ export function installSpells(Game) {
     const spot = this.findSummonSpot(user);
     if (!spot) return;
     const m = this.spawnMob('Elemental', spot[0], spot[1], R);
+    if (m) m.summoned = true;
     if (!m) return;
     m.tier = user.tier || 0;
     m.neverSeen = !this.visible(m.x, m.y);
@@ -963,6 +965,7 @@ export function installSpells(Game) {
   P.spawnMirror = function (user, x, y) {
     if (this.actorAt(x, y) || !this.map.passable(x, y)) return null;
     const m = this.spawnMob(user.isPlayer ? this.db.mobs[0].MobID : user.mobId, x, y, R);
+    if (m) m.summoned = true;
     if (!m) return null;
     m.mirrorOf = user.isPlayer ? 'player' : user.mobId;
     m.sprite = user.isPlayer ? null : user.sprite;
@@ -1327,6 +1330,7 @@ export function installSpells(Game) {
       for (const mid of [v.MobID1, v.MobID2, v.MobID3, v.MobID4, v.MobID5, v.MobID6].filter(Boolean)) {
         const m = this.spawnMob(mid, cx, cy, R, true);
         if (!m) continue;
+        m.summoned = true;
         m.packId = user.packId;
         m.tier = user.tier || 0;
         m.aware = m.maxAware;
