@@ -1438,6 +1438,8 @@ export class UI {
       h('button', { class: 'chip' + (tab === 'stats' ? ' on' : ''), onclick: () => this.showCharacter('stats') }, 'Hero'),
       h('button', { class: 'chip' + (tab === 'talents' ? ' on' : '') + (p.talentPoints ? ' glow' : ''), onclick: () => this.showCharacter('talents') }, `Talents${p.talentPoints ? ' (' + p.talentPoints + ')' : ''}`),
       h('button', { class: 'chip' + (tab === 'log' ? ' on' : ''), onclick: () => this.showCharacter('log') }, 'Log'));
+    // Close at the top as well as the bottom, as the shop's Leave
+    put(box, h('button', { onclick: () => this.closeOverlay() }, 'Close'));
     put(box, tabs);
     if (tab === 'stats') {
       const st = (k, label) => h('span', {}, h('b', {}, label), ' ', p.stat(k));

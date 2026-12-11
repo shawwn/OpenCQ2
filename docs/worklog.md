@@ -151,3 +151,4 @@ Systems not yet compared line by line, and new kinds of problem.
   - GameUI.showPlotDlg puts getString(Intro) over getString(Intro + "_" + class) (C1_START_FIGHTER and so on, 26 per class) on story levels with an Intro; ours showed only the title. Shown now in the intro panel (with Act 1's opening text) or a panel of its own, as the Tower's floor lines.
   - Matched: the Fighter on Normal, 22 hp, attack 11, defense 11, speed 6, intellect 8, faith 8, resist 0, stealth 0; helm, leather armour, short sword; Ankh, health potion, whetstone; Berserk; the first trait (Leading The Charge, morale_levelclear) chosen by default.
   - Checked: layout {}, CLERIC Act 1 and THIEF Act 3 won.
+- **Close at the top of the Hero window (Shawn).** showCharacter puts a Close button above the tab row (the tabs fill the row), as the shop's Leave and What's new's Menu; the bottom one stays. Checked on Hero, Talents and Log; the top button closes it; layout {}.

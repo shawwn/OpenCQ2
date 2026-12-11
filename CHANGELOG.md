@@ -2,6 +2,10 @@
 
 What changed in OpenCQ2, newest first. The game shows this under **What's new** on the title screen. Differences from the original that remain, and the original's bugs we fixed on purpose, are listed in docs/todo.md; docs/worklog.md has the fuller story of each day's work.
 
+## 11 December 2026
+
+- **The Hero window has a Close button at the top** as well as the bottom, on all three tabs.
+
 ## 10 December 2026 (evening)
 
 - **Audit 10 of 10 (side by side with the original), and the audits are done:**
