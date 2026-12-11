@@ -352,7 +352,9 @@ export class UI {
           "Hitting a monster with dots or a ? (or striking from invisibility) is a sneak attack: its defense counts as 0, and you deal 1.5× damage, or 2.5× with a light weapon such as a dagger.",
           'A sneak attack never crits, and it alerts the monster.'),
         ...sec('Invisibility',
-          'While you are invisible, an alert monster drops to 2 alertness at once, then 1 less each turn, down to the dots.',
+          "While you are invisible, an alert monster drops to 2 alertness on its next turn, then 1 less on each of its turns after that: the ? at 0, the dots at −1. They are the monster's turns, so a slower monster takes more of yours.",
+          'On Hard only, an alert monster may sense you anyway: each of its turns it has a 30% chance to try (every turn if it is hurt), and the try succeeds with 0.85 to the power of (stealth + 1), less 5% for each tile between you. Each success adds 1 alertness back and keeps it hunting where it last saw you.',
+          'A monster that walks into you while you are invisible rolls to hit you; if it would have hit, you are discovered and it is fully alert again (except on the very turn you vanished).',
           'Attacking ends it. Shadow Walk cannot be cast while an alert monster that is not blind or asleep can see you (the slot says FIND COVER).'),
       ];
     }
