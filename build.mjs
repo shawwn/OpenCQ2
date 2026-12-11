@@ -20,6 +20,8 @@ const CSS_TAG = '<link rel="stylesheet" href="style.css">';
 const v = createHash('sha1').update(js).update(css).digest('hex').slice(0, 10);
 writeFileSync('app.js', js);
 writeFileSync('index.html', tpl.replace(CSS_TAG, `<link rel="stylesheet" href="style.css?v=${v}">`).replace(SRC_TAG, `<script src="app.js?v=${v}"></script>`));
+// the newest version, for the page's update check (src/main.js)
+writeFileSync('version.json', JSON.stringify({ v }) + '\n');
 console.log('wrote index.html + app.js, version', v);
 
 const single = tpl.replace(CSS_TAG, `<style>\n${css}\n</style>`).replace(SRC_TAG, `<script>\n${js.replace(/<\/script/gi, '<\\/script')}\n</script>`);

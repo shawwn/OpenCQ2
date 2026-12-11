@@ -397,6 +397,8 @@ export function installRespawn(Game) {
     b.count = (b.count || 1) - 1;
     if (b.count <= 0) p.belt[k] = null;
     this.respawnPlayer(true);
+    // GameUI.flashAnkh: the giant ankh over the screen
+    this.events.push({ type: 'ankh' });
     this.ach('ACH_MISC_RESURRECT');
     this.events.push({ type: 'sfx', name: 'potionequipped' });
     return true;

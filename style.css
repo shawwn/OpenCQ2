@@ -313,3 +313,10 @@ label.toggle input { width: 22px; height: 22px; flex: none; }
   .topbtns .btnpair { flex-direction: column; width: auto; }
   .topbtns .btnpair .menu { flex: none; width: 40px; height: 40px; font-size: 18px; }
 }
+/* the Ankh bringing you back (GameUI.flashAnkh) */
+.ankhflash { position: absolute; z-index: 55; pointer-events: none; }
+.ankhflash img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; object-fit: contain; }
+.ankhflash .ankh { opacity: 0; animation: ankhShow 1.5s linear forwards; }
+.ankhflash .glow { filter: brightness(0) invert(1); opacity: 0; animation: ankhGlow 0.4s linear forwards; }
+@keyframes ankhGlow { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes ankhShow { 0% { opacity: 0; } 6% { opacity: 1; } 60% { opacity: 1; } 100% { opacity: 0; } }

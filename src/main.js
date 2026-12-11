@@ -8,6 +8,66 @@ import { Audio } from './audio.js';
 
 const root = document.getElementById('app');
 
+// ---------- updates ----------
+// The page GitHub Pages serves can be up to 10 minutes stale (it sends
+// max-age=600 and that can't be changed), but app.js carries its build's
+// version (app.js?v=...). On load, and when you come back to the tab while
+// no game is running, the newest version is asked for past every cache
+// (version.json, no-store) and, if it's newer, the page moves to a fresh
+// address for it. Nothing pops up; once you're on a new build, the title
+// screen opens What's new.
+const BUILT = (() => {
+  try {
+    return new URL(document.currentScript.src).searchParams.get('v');
+  } catch {
+    return null;
+  }
+})();
+async function newerBuild() {
+  if (!BUILT) return null;
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j && j.v && j.v !== BUILT ? j.v : null;
+  } catch {
+    return null;
+  }
+}
+let uiRef = null;
+async function updateIfIdle() {
+  const v = await newerBuild();
+  if (!v) return;
+  // never in the middle of a run
+  if (uiRef && uiRef.game && uiRef.game.state !== 'over') return;
+  let tried = null;
+  try {
+    tried = sessionStorage.getItem('opencq2.updatingTo');
+  } catch {}
+  // went there already and still got this build (GitHub not caught up yet)
+  if (tried === v) return;
+  try {
+    sessionStorage.setItem('opencq2.updatingTo', v);
+  } catch {}
+  const u = new URL(location.href);
+  u.searchParams.set('v', v);
+  location.replace(u.toString());
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') updateIfIdle();
+});
+updateIfIdle();
+// What's new, once, when this build is newer than the last one seen here
+function changesAfterUpdate(ui) {
+  if (!BUILT) return;
+  let seen = null;
+  try {
+    seen = localStorage.getItem('opencq2.seenBuild');
+    localStorage.setItem('opencq2.seenBuild', BUILT);
+  } catch {}
+  if (seen && seen !== BUILT && !ui.game) ui.showChanges();
+}
+
 // Keep the game inside what is actually on screen. If the page got zoomed in
 // (a double tap or pinch), snap the zoom back and fit to the visible area.
 function fitToScreen() {
@@ -93,7 +153,9 @@ async function start(pack) {
     },
   });
   window.__opencq2 = ui;
+  uiRef = ui;
   ui.showTitle();
+  changesAfterUpdate(ui);
 }
 
 (async () => {

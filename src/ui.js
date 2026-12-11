@@ -687,6 +687,30 @@ export class UI {
   }
 
   // a whole image from the SWF, scaled up crisply, as a data URL
+  // GameUI.flashAnkh and decayAnkh: a white ankh flashes in over 0.1 s,
+  // the ankh shows through as the white fades (0.3 s), and from 0.9 s it
+  // fades out over 0.6 s. Sized as the original: the art scaled by the
+  // screen against 320 by 480, 45% of the way down the free space.
+  flashAnkh() {
+    const img = this.atlas.images.giant_ankh_png;
+    if (!img) return;
+    const R = this.root.getBoundingClientRect();
+    const sc = Math.min(R.height / 480, R.width / 320);
+    const w = Math.round(img.width * sc), ht = Math.round(img.height * sc);
+    if (!this.ankhUrl) {
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      c.getContext('2d').drawImage(img, 0, 0);
+      this.ankhUrl = c.toDataURL();
+    }
+    const src = this.ankhUrl;
+    const box = h('div', { class: 'ankhflash', style: `left:${Math.round((R.width - w) / 2)}px;top:${Math.round(0.45 * (R.height - ht))}px;width:${w}px;height:${ht}px` },
+      h('img', { class: 'ankh', src }), h('img', { class: 'glow', src }));
+    this.root.append(box);
+    setTimeout(() => box.remove(), 1700);
+  }
+
   imgUrl(name, size) {
     this.imgUrls = this.imgUrls || new Map();
     const key = name + '@' + size;
@@ -2271,6 +2295,7 @@ export class UI {
     const g = this.game;
     if (!g) return;
     {
+      if (e.type === 'ankh') this.flashAnkh();
       if (e.type === 'msg') {
         if (e.delay) setTimeout(() => this.game === g && this.addNote(e.text), e.delay * 1000);
         else this.addNote(e.text);
