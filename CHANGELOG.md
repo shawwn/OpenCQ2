@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 11 December 2026
 
+- **A Classicist's MP fills up when you clear a level**, along with your health (our change: the original carries MP over as you left it). A Rosary blocks only the healing. Max MP lowered by an XP-charged skill still comes back only with XP.
 - **"If you equip it" still weighs attack and defense once a level is cleared:** with every monster dead it used to show only the bare numbers. Now it compares against the monsters the level started with, so you still see how often you'd hit, crit and be hit. (In a game already in progress on this update, the current level uses the original's typical monster for that depth instead, until you take the stairs.)
 - **A Classicist's Magic skills show their MP cost** in the skill's card, with how much MP you have, how many turns until you can afford it, and how fast MP refills. Before, the card gave a recharge time, which doesn't apply to them: they run on MP.
 - **"Skip Turn" and "Missed" keep pace with the fighting again:** they appear the moment you wait or a blow misses, as damage numbers do, instead of lining up behind the popups before them. The original does this for "Skip Turn"; the "Missed" and "Blocked" over a melee miss are our own addition, so they follow the blows they belong to.

@@ -1357,8 +1357,16 @@ export class Game {
         this.events.push({ type: 'sfx', name: 'potionequipped' });
       }
     }
+    this.refillManaAtExit();
     if (p.buff('noncombatant') > 0)
       for (const m of this.mobs) if (m.alive && m.faction === 'monster' && m.xpValue) this.gainXp(2 * m.xpValue * Math.pow(3, m.tier || 0));
+  }
+
+  // Ours (the original's level end restores health only): a Classicist's MP
+  // fills up to its current max, Rosary or not, since that blocks healing
+  refillManaAtExit() {
+    const p = this.player;
+    if (p.buff('classicist') > 0 && p.mana < p.manaMax) this.adjustMana(p, p.manaMax - p.mana);
   }
 
   pickupHere(explicit) {

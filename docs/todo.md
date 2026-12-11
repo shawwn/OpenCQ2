@@ -30,6 +30,8 @@ Where the original's mobile and desktop builds differ (Configuration.shouldUseMo
 
 - Numbers on skills and gear (spellEffectLines, gearFlagNumbers, the light and heavy weapon lines) are ours: the original's popups use the description text alone. Each number is read from how the game applies the effect.
 
+- A Classicist's MP fills up at the end of each level (at the moment health is restored, and even when a Rosary blocks the healing), up to the current max: ours, at Shawn's request. The original's level ending restores health only, and fills MP just on a Mana Potion, an Ankh or Continue.
+
 - A Classicist's Magic skills list their MP cost in the skill's card (with what you have, the turns until you can pay, and how fast MP refills), in place of the recharge time, which doesn't apply to them. That card text is ours: the original prints the cost only on the skill's slot (below).
 
 - Skill slots: the original's CqInventoryProxy prints a small counter in each skill slot's corner: the turns until it's charged, a count followed by " hit" or "% xp" for skills that charge from hits or XP, and for a Classicist's Magic skill its MP cost (or what you have over the cost, tinted, when you're short). Ours shows the charge wedge only, and puts these figures in the skill's card instead.

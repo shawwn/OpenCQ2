@@ -2323,6 +2323,9 @@ export class UI {
     setTimeout(() => {
       if (!still()) return el.remove();
       el.append(h('div', { class: 'l3' + (blocked ? ' blocked' : '') }, blocked ? s('UI_LEVELCOMPLETE3X', 'Healing Blocked by Rosary') : s('UI_LEVELCOMPLETE3', 'Health Restored')));
+      // (ours) a Classicist's MP bar fills at the same moment
+      g.refillManaAtExit();
+      if (blocked) this.updateHud();
       if (!blocked) {
         // healed now, as the original (the exit itself heals again, to no effect)
         p.hp = p.maxHp;
