@@ -4,6 +4,8 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **Audit 8 of 10 (save and reload):** a reloaded game now proven to play out exactly as it would have without the reload, turn for turn, in every act, the Tower and mid boss fight. Nothing to fix.
+
 - **Sounds as in the original (audit 7 of 10):**
   - Fights sound as the original's: your blows (bare-handed, metal, or a metal crit on sneak attacks and criticals), other blows quieter and fading with distance, misses as blocks or whiffs, and a separate sound for each killing blow. You hear them even when you can't see the fight, as in the original.
   - Your death and the bosses' now use the original's death sound (a different recording was playing).
