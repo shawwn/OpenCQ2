@@ -30,6 +30,13 @@ export class Audio {
   unlock() {
     if (!this.ctx) this.makeContext();
     if (!this.ctx) return;
+    // the first tap after coming back to the app: iOS Safari can leave the old
+    // context silent even when it says it's running, so a fresh one takes over
+    if (this.wasHidden) {
+      this.wasHidden = false;
+      this.rebuild();
+      return;
+    }
     // iOS Safari leaves the context 'interrupted' (not just 'suspended') after
     // you switch apps, so anything but running gets a resume; if a context
     // won't come back, a fresh one replaces it
@@ -64,6 +71,30 @@ export class Audio {
     this.sfxGain.gain.value = SFX_MIX * this.sfxVol;
     this.sfxGain.connect(this.master);
     // decoded sounds belong to no context, so they carry over
+  }
+
+  // a new context, playing what was wanted (decoded sounds carry over)
+  rebuild() {
+    const old = this.ctx;
+    try { if (old) old.close(); } catch (e) {}
+    this.music = null;
+    this.musicKey = null;
+    this.makeContext();
+    if (!this.ctx) return;
+    const p = this.ctx.resume();
+    if (p && p.catch) p.catch(() => {});
+    const want = this.wantMusic;
+    this.stopMusic();
+    if (want) this.playMusic(want);
+  }
+
+  // leaving the app: hold the sound, and remember to rebuild it on the next tap
+  sleep() {
+    this.wasHidden = true;
+    if (this.ctx && this.ctx.state === 'running') {
+      const p = this.ctx.suspend();
+      if (p && p.catch) p.catch(() => {});
+    }
   }
 
   // back in the app: try to pick the sound up again at once (Safari may

@@ -2188,7 +2188,8 @@ export class UI {
     const unlock = () => this.audio && this.audio.unlock();
     for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock, true);
     // coming back to the app: sound picks up again
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && this.audio) this.audio.wake(); });
+    document.addEventListener('visibilitychange', () => { if (this.audio) document.hidden ? this.audio.sleep() : this.audio.wake(); });
+    window.addEventListener('pagehide', () => this.audio && this.audio.sleep());
     window.addEventListener('pageshow', () => this.audio && this.audio.wake());
     this.canvas.addEventListener('pointerdown', (e) => {
       start = { x: e.clientX, y: e.clientY, t: performance.now() };
