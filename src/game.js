@@ -2567,13 +2567,13 @@ export class Game {
         this.float(this.dog, this.db.str('UI_LEVEL', 'Level') + ' ' + p.level, '#ffff66');
         this.setDogLevel(this.dog, p.level);
       }
-      // a consecrated weapon grows with you
+      this.float(p, this.db.str('UI_LEVELUP1', 'Level Up!'), '#ffe14a');
+      // a consecrated weapon grows with you (its new damage after the news)
       const w = p.equip.WEAPON;
       if (p.buff('consecrate') > 0 && w && (w.buffs.consecrate || 0) > 0) {
         this.buffWeaponDamage(w);
         this.showWeaponDamage(p);
       }
-      this.float(p, this.db.str('UI_LEVELUP1', 'Level Up!'), '#ffe14a');
       this.msg(`You reached level ${p.level}. Spend your talent point.`);
       this.events.push({ type: 'levelup' });
     }

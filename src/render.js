@@ -12,6 +12,8 @@ export class Renderer {
     this.zoom = 2;
     this.cam = { x: 0, y: 0 };
     this.floats = [];
+    // popups waiting for the one over their spot to finish (GameUI.effectQueue)
+    this.floatQueue = [];
     this.flashes = new Map();
     this.blocks = new Map();
     this.bobs = new Map(); // each actor's last tile and when it last stepped
@@ -238,9 +240,26 @@ export class Renderer {
         y0: 0.25 - 3 / 16 - (big ? 7 : 5) / 16, rise: (big ? 18 : 10) / 16, drift: big ? 0 : (4 / 16) * (2 * Math.random() - 1) });
       return;
     }
-    const same = Math.min(3, this.floats.filter((f) => f.x === x && f.y === y && f.t < 0.4).length);
-    if (this.floats.length > 40) this.floats.shift();
-    this.floats.push({ x, y, text, color, t: 0, off: same * 0.45 });
+    // GameUI.showEffectText: one popup at a time over a spot; the next waits
+    // until the one there has risen and faded (startAvailableEffects)
+    if (this.floatQueue.length > 40) this.floatQueue.shift();
+    this.floatQueue.push({ x, y, text, color, t: 0 });
+    this.startFloats();
+  }
+
+  startFloats() {
+    for (let i = 0; i < this.floatQueue.length; i++) {
+      const f = this.floatQueue[i];
+      if (this.floats.some((o) => !o.dmg && o.x === f.x && o.y === f.y)) continue;
+      this.floats.push(f);
+      this.floatQueue.splice(i--, 1);
+    }
+  }
+
+  // GameUI.clearEffectText: gone, waiting ones too (leaving a level)
+  clearFloats() {
+    this.floats = [];
+    this.floatQueue = [];
   }
 
   // CqActor.applyMeleeEffect: a blow that lands tints the victim 0xFF8080,
@@ -564,7 +583,9 @@ export class Renderer {
     ctx.textBaseline = 'middle';
     const fs = Math.max(11, Math.round(T * 0.42));
     ctx.font = `bold ${fs}px system-ui, sans-serif`;
+    const before = this.floats.length;
     this.floats = this.floats.filter((f) => (f.t += dt) < (f.dur || 1.1));
+    if (this.floats.length < before && this.floatQueue.length) this.startFloats();
     const cubicOut = (k) => 1 - Math.pow(1 - k, 3);
     for (const f of this.floats) {
       if (f.dmg) {
@@ -582,8 +603,10 @@ export class Renderer {
         ctx.font = `bold ${fs}px system-ui, sans-serif`;
         continue;
       }
+      // CqFloatText: up 10 original pixels over 0.6 s (cubic out), then a
+      // half-second fade where it stopped
       const fx = ox + f.x * T + T / 2;
-      const fy = oy + f.y * T - T * 1.15 - f.t * T * 0.9 - f.off * T; // above the damage numbers
+      const fy = oy + f.y * T - T * 1.15 - (10 / 16) * T * cubicOut(Math.min(1, f.t / 0.6)); // above the damage numbers
       ctx.globalAlpha = Math.max(0, 1 - Math.max(0, f.t - 0.6) / 0.5);
       ctx.lineWidth = 3;
       ctx.strokeStyle = '#000';

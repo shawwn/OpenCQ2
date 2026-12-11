@@ -953,7 +953,7 @@ export class UI {
 
   afterLoad() {
     this.closeOverlay();
-    this.renderer.floats = [];
+    this.renderer.clearFloats();
     this.snapCam = true;
     this.flushEvents();
     this.updateHud();
@@ -2293,6 +2293,8 @@ export class UI {
     const blocked = p.buff('blockAutoHealing') !== 0;
     this.levelEnding = true;
     this.cutscene = true;
+    // (runLevelExit clears the popups first)
+    this.renderer.clearFloats();
     // (a level's title card still showing makes way for the banner)
     this.renderer.title = null;
     this.mode = null;
@@ -2333,6 +2335,7 @@ export class UI {
       this.levelEnding = false;
       this.cutscene = false;
       if (!still()) return;
+      this.renderer.clearFloats();
       // the healing and its sound have already been shown
       g.quietExit = true;
       g.playerAct({ type: 'descend' });
