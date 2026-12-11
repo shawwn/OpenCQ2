@@ -36,7 +36,8 @@ button.subtle { background: transparent; color: var(--muted); }
 .bars { flex: 1; min-width: 0; }
 .bar { position: relative; height: 16px; background: #000a; border: 1px solid #000; border-radius: 4px; overflow: hidden; margin-bottom: 3px; }
 .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#e34a4a, #9b1d1d); }
-.bar.xp { height: 6px; }
+.bar.xp { height: 12px; }
+.bar.xp span { font-size: 9.5px; line-height: 11px; }
 .bar.mp i { background: linear-gradient(#5a8cff, #1f3c9e); }
 .bar.xp i { background: linear-gradient(#7ab8ff, #2c62b8); }
 .bar span { position: absolute; left: 6px; top: 0; font-size: 11px; line-height: 14px; text-shadow: 0 1px 2px #000; }

@@ -4,6 +4,9 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **The experience bar shows your experience** ("130 / 200": so far, and what the next level takes), as the Hero tab counts it.
+- **The magnifier turns off when you close the Hero and Talents window**, so it opens in its normal view next time (going into a detail and back keeps it on).
+
 - **What your stats mean:** tap the magnifier on the Hero tab and every stat shows what it does for you right now, as the original's character sheet: your chance to hit and to crit, to block, your turn time, your charge rates, how quickly monsters notice you, your chance to resist. Tap a stat for the full story: what it does, and how much comes from your class, talents, equipment and other effects.
 - **Gear shows what it does for you:** inspecting a piece of gear now shows your stat and what it means, and the same with this item (or, for what you wear, without it), as the original's item screens.
 - **Fixed: a shrill click when switching apps.** The sound now fades out in a moment instead of being cut off.

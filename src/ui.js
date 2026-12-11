@@ -967,6 +967,10 @@ export class UI {
   }
   closeOverlay() {
     if (this.game && this.game.state === 'ready') this.autosave();
+    // the Hero and Talents magnifiers are off again next time (moving between
+    // a detail and its tab replaces the panel without closing it)
+    this.equipInspect = false;
+    this.talentInspect = false;
     this.overlay.classList.add('hidden');
     this.overlay.innerHTML = '';
     if (this.game && this.game.prompt && this.game.prompt.type === 'shop') this.game.prompt = null;
@@ -1604,7 +1608,8 @@ export class UI {
           const [mp, mpMax] = g.manaShown(p);
           return h('div', { class: 'bar mp' }, h('i', { style: `width:${mpMax ? (100 * mp) / mpMax : 0}%` }), h('span', {}, `MP ${mp} / ${mpMax}`));
         })() : null,
-        h('div', { class: 'bar xp' }, h('i', { style: `width:${xpFrac * 100}%` })),
+        // your experience, as the Hero tab counts it: so far / the next level
+        h('div', { class: 'bar xp' }, h('i', { style: `width:${xpFrac * 100}%` }), h('span', {}, `${Math.floor(p.xp)} / ${Math.floor(xp1)}`)),
         h('div', { class: 'where' }, g.isTower ? `Tower · floor ${g.levelIndex + 1}` : `${g.db.str('ACT' + g.chapter, 'Act ' + g.chapter)} · ${g.levelIndex + 1}/${g.plotRows.length}`,
           // every enemy on this level is dead
           g.levelEnemiesLeft() === 0 ? h('span', { class: 'cleared', title: 'Every enemy here is dead', 'aria-label': 'Level cleared' }, ' ✓') : null,
