@@ -270,14 +270,15 @@ label.toggle input { width: 22px; height: 22px; flex: none; }
 .where .cleared { color: #4cd964; font-weight: 900; text-shadow: 0 0 6px rgba(76, 217, 100, 0.55); }
 .slots .slot small.count { position: absolute; top: 3px; right: 4px; bottom: auto; padding: 0; font-size: 11px; font-weight: bold; color: #fff; text-shadow: 0 1px 2px #000; }
 /* iPad and other big screens (not a phone on its side): much bigger skill
-   slots, and a somewhat bigger arrow pad, with the log and pad moved up to
-   clear them. The skill row is 6 + 84 + 5 + 50 + 8 = 153px tall with the belt. */
+   and belt slots, and a somewhat bigger arrow pad, with the log and pad moved
+   up to clear them. The two rows are 6 + 84 + 5 + 84 + 8 = 187px tall. */
 @media (min-width: 700px) and (min-height: 700px) {
-  :root { --hud-h: 186px; --pad-b: 160px; --pad-w: 190px; --pad-gutter: 206px; }
-  .spells { gap: 8px; }
-  .spells .slot { width: 84px; height: 84px; border-radius: 12px; }
-  .spells .slot img { width: 64px; height: 64px; }
+  :root { --hud-h: 220px; --pad-b: 194px; --pad-w: 190px; --pad-gutter: 206px; }
+  .spells, .belt { gap: 8px; }
+  .spells .slot, .belt .slot { width: 84px; height: 84px; border-radius: 12px; }
+  .spells .slot img, .belt .slot img { width: 64px; height: 64px; }
   .spells .slot .key { font-size: 12px; left: 5px; top: 3px; }
+  .belt .slot .count { font-size: 15px; right: 6px; bottom: 3px; }
   .spells .slot .cover { font-size: 15px; }
   .padbtn { font-size: 25px; border-radius: 14px; }
   .padbtn.center { font-size: 15px; }
