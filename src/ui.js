@@ -1934,8 +1934,8 @@ export class UI {
     } else if (g.player.spells.includes(s)) {
       const rate = g.chargeRate(g.player, s);
       if (rate > 0) {
-        const full = Math.ceil(s.required / rate);
-        const left = Math.max(0, Math.ceil((s.required - s.points) / rate));
+        const full = Math.ceil(s.required / rate - 1e-9);
+        const left = Math.max(0, Math.ceil((s.required - s.points) / rate - 1e-9));
         lines.push(`Full recharge: ${full} turn${full === 1 ? '' : 's'}` + (left > 0 && left < full ? ` (${left} to go)` : ''));
       } else lines.push('Not recharging right now');
     }
@@ -2101,6 +2101,14 @@ export class UI {
         case 'T_ARCHERY': {
           const out = [range(g.spellDamageRange('BOW', p, extra))];
           if (extra + have !== 0) out.push(`+${Math.round(Math.min(4, extra + have))} bow speed`);
+          // the Bow's full recharge (chargeRate: x 7 / (7 - min(4, bowDamage)))
+          const bow = p.spells.find((x) => x && x.id === 'BOW') || g.makeSpell('BOW');
+          const rate = bow ? g.chargeRate(p, bow) : 0;
+          if (rate > 0) {
+            const f = (b) => 7 / (7 - Math.min(4, b)), b0 = p.buff('bowDamage');
+            const n = Math.ceil(bow.required / ((rate / f(b0)) * f(b0 + extra)) - 1e-9);
+            out.push(`Bow recharges in ${n} turn${n === 1 ? '' : 's'}`);
+          }
           return out;
         }
         case 'T_WRATH_OF_GOD': {

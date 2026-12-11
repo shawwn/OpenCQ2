@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 11 December 2026
 
+- **The Archery talent shows how fast your Bow recharges**, now and at the next rank (a starting Ranger: 7 turns, then 6, 5 and 4 with each rank). Recharge times in skill cards also no longer come out one turn high now and then from rounding.
 - **Xiatol the dragon always has room for its whole body.** It could end up half inside a wall or over a pit: when it lost track of you, or fought on your side with no enemies around, it took ordinary one-tile steps, and it could appear a few tiles off its landing spot. Now every way it moves checks all nine tiles it covers, as in the original, and it lands exactly where it was meant to, nudging anything there aside. You also can't trade places with it when it's on your side.
 - **Teleport Other, Polymorph and a few others work on the act bosses as in the original.** We had treated the Minotaur and the dragon like the final boss, so Teleport Other bounced off both and Polymorph off the Minotaur. In the original only the final boss is immune to these (and the dragon to Polymorph).
 - **For a Classicist, "If you equip it" shows what Intellect does to your MP:** your max MP and how fast it refills (for example, "max MP 18 → 16, refilling about 0.5 → 0.46 a turn"). Before, it gave a charge rate that a Classicist's Magic skills don't use.
