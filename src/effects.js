@@ -347,7 +347,7 @@ export function installRespawn(Game) {
       for (let r = 2; r < 20 && !best; r += 2)
         for (let i = x - r; i <= x + r; i++)
           for (let j = y - r; j <= y + r; j++) {
-            if (!m.inb(i, j) || !m.passable(i, j) || this.actorAt(i, j)) continue;
+            if (!m.inb(i, j) || !m.standable(i, j) || this.actorAt(i, j)) continue;
             const d = (i - x) * (i - x) + (j - y) * (j - y);
             if (d < bd) {
               bd = d;

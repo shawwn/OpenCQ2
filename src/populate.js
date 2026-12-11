@@ -85,7 +85,7 @@ export function installPopulate(Game) {
     const idx = this.levelNumber();
     if (idx > 20) block -= Math.min(2, (idx - 1) / 30);
     block = Math.round(block);
-    const ok = (x, y) => Math.abs(at[0] - x) + Math.abs(at[1] - y) <= 3 && m.passable(x, y) && this.validMobPos(x, y, block);
+    const ok = (x, y) => Math.abs(at[0] - x) + Math.abs(at[1] - y) <= 3 && m.standable(x, y) && this.validMobPos(x, y, block);
     let n = 0;
     for (let k = 1; k < 6; k++) {
       let id = pack['MobID' + k];
@@ -129,7 +129,7 @@ export function installPopulate(Game) {
       const pack = this.packForLevel(R, level);
       let at = null;
       for (let t = 0; t < 5000; t++) {
-        const c = this.randomTileWhere(R, (x, y) => m.passable(x, y));
+        const c = this.randomTileWhere(R, (x, y) => m.standable(x, y));
         const d = Math.hypot(c[0] - p.x, c[1] - p.y);
         if (this.validMobPos(c[0], c[1]) && d >= 10 && d <= 17) {
           at = c;
@@ -154,7 +154,7 @@ export function installPopulate(Game) {
         if (rng.next() * count < weights[k]) at = [x, y];
       }
     if (count === 0) {
-      do at = this.randomTileWhere(rng, (x, y) => m.passable(x, y));
+      do at = this.randomTileWhere(rng, (x, y) => m.standable(x, y));
       while (!this.validMobPos(at[0], at[1]));
     }
     for (let y = 0; y < m.h; y++)
@@ -206,7 +206,7 @@ export function installPopulate(Game) {
     if (rng.next() * 100 < this.shopChance) {
       this.shopChance -= 100;
       let at;
-      do at = this.randomTileWhere(rng, (x, y) => m.passable(x, y));
+      do at = this.randomTileWhere(rng, (x, y) => m.standable(x, y));
       while (!this.validMobPos(at[0], at[1]));
       const mer = this.spawnMob('Merchant', at[0], at[1], rng, false, row.Tier || 0);
       if (mer) {
@@ -223,7 +223,7 @@ export function installPopulate(Game) {
     const weights = new Int8Array(m.w * m.h);
     for (let y = 0; y < m.h; y++)
       for (let x = 0; x < m.w; x++)
-        if (m.passable(x, y) && !(m.noPack && m.noPack[y * m.w + x])) weights[y * m.w + x] = Math.abs(x - s[0]) + Math.abs(y - s[1]) < clear ? 0 : 2;
+        if (m.standable(x, y) && !(m.noPack && m.noPack[y * m.w + x])) weights[y * m.w + x] = Math.abs(x - s[0]) + Math.abs(y - s[1]) < clear ? 0 : 2;
     for (let n = 0; n < this.specialPacksLeft; n++) {
       const pack = this.packOfType(rng, row.SpecialPack1ID);
       const at = this.choosePackLocation(rng, weights, 2, 8.5);
@@ -257,7 +257,7 @@ export function installPopulate(Game) {
     const rank = this.isTower ? (this.meta ? this.meta.highestRank : this.challengeRank || 0) : 0;
     let squire = rank >= 1 && (this.levelNumber() === 1 || Math.floor(rng.next() * 100) < rank);
     if (chests > 0) {
-      const room = (x, y) => m.roomFlag && m.roomFlag[y * m.w + x] === 1 && m.passable(x, y);
+      const room = (x, y) => m.roomFlag && m.roomFlag[y * m.w + x] === 1 && m.standable(x, y);
       if (m.roomTiles && m.roomTiles.length) {
         let fails = 0, spacing = 5;
         do {

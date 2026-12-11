@@ -963,7 +963,7 @@ export function installSpells(Game) {
 
   // A weaker copy of the caster.
   P.spawnMirror = function (user, x, y) {
-    if (this.actorAt(x, y) || !this.map.passable(x, y)) return null;
+    if (this.actorAt(x, y) || !this.map.standable(x, y)) return null;
     const m = this.spawnMob(user.isPlayer ? this.db.mobs[0].MobID : user.mobId, x, y, R);
     if (m) m.summoned = true;
     if (!m) return null;

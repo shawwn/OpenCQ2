@@ -4,6 +4,8 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **Fixed: monsters starting inside closed doors.** A monster placed as part of a group (and sometimes a summon, your dog, a boss's minions or a dodge sidestep) could be put on a closed door tile, then walk out of it without ever opening it, even while unaware of you, which unaware monsters can never do. That's the ogre you saw walk through a door. As in the original, actors and chests are now only placed on open ground: in 126 generated levels, none start in a doorway (46 did before).
+
 - **How to play explains invisibility properly:** the Stealth and awareness page now says that after you turn invisible an alert monster drops to 2 alertness on its own next turn (not at once) and then loses 1 per turn of its own, so a slow monster takes more of your turns; that on Hard an alert monster may still sense you (a 30% chance each turn to try, every turn if it's hurt, succeeding with 0.85^(stealth+1) less 5% per tile), each success putting 1 alertness back; and that a monster walking into you can discover you. All as in the original; checked over 160 timed casts.
 
 - **Recharge potions name your skills:** the Mana Potion and the Offering now list which of your current skills they would refill (with each one's charge now) and which are already full. The Mana Potion refills Magic skills (red border), the Offering refills Holy ones (cyan border); class skills (yellow border) aren't touched by either. Matches the original's rule exactly.

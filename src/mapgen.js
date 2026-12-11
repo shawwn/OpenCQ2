@@ -67,6 +67,11 @@ export class LevelMap {
     const t = this.type[k];
     return (!BLOCKING.has(t) || !!(this.walkTile && this.walkTile[k])) && !(this.propBlocks && this.propBlocks[k]);
   }
+  // somewhere an actor or a chest may be put (the original's flag 1): open
+  // ground, not a closed door, which is passable only by being opened
+  standable(x, y) {
+    return this.passable(x, y) && this.type[this.i(x, y)] !== 'doorClosed';
+  }
   isDoor(x, y) {
     const t = this.get(x, y);
     return t === 'doorClosed' || t === 'doorOpen';

@@ -396,7 +396,7 @@ export function installBosses(Game) {
     for (let tries = 100; tries > 0; tries--) {
       const x = Math.floor(x0 + R.next() * (x1 - x0)), y = Math.floor(y0 + R.next() * (y1 - y0));
       if (nearBoss(b, x, y)) continue;
-      if (m.passable(x, y) && !this.actorAt(x, y) && !this.actorAt(x - 1, y) && !this.actorAt(x + 1, y) && !this.actorAt(x, y - 1) && !this.actorAt(x, y + 1)) {
+      if (m.standable(x, y) && !this.actorAt(x, y) && !this.actorAt(x - 1, y) && !this.actorAt(x + 1, y) && !this.actorAt(x, y - 1) && !this.actorAt(x, y + 1)) {
         const t = this.spawnMob('FinalBossTen', x, y, R, true);
         if (t && ++made === n) break;
       }

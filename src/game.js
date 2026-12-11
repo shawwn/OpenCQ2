@@ -261,7 +261,7 @@ export class Game {
     for (let r = 2; r < 10; r++) {
       const opts = [];
       for (let y = p.y - r; y <= p.y + r; y++)
-        for (let x = p.x - r; x <= p.x + r; x++) if (this.map.passable(x, y) && !this.actorAt(x, y) && this.map.get(x, y) !== 'stairs' && this.los(p.x, p.y, x, y)) opts.push([x, y]);
+        for (let x = p.x - r; x <= p.x + r; x++) if (this.map.standable(x, y) && !this.actorAt(x, y) && this.map.get(x, y) !== 'stairs' && this.los(p.x, p.y, x, y)) opts.push([x, y]);
       if (opts.length) {
         opts.sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.y) - Math.hypot(b[0] - p.x, b[1] - p.y));
         [a.x, a.y] = opts[0];
@@ -457,7 +457,7 @@ export class Game {
       for (let dy = -r; dy <= r; dy++)
         for (let dx = -r; dx <= r; dx++) {
           const nx = x + dx, ny = y + dy;
-          if (this.map.passable(nx, ny) && !this.actorAt(nx, ny) && this.map.get(nx, ny) !== 'stairs') opts.push([nx, ny]);
+          if (this.map.standable(nx, ny) && !this.actorAt(nx, ny) && this.map.get(nx, ny) !== 'stairs') opts.push([nx, ny]);
         }
       if (opts.length) {
         const [nx, ny] = R.pick(opts);
@@ -535,7 +535,7 @@ export class Game {
   spawnBoss(row, rng) {
     const m = this.map;
     let pos = m.bossRoom ? [m.bossRoom.x + (m.bossRoom.w >> 1), m.bossRoom.y + (m.bossRoom.h >> 1)] : this.freeCellFar(rng, 20);
-    if (!m.passable(pos[0], pos[1])) pos = this.freeCellFar(rng, 20);
+    if (!m.standable(pos[0], pos[1])) pos = this.freeCellFar(rng, 20);
     const byChapter = { 1: ['C1Boss', ['Minotaur', 'Minotaur']], 2: ['DragonBoss', ['Dragonling']], 3: ['FinalBoss', ['FinalBossTen', 'FinalBossTen', 'FinalBossEye', 'FinalBossEye']] };
     const [bossId, minions] = byChapter[row.Chapter] || ['C1Boss', []];
     const boss = this.spawnMob(bossId, pos[0], pos[1], rng);
@@ -645,7 +645,7 @@ export class Game {
     }
     m.x = x;
     m.y = y;
-    if (near || this.actorAt(x, y) || !this.map.passable(x, y)) {
+    if (near || this.actorAt(x, y) || !this.map.standable(x, y)) {
       if (!this.placeNear(m, x, y)) return null;
     }
     m.startX = m.x;
@@ -2200,7 +2200,7 @@ export class Game {
           // a sidestep across the line of the blow: none from a diagonal attacker
           const sides = att.x === def.x ? [[def.x - 1, def.y], [def.x + 1, def.y]] : att.y === def.y ? [[def.x, def.y - 1], [def.x, def.y + 1]] : [];
           if (sides.length && R.next() < 0.5) sides.reverse();
-          const spot = sides.find(([x, y]) => this.map.passable(x, y) && !this.actorAt(x, y));
+          const spot = sides.find(([x, y]) => this.map.standable(x, y) && !this.actorAt(x, y));
           if (spot) {
             [def.x, def.y] = spot;
             def.hasDodged = true;
