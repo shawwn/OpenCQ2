@@ -2171,13 +2171,68 @@ export class UI {
     this.addNote(text);
   }
 
+  // GameState's level ending: on the stairs a white flash, "Area Cleared" and
+  // the level-up sting; at 1.2 s healing ("Healed", a chime) and its line; at
+  // 2.8 s a quarter second fade to black; at 3.4 s the next level.
   descend() {
     const g = this.game;
+    if (!g || this.levelEnding) return;
     this.autoPath = null;
-    g.playerAct({ type: 'descend' });
-    this.snapCam = true;
-    this.flushEvents();
-    this.updateHud();
+    // (a locked Tower door, without its key, says so at once)
+    const locked = g.isTower && (g.levelIndex + 1) % 4 === 0 && !g.player.belt.some((b) => b && b.id === 'KEY_TOWER');
+    if (!g.atExit() || g.state !== 'ready' || g.prompt || locked) {
+      g.playerAct({ type: 'descend' });
+      this.snapCam = true;
+      this.flushEvents();
+      this.updateHud();
+      return;
+    }
+    const p = g.player, s = (id, fb) => g.db.str(id, fb);
+    const blocked = p.buff('blockAutoHealing') !== 0;
+    this.levelEnding = true;
+    this.cutscene = true;
+    // (a level's title card still showing makes way for the banner)
+    this.renderer.title = null;
+    this.mode = null;
+    this.renderer.screenFlash = { color: '255,255,255', base: 128 / 255, t: 0, dur: 0.5 };
+    // (it drops in from above the screen over a second, as showLevelEnding(1))
+    const el = h('div', { class: 'levelend' }, h('div', { class: 'l1 drop' }, s('UI_LEVELCOMPLETE1', 'Area Cleared')));
+    this.root.append(el);
+    this.audio && this.audio.sfx('levelup');
+    const still = () => this.game === g;
+    setTimeout(() => {
+      if (!still()) return el.remove();
+      el.append(h('div', { class: 'l3' + (blocked ? ' blocked' : '') }, blocked ? s('UI_LEVELCOMPLETE3X', 'Healing Blocked by Rosary') : s('UI_LEVELCOMPLETE3', 'Health Restored')));
+      if (!blocked) {
+        // healed now, as the original (the exit itself heals again, to no effect)
+        p.hp = p.maxHp;
+        if (g.dog && g.dog.alive) g.dog.hp = g.dog.maxHp;
+        this.updateHud();
+        this.renderer.addFloat(p.x, p.y, s('POPUP_HEALED', 'Healed'), '#0080ff');
+        this.audio && this.audio.sfx('potionequipped');
+      }
+    }, 1200);
+    const black = h('div', { class: 'fadeblack' });
+    setTimeout(() => {
+      if (!still()) return;
+      this.root.append(black);
+      requestAnimationFrame(() => black.classList.add('on'));
+    }, 2800);
+    setTimeout(() => {
+      el.remove();
+      black.remove();
+      this.levelEnding = false;
+      this.cutscene = false;
+      if (!still()) return;
+      // the healing and its sound have already been shown
+      g.quietExit = true;
+      g.playerAct({ type: 'descend' });
+      g.quietExit = false;
+      g.lastExit = null;
+      this.snapCam = true;
+      this.flushEvents();
+      this.updateHud();
+    }, 3400);
   }
 
   // ---------- input ----------
@@ -2311,6 +2366,9 @@ export class UI {
     if (!g || g.state !== 'ready' || this.overlayOpen || this.cutscene) return;
     if (cmd.type === 'use') this.dismissHint('items');
     if (!fromAuto) this.autoPath = null;
+    // the Tower's stairs are climbed by stepping up into them: the level
+    // ending plays first, as on any other stairs
+    if (cmd.type === 'move' && cmd.dx === 0 && cmd.dy === -1 && g.isTower && g.onTowerStairs()) return this.descend();
     const now = performance.now();
     if (tap) this.queued = null;
     else if (now < this.nextActionAt) {
@@ -2439,8 +2497,9 @@ export class UI {
       else if (e.type === 'fadeOut') this.renderer.die(e.a, false, 0, { fade: true, dur: 2 });
       else if (e.type === 'newLevel') {
         this.snapCam = true;
-        // the original flashes half-white when a level ends
-        if (g.levelIndex > 0) this.renderer.screenFlash = { color: '255,255,255', base: 128 / 255, t: 0, dur: 0.5 };
+        // the original flashes half-white when a level ends (staged in descend;
+        // a level reached any other way still flashes here)
+        if (g.levelIndex > 0 && g.lastExit) this.renderer.screenFlash = { color: '255,255,255', base: 128 / 255, t: 0, dur: 0.5 };
         this.renderer.title = g.isTower ? { text: e.title, sub: 'The Tower', t: 0 } : { text: e.title || `Level ${g.levelIndex + 1}`, sub: `${g.db.str('ACT' + g.chapter, 'Act ' + g.chapter)} · ${g.levelIndex + 1} of ${g.plotRows.length}`, t: 0 };
         this.mode = null;
         this.autoPath = null;

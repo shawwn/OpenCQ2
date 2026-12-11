@@ -320,3 +320,10 @@ label.toggle input { width: 22px; height: 22px; flex: none; }
 .ankhflash .glow { filter: brightness(0) invert(1); opacity: 0; animation: ankhGlow 0.4s linear forwards; }
 @keyframes ankhGlow { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes ankhShow { 0% { opacity: 0; } 6% { opacity: 1; } 60% { opacity: 1; } 100% { opacity: 0; } }
+
+/* GameState's level ending: a quarter second fade to black before the next level */
+.fadeblack { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity 0.25s linear; z-index: 45; pointer-events: none; }
+.fadeblack.on { opacity: 1; }
+/* showLevelEnding(1): "Area Cleared" drops from above the screen, a 1 s cubic ease out */
+.levelend .l1.drop { animation: lvldrop 1s cubic-bezier(0.215, 0.61, 0.355, 1); }
+@keyframes lvldrop { from { transform: translateY(calc(-24vh - 80px)); } to { transform: none; } }

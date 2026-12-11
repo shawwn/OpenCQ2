@@ -4,6 +4,8 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **The level ending plays out on the stairs, as the original's:** a white flash, "Area Cleared" dropping in with the level-up sound; a moment later your health is restored ("Healed" and a chime, or the Rosary's line when healing is blocked); then a short fade to black and the next level, three and a half seconds in all. Before, the next level appeared at once with the banner over it. The same in the Tower.
+
 - **Fixed for real: the menu music playing on in the level.** On an iPhone, preparing a music track takes a moment, and when the title asked for its theme twice in quick succession (your first tap, then the screen opening), both copies started. Only one could be stopped, so the other played on under the level. Now only the latest music request can ever start.
 
 - **Achievements show your best:** unfinished score achievements now show your best score ("Best: 52,340") and the speedrun ones your best time ("Best: 12:34", or "--:--"), as the original's achievements screen does. Before, they showed a progress count that meant nothing for those two kinds.

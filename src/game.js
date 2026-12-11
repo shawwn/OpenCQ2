@@ -1314,8 +1314,11 @@ export class Game {
     if (p.buff('blockAutoHealing') === 0) {
       p.hp = p.maxHp;
       if (this.dog && this.dog.alive) this.dog.hp = this.dog.maxHp;
-      this.float(p, this.db.str('POPUP_HEALED', 'Healed'), '#0080ff');
-      this.events.push({ type: 'sfx', name: 'potionequipped' });
+      // (the screen has already shown it when the stairs' sequence ran)
+      if (!this.quietExit) {
+        this.float(p, this.db.str('POPUP_HEALED', 'Healed'), '#0080ff');
+        this.events.push({ type: 'sfx', name: 'potionequipped' });
+      }
     }
     if (p.buff('noncombatant') > 0)
       for (const m of this.mobs) if (m.alive && m.faction === 'monster' && m.xpValue) this.gainXp(2 * m.xpValue * Math.pow(3, m.tier || 0));
