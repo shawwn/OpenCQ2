@@ -1020,29 +1020,32 @@ export class UI {
     }
     const out = [];
     const pc = (x) => `${Math.round(x)}%`;
-    const foes = g.mobs.filter((m) => m.alive && m.kind === 'mob' && m.faction === 'monster' && !m.isMerchant && m.behaviour !== 'Trap' && m.behaviour !== 'Tentacle' && m.attack > 0);
+    // the monsters still here, or once they're all dead, the ones the level
+    // started with (as they were then)
+    const alive = g.statFoes();
+    const foes = alive.length ? alive.map((m) => ({ name: m.name, attack: m.stat('attack'), defense: m.stat('defense'), speed: m.stat('speed'), summoned: !!m.summoned })) : g.levelFoes || [];
     const median = (xs) => {
       if (!xs.length) return null;
       const v = xs.slice().sort((a, b) => a - b);
       return v[Math.floor(v.length / 2)];
     };
-    const D = median(foes.map((m) => m.stat('defense')));
-    const A = median(foes.map((m) => m.stat('attack')));
+    // and failing those (a game saved before we kept them), the original's
+    // reference monster for this depth, as the Hero tab's readouts use
+    const ref = g.isTower ? Math.round(7 + 0.4 * g.refLevel() + 3.3 * g.enemyTier()) : 7 + g.refLevel();
+    const D = median(foes.map((m) => m.defense)) ?? ref;
+    const A = median(foes.map((m) => m.attack)) ?? ref;
+    const vsWho = foes.length ? "this level's monsters" : 'a typical monster this deep';
     if (before.lo !== after.lo || before.hi !== after.hi)
       out.push([`Damage ${before.lo}-${before.hi} → ${after.lo}-${after.hi}`, after.lo + after.hi > before.lo + before.hi]);
     if (before.hp !== after.hp) out.push([`Max health ${before.hp} → ${after.hp}`, after.hp > before.hp]);
     if (before.attack !== after.attack || before.crit !== after.crit) {
-      if (D != null) {
-        const h0 = hitChanceUi(before.attack, D), h1 = hitChanceUi(after.attack, D);
-        const c0 = Math.max(0, critChance(before.attack, D) + before.crit), c1 = Math.max(0, critChance(after.attack, D) + after.crit);
-        out.push([`Attack ${before.attack} → ${after.attack}: against this level's monsters (defense ${D}) you hit ${pc(h0)} → ${pc(h1)} of the time and crit ${pc(c0)} → ${pc(c1)}`, h1 + c1 > h0 + c0]);
-      } else out.push([`Attack ${before.attack} → ${after.attack}`, after.attack > before.attack]);
+      const h0 = hitChanceUi(before.attack, D), h1 = hitChanceUi(after.attack, D);
+      const c0 = Math.max(0, critChance(before.attack, D) + before.crit), c1 = Math.max(0, critChance(after.attack, D) + after.crit);
+      out.push([`Attack ${before.attack} → ${after.attack}: against ${vsWho} (defense ${D}) you hit ${pc(h0)} → ${pc(h1)} of the time and crit ${pc(c0)} → ${pc(c1)}`, h1 + c1 > h0 + c0]);
     }
     if (before.defense !== after.defense) {
-      if (A != null) {
-        const h0 = hitChanceUi(A, before.defense), h1 = hitChanceUi(A, after.defense);
-        out.push([`Defense ${before.defense} → ${after.defense}: this level's monsters (attack ${A}) hit you ${pc(h0)} → ${pc(h1)} of the time`, h1 < h0]);
-      } else out.push([`Defense ${before.defense} → ${after.defense}`, after.defense > before.defense]);
+      const h0 = hitChanceUi(A, before.defense), h1 = hitChanceUi(A, after.defense);
+      out.push([`Defense ${before.defense} → ${after.defense}: ${vsWho} (attack ${A}) ${foes.length ? 'hit' : 'hits'} you ${pc(h0)} → ${pc(h1)} of the time`, h1 < h0]);
     }
     if (before.stealth !== after.stealth) {
       // CqMob.updateAwareness: each turn an unaware monster can see you
@@ -1057,10 +1060,10 @@ export class UI {
       // against the fastest monster here that moves (not merchants, summons,
       // traps or tentacles)
       let fast = null;
-      for (const m of foes) if (!m.summoned && (!fast || m.stat('speed') > fast.stat('speed'))) fast = m;
-      const vs = fast ? fast.stat('speed') : 10;
+      for (const m of foes) if (!m.summoned && (!fast || m.speed > fast.speed)) fast = m;
+      const vs = fast ? fast.speed : 10;
       const t = (v) => (10 * effectiveSpeed(v) / effectiveSpeed(vs)).toFixed(1).replace(/\.0$/, '');
-      const who = fast ? `the fastest monster here (${fast.name}, speed ${vs})` : 'a speed 10 monster';
+      const who = fast ? `the fastest monster on this level (${fast.name}, speed ${vs})` : 'a speed 10 monster';
       out.push([`Speed ${before.speed} → ${after.speed}: you get ${t(before.speed)} → ${t(after.speed)} turns for every 10 that ${who} gets`, after.speed > before.speed]);
     }
     if (before.spellResist !== after.spellResist)

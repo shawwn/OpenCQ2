@@ -423,6 +423,9 @@ export class Game {
       this.mobs.push(m);
     }
     this.killsAtAreaStart = this.kills;
+    // the level's monsters as they started out, so a find can still be
+    // weighed against them once they're all dead (ui swapEffectLines)
+    this.levelFoes = this.statFoes().map((m) => ({ name: m.name, attack: m.stat('attack'), defense: m.stat('defense'), speed: m.stat('speed'), summoned: !!m.summoned }));
     this.onNewLevelPerks();
     this.updateFov();
     if (this.isTower) this.events.push({ type: 'newLevel', title: floorName(index + 1), towerText: floorIntroId(index + 1, this.player.classId) });
@@ -430,6 +433,12 @@ export class Game {
     this.freshRun = false;
     this.msg(this.levelTitle());
     this.saveCheckpoint();
+  }
+
+  // Monsters that fight you, for weighing your stats against (not merchants,
+  // allies, traps, tentacles or the harmless).
+  statFoes() {
+    return this.mobs.filter((m) => m.alive && m.kind === 'mob' && m.faction === 'monster' && !m.isMerchant && m.behaviour !== 'Trap' && m.behaviour !== 'Tentacle' && m.attack > 0);
   }
 
   // The original's CqPlayer.onNewLevel and populateLoot, for traits.
