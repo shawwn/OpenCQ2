@@ -165,7 +165,8 @@ export class UI {
     // NewMainMenuState: the gate, then the menu theme
     if (!this.titleShown || fromRun) this.audio && this.audio.sfx('fortressgate');
     this.titleShown = true;
-    this.audio && this.audio.playMusic('MenuTheme');
+    // (0.2 s after the gate, unless you've already left the title)
+    setTimeout(() => !this.game && this.audio && this.audio.playMusic('MenuTheme'), 200);
     const save = getJson('save', null);
     const unlocked = getJson('unlocked', 1);
     this.hudTop.innerHTML = '';
@@ -872,6 +873,9 @@ export class UI {
 
   // HighScoreState: one tab per act and one for the Tower
   showHighScores(latest = null, tab = null) {
+    // HighScoreState: the menu theme comes up with the list (after a run's
+    // silence; from the title it is already playing)
+    this.audio && this.audio.playMusic('MenuTheme');
     const list = getJson('highscores', []);
     const key = (r) => (r.tower ? 4 : r.chapter);
     if (tab == null) {
@@ -1589,8 +1593,6 @@ export class UI {
           h('button', { class: 'menu' + (this.mode && this.mode.type === 'inspect' ? ' on' : ''), 'aria-label': 'Inspect', onclick: () => this.toggleInspect() }, '🔍'),
           h('button', { class: 'menu', 'aria-label': 'Menu', onclick: () => this.showMenu() }, '☰'))),
     );
-    // after a boss's entrance the level keeps its new music (resumed on reload)
-    if (g.bossMusic && !this.cutscene && this.audio && g.state !== 'dead' && !g.won) this.audio.playMusic(g.bossMusic);
     // the final boss's health bar, from its entrance on
     const fb = g.boss && g.boss.alive && g.boss.sprite === 'final_boss' ? g.boss : null;
     if (fb) this.hudTop.append(h('div', { class: 'bossbar' }, h('div', { class: 'bar hp' }, h('i', { style: `width:${Math.max(0, (100 * fb.hp) / fb.maxHp)}%` }), h('span', {}, fb.name))));
@@ -2493,7 +2495,7 @@ export class UI {
       else if (e.type === 'save') this.autosave(true);
       else if (e.type === 'pan') this.startPan(e);
       // (a change of music due later is dropped if you've left the run by then)
-      else if (e.type === 'music') setTimeout(() => this.game === g && this.audio && (e.name ? this.audio.playMusic(e.name) : this.audio.stopMusic && this.audio.stopMusic()), (e.delay || 0) * 1000);
+      else if (e.type === 'music') setTimeout(() => this.game === g && this.audio && (e.name ? this.audio.playMusic(e.name) : this.audio.endMusic()), (e.delay || 0) * 1000);
       else if (e.type === 'fadeOut') this.renderer.die(e.a, false, 0, { fade: true, dur: 2 });
       else if (e.type === 'newLevel') {
         this.snapCam = true;
@@ -2563,7 +2565,7 @@ export class UI {
       // CqPlayer.doDeathEffect: the music stops; at 1.7 s the HUD goes, the
       // losing sting plays and the game over screen opens; each monster in
       // sight has an 80% chance to take one more turn 2 to 6 s in
-      this.audio && (this.audio.stopMusic(), setTimeout(() => still() && this.audio.sfx('lose'), 1700));
+      this.audio && (this.audio.endMusic(), setTimeout(() => still() && this.audio.sfx('lose'), 1700));
       setTimeout(() => {
         if (!still()) return;
         this.hudTop.style.visibility = this.hudBottom.style.visibility = this.pad.style.visibility = 'hidden';
@@ -2588,7 +2590,7 @@ export class UI {
       this.cutscene = true;
       const still = () => this.game === g;
       const END = 7.7;
-      this.audio && (this.audio.stopMusic(), setTimeout(() => still() && this.audio.sfx('win', 0.75), 2200));
+      this.audio && (this.audio.endMusic(), setTimeout(() => still() && this.audio.sfx('win', 0.75), 2200));
       setTimeout(() => {
         if (still()) this.hudTop.style.visibility = this.hudBottom.style.visibility = this.pad.style.visibility = 'hidden';
       }, 1700);

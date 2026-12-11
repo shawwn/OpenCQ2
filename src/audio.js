@@ -7,8 +7,9 @@ const MUSIC_FOR = {
   BossTheme: 'music_boss_mp3', FinalBossTheme: 'music_boss_final_mp3', MenuTheme: 'music_menu_mp3',
 };
 
-// the game's own balance between music and effects; the sliders scale these
-const MUSIC_MIX = 0.45;
+// the game's own levels: the original starts music and effects alike at 80
+// (Main: musicVolume and soundVolume); our sliders scale these
+const MUSIC_MIX = 0.8;
 const SFX_MIX = 0.8;
 
 export class Audio {
@@ -178,6 +179,13 @@ export class Audio {
     return m.dur > 0 ? (m.offset + this.ctx.currentTime - m.ctxTime) % m.dur : 0;
   }
 
+  // The game's own stop (death, victory, a level's script): nothing is
+  // wanted any more, so a tap or a rebuilt context doesn't start it again.
+  endMusic() {
+    this.wantMusic = null;
+    this.stopMusic();
+  }
+
   stopMusic() {
     this.musicToken = (this.musicToken || 0) + 1;
     this.musicLoading = false;
@@ -190,11 +198,19 @@ export class Audio {
     this.musicKey = null;
   }
 
+  // Music off pauses it, as the original's MusicManager.pause: turned back on,
+  // the same track carries on from where it was.
   setMusic(on) {
     this.musicOn = on;
     setJson('music', on);
-    if (!on) this.stopMusic();
-    else if (this.wantMusic) this.playMusic(this.wantMusic);
+    if (!on) {
+      this.pausedAt = this.music ? { key: this.musicKey, pos: this.musicPosition() } : null;
+      this.stopMusic();
+    } else if (this.wantMusic) {
+      const at = this.pausedAt && this.pausedAt.key === (MUSIC_FOR[this.wantMusic] || this.wantMusic) ? this.pausedAt.pos : 0;
+      this.pausedAt = null;
+      this.playMusic(this.wantMusic, at);
+    }
   }
 
   setSfx(on) {
