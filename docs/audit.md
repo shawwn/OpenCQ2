@@ -75,7 +75,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [ ] judgement (5 uses)
 - [ ] judgementPower (1 uses)
 - [ ] kills_upgrade (2 uses)
-- [ ] leechDamage (0 uses)
+- [x] leechDamage (0 uses): never used by the original
 - [ ] legendary_drop (1 uses)
 - [ ] life (115 uses)
 - [ ] lifeBoost (3 uses)
@@ -125,12 +125,12 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [x] sneakWeapon (15 uses): Thief stealth audit
 - [x] speed (51 uses): matches at the sites that matter (effective speed, slows, Order Pet, the dog's retreat, mirror clones, the Dire Wolf achievement, Chicken, Windrunner)
 - [ ] spellDamage (0 uses)
-- [ ] spellReflect (3 uses)
+- [x] spellReflect (3 uses): matches (the original's getBuff special case is a debug cheat)
 - [ ] spellResist (22 uses)
 - [ ] spitting_blood (2 uses)
 - [x] stealth (26 uses): Thief stealth audit
 - [ ] storm_and_thunder (3 uses)
-- [ ] sweep_knockback (1 uses)
+- [x] sweep_knockback (1 uses): matches
 - [x] sweep_marker (1 uses): set by Sweep, never read: no effect
 - [x] taunt (3 uses): matches
 - [ ] thorns (2 uses)
@@ -138,7 +138,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [x] tinkerer (1 uses): matches (the original numbers levels from 1)
 - [x] transmute_gold (1 uses): matches
 - [ ] unarmedDamage (2 uses)
-- [ ] unconsecrate (3 uses)
+- [x] unconsecrate (3 uses): matches
 - [ ] uppercut_knockback (2 uses)
 - [ ] vampiric (6 uses)
 - [x] vision_boost (1 uses): matches (base sight is always 8.2)
@@ -159,7 +159,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [ ] craft_item
 - [x] dispel: fixed: a Classicist who dispels themself loses the mana pool too, as the original; the rest matches
 - [ ] drop_clone
-- [ ] drop_clone_blocked
+- [x] drop_clone_blocked: matches (Chakram)
 - [ ] drop_clone_hit
 - [ ] elemental_pact
 - [ ] enchant_armour
@@ -189,7 +189,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [ ] samplevial
 - [ ] spellbook
 - [x] spyglass: matches (every outcome's use: speed, attack, defense, dodge, crits, stealth, spells, merchant prices, see invisible, chicken)
-- [ ] strikeAdjacent
+- [x] strikeAdjacent: matches (the last offset makes the target strike itself, in both)
 - [ ] summon
 - [ ] sweep
 - [x] teleport_away: matches
