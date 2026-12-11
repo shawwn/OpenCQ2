@@ -795,7 +795,19 @@ export class UI {
           h('div', { class: 'rankhead' }, h('b', {}, `${r}. ${db.str('RANK' + r, 'Rank ' + r)}`), R.special ? ' (special)' : '', ` · ${R.row.Morale} morale`, R.passed ? ' ✓' : blocked ? ' · earn two from the rank above first' : ''),
           ...byRank.get(r).map((a) => {
             const thr = meta.achievementThreshold(a);
-            const prog = thr > 1 && !a.cleared ? ` (${meta.achievementProgress(a)}/${thr})` : '';
+            // AchievementsState: an unfinished one shows its progress; the score
+            // ones (ProgressType 2) your best score, the speedruns (3) your best
+            // time (kept as 36000 less the seconds), the rest a count
+            let prog = '';
+            if (!a.cleared) {
+              const pt = a.row.ProgressType;
+              const best = meta.achievementProgress(a, true);
+              if (pt === 2) prog = ` (Best: ${best.toLocaleString('en-US')})`;
+              else if (pt === 3) {
+                const secs = 36000 - best;
+                prog = ` (Best: ${best <= 0 ? '--:--' : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`})`;
+              } else if (thr > 1) prog = ` (${meta.achievementProgress(a)}/${thr})`;
+            }
             return h('div', { class: 'ach' + (a.cleared ? ' done' : '') },
               h('img', { src: this.achIconUrl(a.row.SpriteIndex) }),
               h('div', {}, h('div', {}, h('b', {}, db.str(a.id, a.id)), a.morale ? ` · ${a.morale}` : ''), h('div', { class: 'small' }, (db.descriptions.get(a.id) || '') + prog)));
