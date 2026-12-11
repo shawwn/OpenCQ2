@@ -4,6 +4,7 @@
 import { R } from './rng.js';
 import { hitChance, critChance, resistChance, biasedRange, statFactor } from './rules.js';
 import { isPercentStat, isFlagStat } from './loot.js';
+import { weaponKindFor } from './sprites.js';
 
 const AP_TURN = 60;
 const FOREVER = 2147483647;
@@ -925,15 +926,9 @@ export function installSpells(Game) {
   };
 
   // The weapon family the player's riposte depends on.
+  // CqPlayer.getWeaponClass (shared with the pose: sprites.js)
   P.weaponClassOf = function (w) {
-    const s = (w.sprite || '').toLowerCase();
-    if (s.includes('dagger') || s.includes('knife')) return 'dagger';
-    if (s.includes('shortsword') || s.includes('short_sword')) return 'short_sword';
-    if (s.includes('sword')) return 'long_sword';
-    if (s.includes('axe')) return 'axe';
-    if (s.includes('staff')) return 'staff';
-    if (s.includes('mace') || s.includes('hammer') || s.includes('club')) return 'mace';
-    return 'other';
+    return weaponKindFor(w && w.sprite);
   };
 
   // Where a charge would land: the free side tile nearest the charger.

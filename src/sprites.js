@@ -103,15 +103,19 @@ export function playerFrame(cls, female, skin, weaponKind) {
   return (skin * 7 + w) * 16 + c * 2 + (female ? 1 : 0);
 }
 
+// CqPlayer.getWeaponClass: the weapon's family by its sprite, as the original
+// lists them; anything else is a mace. It picks your pose (idle_<class>) and
+// what Vital Strike does.
+const WEAPON_CLASS = {
+  dagger: 'dagger', stiletto: 'dagger', athame: 'dagger', hunters_barb: 'dagger', dash_dagger: 'dagger',
+  short_sword: 'short_sword', rune_sword: 'short_sword',
+  long_sword: 'long_sword', claymore: 'long_sword', broad_sword: 'long_sword', jewelled_sword: 'long_sword', blood_sword: 'long_sword', wrathsong: 'long_sword',
+  staff: 'staff', holy_staff: 'staff', sceptre: 'staff', polystaff: 'staff', shock_staff: 'staff',
+  axe: 'axe', battle_axe: 'axe', golden_axe: 'axe', gouge_axe: 'axe',
+};
 export function weaponKindFor(sprite) {
   if (!sprite) return '';
-  if (/staff|sceptre|polystaff/.test(sprite)) return 'staff';
-  if (/dagger|stiletto|athame|barb/.test(sprite)) return 'dagger';
-  if (/axe/.test(sprite)) return 'axe';
-  if (/mace|hammer|bludgeon|stick/.test(sprite)) return 'mace';
-  if (/short_sword/.test(sprite)) return 'short_sword';
-  if (/sword|claymore|wrathsong|maelstrom/.test(sprite)) return 'long_sword';
-  return '';
+  return WEAPON_CLASS[sprite] || 'mace';
 }
 
 export class Atlas {

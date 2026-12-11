@@ -4,6 +4,9 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **Fixed: Vital Strike with some weapons did nothing extra.** The original sorts weapons into families by name, and ours guessed: with a Claymore, Rune Sword, Stiletto, Hunter's Barb, Athame, Bludgeon, Sceptre, Big Stick, Maelstrom or Wrathsong, Vital Strike missed its bleeding, crippling or stunning. Now every weapon uses the original's list (anything not listed counts as a mace, as there), and your hero holds the Rune Sword as a short sword and the Maelstrom as a mace, as in the original.
+- **Audit 9 of 10 (every function of the original's game code accounted for):** beyond the weapon families, only platform features remain (the original vibrates the phone when you're hurt; Safari on iPhone has no way to do that).
+
 - **Audit 8 of 10 (save and reload):** a reloaded game now proven to play out exactly as it would have without the reload, turn for turn, in every act, the Tower and mid boss fight. Nothing to fix.
 
 - **Sounds as in the original (audit 7 of 10):**

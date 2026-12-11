@@ -44,4 +44,4 @@ Where the original's mobile and desktop builds differ (Configuration.shouldUseMo
 - The dragon's smoke as a tile catches fire (CqDragon.castFire): 40% of the time it means to puff seven smoke particles, but it places them with getTilePixelX(x), passing the dragon's own pixel position where a tile number belongs, so they appear thousands of pixels off the map and never show. We put them on the tile that caught.
 - **Kept ours (Shawn's choice): movement and the camera.** The original slides each step evenly over 0.2 s (moveToPixel, linear), bending toward the old target when a new step starts mid-slide, and its camera closes 1/(1 + lerp) of the gap a frame at 30 fps (lerp 3 on mobile, 5 while panning to a boss). Ours eases out and follows a little faster.
 - **HUD hiding (not ported).** GameUI.hideUI slides the HUD panels off screen (1 s cubic out, or 3 s cubic in at a death) and showUI slides them back; ours hides and shows them at once.
-
+- The original vibrates the phone when you're hurt (CqPlayer.doDamageEffect, MobileExt.vibrate, with a Vibration option). Safari on iPhone has no vibration API, so it isn't ported.
