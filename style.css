@@ -283,3 +283,7 @@ label.toggle input { width: 22px; height: 22px; flex: none; }
   .padbtn { font-size: 25px; border-radius: 14px; }
   .padbtn.center { font-size: 15px; }
 }
+/* the first moment of a screen that popped up while you walked: its buying
+   and taking buttons wait (guardTaps) */
+.arming .guard { pointer-events: none; opacity: 0.4; filter: grayscale(0.7); }
+.guard { transition: opacity 0.15s; }

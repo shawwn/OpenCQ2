@@ -9,7 +9,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [ ] antiSpellResist (2 uses)
 - [ ] antivenom (2 uses)
 - [ ] attack (46 uses)
-- [ ] autoCharge (1 uses)
+- [x] autoCharge (1 uses): matches (flight audit)
 - [x] autocharm (1 uses): matches; ours won't charm you when you hurt yourself (the original could)
 - [ ] berserk_speed (1 uses)
 - [ ] bleed (12 uses)
@@ -81,7 +81,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [ ] lifeBoost (3 uses)
 - [ ] lifeLeech (1 uses)
 - [x] magic_cloak (1 uses): Thief stealth audit
-- [ ] magicBurn (0 uses)
+- [x] magicBurn (0 uses): never used by the original
 - [ ] magicMirror (17 uses)
 - [ ] metabolic (4 uses)
 - [ ] minDamage (5 uses)
@@ -119,7 +119,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [x] shadowFaster (1 uses): Thief stealth audit
 - [x] shadowwalk_duration (1 uses): Thief stealth audit
 - [x] shatterRosary (3 uses): matches (on death, and instead of the last point from the drain)
-- [ ] sleep (22 uses)
+- [x] sleep (22 uses): matches at every use (stun, wake on hit, recruit price, sneak and forced hits, drops, threat, Pistol, Riposte, Shadow Walk); the act's end scene was missing: added
 - [x] sneak_damage (10 uses): Thief stealth audit
 - [x] sneak_daze (1 uses): Thief stealth audit
 - [x] sneakWeapon (15 uses): Thief stealth audit
@@ -132,7 +132,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [ ] storm_and_thunder (3 uses)
 - [ ] sweep_knockback (1 uses)
 - [x] sweep_marker (1 uses): set by Sweep, never read: no effect
-- [ ] taunt (3 uses)
+- [x] taunt (3 uses): matches
 - [ ] thorns (2 uses)
 - [ ] timeslip (2 uses)
 - [ ] tinkerer (1 uses)
@@ -172,7 +172,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [x] intimidateNear: matches
 - [ ] judgement
 - [ ] leech
-- [ ] lifeswap
+- [x] lifeswap: matches
 - [ ] nova
 - [ ] order_pet
 - [ ] poison_arrow
@@ -203,7 +203,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [ ] Ranged
 - [ ] Cautious
 - [ ] Civilian
-- [ ] Boss
+- [x] Boss: matches (chases you like Normal; waits unseen until it appears; not told by alarms before)
 - [ ] Trap
 - [ ] Tentacle
 

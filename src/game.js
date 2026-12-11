@@ -2712,6 +2712,18 @@ export class Game {
     return t;
   }
 
+  // The act's end (GameState.scareMob, advanceMob): a monster in sight takes
+  // fright and turns to you, then keeps fleeing until the clear screen.
+  scareMob(m) {
+    if (!m.alive) return;
+    this.alert(m, this.player, true);
+    this.addTimer(m, { name: this.db.str('TIMER_FEAR', 'Fear'), ticks: 1000, buffs: { fear: 1 } });
+    if (this.player.x !== m.x) m.facing = Math.sign(this.player.x - m.x);
+  }
+  advanceMob(m) {
+    if (m.alive) this.mobTurn(m);
+  }
+
   mobTurn(m) {
     if (m.isMerchant) return this.merchantTurn(m);
     return this.mobTurnCore(m);

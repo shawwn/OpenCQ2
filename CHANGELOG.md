@@ -4,6 +4,8 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **No accidental purchases:** when the merchant's screen or a found item's screen pops up as you walk, its buy, equip, sell, use and slot buttons are greyed out for 0.7 seconds, so taps meant for the arrows can't spend gold or swap gear. Leave works at once.
+- **The act's end plays out as in the original:** when the act's last boss falls, the HUD hides, the win sting plays, and every monster in sight that isn't asleep takes fright, turns to you and flees, before the clear screen at 7.7 seconds (it came after 0.8 seconds before).
 - **Mechanics audit, first picks** (the list is in docs/audit.md): charming a merchant now also forgives your quarrels with merchants as in the original; coming back from death no longer refills Enslave while you still have a slave; the Wizard's five allies achievement is checked when a charm takes hold, as in the original, so summons alone no longer earn it. Checked and matching: Lover's Necklace, Frenzy's damage cut, poison arrows, the Dark Rosary, Righteous, Intimidate, the Spyglass, vision in the dark.
 - **Bigger controls on iPad:** on iPad sized screens the skill and belt slots are much bigger (84px, with the icons drawn at twice their pixel size), and the arrow pad is a bit bigger (each arrow 61px instead of 49px). The message log and pad move up to clear them. Phones are unchanged.
 - **Belt full screen shows counts:** when you pick which belt slot to replace, stacked items show how many you have (×2), so you can see what you'd be giving up.

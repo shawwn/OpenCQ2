@@ -1012,15 +1012,15 @@ export class UI {
       const old = p.equip[it.slot];
       if (old) put(box, this.itemCard(old, 'worn'));
       put(box, h('div', { class: 'row' },
-        h('button', { class: 'big', onclick: () => { g.resolveItem('take'); done(); } }, p.equip[it.slot] ? `Equip (sell old for ${g.monetaryValue(p.equip[it.slot])}g)` : 'Equip'),
+        h('button', { class: 'big guard', onclick: () => { g.resolveItem('take'); done(); } }, p.equip[it.slot] ? `Equip (sell old for ${g.monetaryValue(p.equip[it.slot])}g)` : 'Equip'),
         h('button', { onclick: () => { g.prompt = null; done(); } }, 'Leave'),
-        h('button', { onclick: () => { g.resolveItem('sell'); done(); } }, `Sell +${sellPrice}g`)));
+        h('button', { class: 'guard', onclick: () => { g.resolveItem('sell'); done(); } }, `Sell +${sellPrice}g`)));
     } else {
       const list = it.kind === 'spell' ? p.spells : p.belt;
       put(box, h('p', {}, 'Replace which slot?'));
       put(box, h('div', { class: 'slots' }, ...list.map((s, k) => {
         const locked = s && s.locked;
-        return h('button', { class: 'slot', disabled: locked ? true : null, onclick: () => { g.resolveItem('take', k); done(); } },
+        return h('button', { class: 'slot guard', disabled: locked ? true : null, onclick: () => { g.resolveItem('take', k); done(); } },
           s ? h('img', { src: this.atlas.iconUrl(it.kind === 'spell' ? 'spells' : 'items', s.sprite, 32) }) : '+', h('small', {}, s ? s.name : 'empty'),
           // how many you'd be giving up
           s && s.count > 1 ? h('small', { class: 'count' }, `×${s.count}`) : null);
@@ -1028,7 +1028,7 @@ export class UI {
       const usable = it.kind === 'potion' && it.row.Target !== 7;
       put(box, h('div', { class: 'row' },
         h('button', { onclick: () => { g.prompt = null; done(); } }, 'Leave'),
-        usable ? h('button', { class: 'big', onclick: () => {
+        usable ? h('button', { class: 'big guard', onclick: () => {
           const loot = pr.loot;
           g.prompt = null;
           done();
@@ -1040,6 +1040,7 @@ export class UI {
         } }, 'Use') : null));
     }
     this.openOverlay(box, false);
+    this.guardTaps(box);
   }
 
   // The spyglass panel: the target's numbers, what you notice, and what you gained.
@@ -1147,14 +1148,23 @@ export class UI {
             h('div', { class: 'shopitem' },
               this.itemCard(it, null, worn),
               it.kind === 'equip' ? (worn ? h('div', { class: 'worn' }, h('div', { class: 'wornlabel' }, 'Currently equipped'), this.itemCard(worn)) : h('div', { class: 'wornlabel' }, 'Nothing equipped in this slot')) : null),
-            h('button', { disabled: !usable || (!steal && p.gold < g.priceOf(it)) ? true : null, style: usable ? null : 'color:#e34e4e', onclick: () => { g.buy(mer, k); this.closeOverlay(); this.updateHud(); if (g.prompt && g.prompt.type === 'item') this.showItemPrompt(); else if (mer.isMerchant) this.showShop(mer); else g.prompt = null; } }, steal ? this.db.str('UI_STEAL', 'Steal!') : `${g.priceOf(it)}g`));
+            h('button', { class: 'guard', disabled: !usable || (!steal && p.gold < g.priceOf(it)) ? true : null, style: usable ? null : 'color:#e34e4e', onclick: () => { g.buy(mer, k); this.closeOverlay(); this.updateHud(); if (g.prompt && g.prompt.type === 'item') this.showItemPrompt(); else if (mer.isMerchant) this.showShop(mer); else g.prompt = null; } }, steal ? this.db.str('UI_STEAL', 'Steal!') : `${g.priceOf(it)}g`));
         }),
         mer.stock.length ? null : h('p', {}, 'Sold out.'),
         h('button', { onclick: () => { g.prompt = null; this.closeOverlay(); } }, 'Leave'),
       );
       this.openOverlay(box);
+      this.guardTaps(box);
     };
     render();
+  }
+
+  // A screen that pops up while you walk (a merchant, something on the
+  // floor) greys out its buying and taking buttons for a moment, so taps
+  // meant for the arrows can't spend gold or swap gear by accident.
+  guardTaps(box, ms = 700) {
+    box.classList.add('arming');
+    setTimeout(() => box.classList.remove('arming'), ms);
   }
 
   showCharacter(tab = 'stats') {
@@ -2224,8 +2234,39 @@ export class UI {
       g.state = 'over';
     } else if (g.state === 'won') {
       this.autoPath = null;
-      this.audio && (this.audio.stopMusic(), setTimeout(() => this.game === g && this.audio.sfx('win', 0.75), 2200));
-      setTimeout(() => this.game === g && this.showVictory(g.chapter), 800);
+      this.mode = null;
+      // GameState.onCompleteFinalLevel: the HUD goes at 1.7 s and the win
+      // sting plays at 2.2; every monster in sight that isn't asleep takes
+      // fright at 2.5 to 3.5 s, turns to you and keeps fleeing; the act's
+      // clear screen comes at 7.7 s
+      this.cutscene = true;
+      const still = () => this.game === g;
+      const END = 7.7;
+      this.audio && (this.audio.stopMusic(), setTimeout(() => still() && this.audio.sfx('win', 0.75), 2200));
+      setTimeout(() => {
+        if (still()) this.hudTop.style.visibility = this.hudBottom.style.visibility = this.pad.style.visibility = 'hidden';
+      }, 1700);
+      const step = (fn) => () => {
+        if (!still()) return;
+        fn();
+        this.flushEvents();
+      };
+      for (const m of g.mobs) {
+        if (!m.alive || m.kind !== 'mob' || m.faction !== 'monster' || m.has('sleep') || !g.visible(m.x, m.y)) continue;
+        let t = 2.5 + Math.random();
+        setTimeout(step(() => g.scareMob(m)), t * 1000);
+        t += 0.25 + 0.75 * Math.random();
+        while (t < END) {
+          setTimeout(step(() => g.advanceMob(m)), t * 1000);
+          t += 0.5 + 0.75 * Math.random();
+        }
+      }
+      setTimeout(() => {
+        if (!still()) return;
+        this.cutscene = false;
+        this.hudTop.style.visibility = this.hudBottom.style.visibility = this.pad.style.visibility = '';
+        this.showVictory(g.chapter);
+      }, END * 1000);
       g.state = 'over';
     }
     if (g.turns !== this.savedTurn || g.levelIndex !== this.savedLevel) {
