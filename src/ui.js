@@ -1003,6 +1003,11 @@ export class UI {
       const [lo, hi] = g.weaponDamageRange(p);
       const o = { lo, hi, hp: p.totalMaxHp, crit: p.buff('criticalHit') };
       for (const k of ['stealth', 'attack', 'defense', 'speed', 'spellResist', 'intelligence', 'faith']) o[k] = p.stat(k);
+      // a Classicist's pool: its size and refill grow with Intellect
+      if (p.buff('classicist') > 0) {
+        o.mpMax = g.manaShown(p)[1];
+        o.mpRegen = g.manaRegenShown(p);
+      }
       o.other = {};
       return o;
     };
@@ -1069,7 +1074,13 @@ export class UI {
     if (before.spellResist !== after.spellResist)
       out.push([`Spell resist ${before.spellResist} → ${after.spellResist}: you shrug off enemy spells ${pc(Math.max(0, resistChance(before.spellResist)))} → ${pc(Math.max(0, resistChance(after.spellResist)))} of the time`, after.spellResist > before.spellResist]);
     const rate = (v) => pc(100 * Math.pow(1.15, v - 10));
-    if (before.intelligence !== after.intelligence) out.push([`Intelligence ${before.intelligence} → ${after.intelligence}: Magic skills charge at ${rate(before.intelligence)} → ${rate(after.intelligence)} of the normal rate`, after.intelligence > before.intelligence]);
+    if (before.intelligence !== after.intelligence) {
+      // a Classicist's Magic skills run on MP, so Intellect sizes the pool and its refill instead
+      const mp = (x) => (x < 1 ? x.toFixed(2).replace(/0$/, '') : x.toFixed(1));
+      if (before.mpMax != null)
+        out.push([`Intelligence ${before.intelligence} → ${after.intelligence}: max MP ${before.mpMax} → ${after.mpMax}, refilling about ${mp(before.mpRegen)} → ${mp(after.mpRegen)} a turn`, after.intelligence > before.intelligence]);
+      else out.push([`Intelligence ${before.intelligence} → ${after.intelligence}: Magic skills charge at ${rate(before.intelligence)} → ${rate(after.intelligence)} of the normal rate`, after.intelligence > before.intelligence]);
+    }
     if (before.faith !== after.faith) out.push([`Faith ${before.faith} → ${after.faith}: Holy skills charge at ${rate(before.faith)} → ${rate(after.faith)} of the normal rate`, after.faith > before.faith]);
     // everything else: the total, and what the stat does (descriptions.txt)
     const done = new Set(['stealth', 'attack', 'defense', 'speed', 'spellResist', 'intelligence', 'faith', 'life', 'lifeBoost', 'damage', 'minDamage', 'criticalHit', 'sneakWeapon', 'heavyWeapon']);

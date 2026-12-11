@@ -765,6 +765,13 @@ export class Game {
     const scale = this.manaScale(p);
     return [Math.floor((p.mana * scale) / 150), Math.floor((p.manaMax * scale) / 150)];
   }
+  // What the pool gains each turn (chargeSpells), raw, and in the bar's units.
+  manaRegen(p) {
+    return Math.round((Math.sqrt(statFactor(p.stat('intelligence')) / 10) * p.buff('classicist')) / this.manaScale(p));
+  }
+  manaRegenShown(p) {
+    return (this.manaRegen(p) * this.manaScale(p)) / 150;
+  }
   // A Magic spell's price for a Classicist, in the bar's units (the number the
   // original prints on the spell's slot), what the pool holds now, how much it
   // refills each turn (chargeSpells), and the turns until it can pay (null if
@@ -773,7 +780,7 @@ export class Game {
     const scale = this.manaScale(p), unit = 150;
     const cost = Math.ceil(this.manaCost(p, s) / unit);
     const [have, max] = this.manaShown(p);
-    const regen = Math.round((Math.sqrt(statFactor(p.stat('intelligence')) / 10) * p.buff('classicist')) / scale);
+    const regen = this.manaRegen(p);
     const perTurn = (regen * scale) / unit;
     let turns = 0;
     if (cost > (p.mana * scale) / unit - 0.01) {

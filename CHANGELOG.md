@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 11 December 2026
 
+- **For a Classicist, "If you equip it" shows what Intellect does to your MP:** your max MP and how fast it refills (for example, "max MP 18 → 16, refilling about 0.5 → 0.46 a turn"). Before, it gave a charge rate that a Classicist's Magic skills don't use.
 - **A Classicist's MP fills up when you clear a level**, along with your health (our change: the original carries MP over as you left it). A Rosary blocks only the healing. Max MP lowered by an XP-charged skill still comes back only with XP.
 - **"If you equip it" still weighs attack and defense once a level is cleared:** with every monster dead it used to show only the bare numbers. Now it compares against the monsters the level started with, so you still see how often you'd hit, crit and be hit. (In a game already in progress on this update, the current level uses the original's typical monster for that depth instead, until you take the stairs.)
 - **A Classicist's Magic skills show their MP cost** in the skill's card, with how much MP you have, how many turns until you can afford it, and how fast MP refills. Before, the card gave a recharge time, which doesn't apply to them: they run on MP.
