@@ -47,7 +47,7 @@ export function installEffects(Game) {
     const right = p.buff('righteous');
     if (right > 0) {
       if (p.buff('criticalHit') === 0) {
-        this.addTimer(p, { name: this.db.str('BUFF_RIGHTEOUS', 'Righteous'), ticks: right, buffs: { criticalHit: 100 }, icon: 'righteous' });
+        this.addTimer(p, { name: this.db.str('BUFF_RIGHTEOUS', 'Righteous'), ticks: right, buffs: { criticalHit: 100 }, icon: 'righteous', magical: true });
         this.float(p, this.db.str('POPUP_RIGHTEOUS', 'Righteous!'), '#ffffff');
       } else for (const t of p.timers) if (t.icon === 'righteous') t.ticks = t.total;
     }

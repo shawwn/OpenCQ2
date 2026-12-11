@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **Audit fixes:** Righteous and Wrathsong are magical effects as in the original, so an enemy's Dispel can end them; Wrathsong shows its icon among your effects and floats your new damage after each kill. Checked and matching: morale for clearing levels, Tinkerer, health orbs from knockouts, the Dark Rosary's block on healing, Howl, Consecrate.
 - **No accidental purchases:** when the merchant's screen or a found item's screen pops up as you walk, its buy, equip, sell, use and slot buttons are greyed out for 0.7 seconds, so taps meant for the arrows can't spend gold or swap gear. Leave works at once.
 - **The act's end plays out as in the original:** when the act's last boss falls, the HUD hides, the win sting plays, and every monster in sight that isn't asleep takes fright, turns to you and flees, before the clear screen at 7.7 seconds (it came after 0.8 seconds before).
 - **Mechanics audit, first picks** (the list is in docs/audit.md): charming a merchant now also forgives your quarrels with merchants as in the original; coming back from death no longer refills Enslave while you still have a slave; the Wizard's five allies achievement is checked when a charm takes hold, as in the original, so summons alone no longer earn it. Checked and matching: Lover's Necklace, Frenzy's damage cut, poison arrows, the Dark Rosary, Righteous, Intimidate, the Spyglass, vision in the dark.

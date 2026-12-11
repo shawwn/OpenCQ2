@@ -2300,7 +2300,9 @@ export class Game {
       t.buffs.damage = d + 1;
       t.buffs.stealth = -((d + 1) >> 1);
       t.ticks = Math.min(t.total, t.ticks + (t.total * 0.9) / (d + 1));
-    } else this.addTimer(p, { name: this.db.str('WRATHSONG', 'Wrathsong'), ticks: 180, buffs: { damage: 1, wrathsong: 1 } });
+    } else this.addTimer(p, { name: this.db.str('WRATHSONG', 'Wrathsong'), ticks: 180, buffs: { damage: 1, wrathsong: 1 }, icon: 'wrathsong', magical: true });
+    // the new damage range floats up after each kill
+    this.showWeaponDamage(p);
   }
 
   // Direct damage from spells, poison, thorns and the like.

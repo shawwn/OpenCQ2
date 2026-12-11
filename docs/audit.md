@@ -16,7 +16,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [ ] bleedStrike (1 uses)
 - [ ] blind (14 uses)
 - [ ] block_sparks (2 uses)
-- [ ] blockAutoHealing (3 uses)
+- [x] blockAutoHealing (3 uses): matches
 - [ ] bow_hit_bonus (1 uses)
 - [ ] bow_speed (1 uses)
 - [ ] bowDamage (1 uses)
@@ -29,7 +29,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [ ] combine_chance (1 uses)
 - [ ] consecrate (12 uses)
 - [ ] criticalHit (6 uses)
-- [ ] damage (23 uses)
+- [x] damage (23 uses): fixed: Wrathsong's effect is magical (Dispel can end it), shows its icon, and floats your new damage after each kill; attacks, Consecrate, Tinkerer and enchanting match
 - [ ] damageMultiplier (1 uses)
 - [ ] darkRosary (3 uses)
 - [ ] daze (17 uses)
@@ -88,14 +88,14 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [ ] morale_combine (1 uses)
 - [ ] morale_fireballkill (1 uses)
 - [ ] morale_goldbonus (1 uses)
-- [ ] morale_levelclear (2 uses)
+- [x] morale_levelclear (2 uses): matches
 - [ ] morale_paladinkill (1 uses)
 - [ ] morale_stealthkill (1 uses)
 - [ ] morale_stunnedkill (1 uses)
 - [ ] noncombatant (3 uses)
 - [ ] none (19 uses)
 - [ ] orb_drop (1 uses)
-- [ ] orb_kill (3 uses)
+- [x] orb_kill (3 uses): matches
 - [ ] pain (2 uses)
 - [ ] paralysis (16 uses)
 - [ ] permanentAlly (16 uses)
@@ -135,7 +135,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 - [x] taunt (3 uses): matches
 - [ ] thorns (2 uses)
 - [ ] timeslip (2 uses)
-- [ ] tinkerer (1 uses)
+- [x] tinkerer (1 uses): matches (the original numbers levels from 1)
 - [ ] transmute_gold (1 uses)
 - [ ] unarmedDamage (2 uses)
 - [ ] unconsecrate (3 uses)
@@ -150,7 +150,7 @@ Status: `[x]` checked (what was found), `[ ]` not yet.
 ## Effects (CqActor.applyEffect)
 
 - [ ] alert_all
-- [ ] alert_pack
+- [x] alert_pack: matches for packs (Howlers always spawn in packs; the packless -1 quirk is the same one noted for the alarm)
 - [ ] aoe_blind
 - [ ] blink
 - [ ] calm_enemies
