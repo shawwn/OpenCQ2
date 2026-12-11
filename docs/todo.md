@@ -11,6 +11,7 @@ Where the original's mobile and desktop builds differ (Configuration.shouldUseMo
 - Game Center achievements (ACH_GC_*) and the leaderboard upload have no equivalent here.
 
 ## Text and screens that are ours
+- A skill's or item's name floats over whoever uses it (the original names nothing as it's cast, only items you pick up). The monsters' skills that the game's text never names (FLIGHT_SHORT and FLIGHT_LONG, the leaps of raptors, dragonlings and the dragon; FIREBREATH, BOSS_THROW, C1BOSS_MINIONS, C2SPIDER_MINIONS, POLYSELF, SUMMON_ELEMENTAL) float nothing.
 - Title, help, death and victory screens are our own layout. Continue follows the original (respawn at level start) but is free for now: FREE_CONTINUES in ui.js. The original costs 2000/3500/5000 morale by difficulty, +50% per continue.
 - High score list is our own layout (same fields as HighScoreState: class, level, perks, progress, kills, gold, time, killer, spells and belt).
 - Two floats are ours by choice: "+N stat" when a spell changes a stat (in showBuff's wording), and "Carapace!" when transforming.

@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 11 December 2026
 
+- **No more "FLIGHT_SHORT" over leaping monsters.** A raptor's or dragonling's leap, and a few other monster skills the game never names, floated their internal ID when used. They now float nothing (Glide was never affected; it shows "Glide").
 - **Poison Arrow says what its poison and slow do**, in its talent and skill cards, instead of "+1 poison damage" and "+3 poison slow": the poison deals 1 damage on about half of the victim's turns while it lasts (about 9 in all to an ordinary monster on Normal, 6 on Hard), and the slow takes 3 from its speed, so it acts about 8 times for every 10.
 - **The Archery talent shows how fast your Bow recharges**, now and at the next rank (a starting Ranger: 7 turns, then 6, 5 and 4 with each rank). Recharge times in skill cards also no longer come out one turn high now and then from rounding.
 - **Xiatol the dragon always has room for its whole body.** It could end up half inside a wall or over a pit: when it lost track of you, or fought on your side with no enemies around, it took ordinary one-tile steps, and it could appear a few tiles off its landing spot. Now every way it moves checks all nine tiles it covers, as in the original, and it lands exactly where it was meant to, nudging anything there aside. You also can't trade places with it when it's on your side.

@@ -185,8 +185,13 @@ export function installSpells(Game) {
     if (fx !== user.x) user.facing = Math.sign(fx - user.x);
     user.justActed = true;
     this.events.push({ type: 'cast', a: user, s: S, x: victim ? victim.x : point ? point[0] : user.x, y: victim ? victim.y : point ? point[1] : user.y });
-    if (S.isSpell) this.float(user, S.name, '#d7b8ff');
-    else this.float(user, S.name, '#9be7ff');
+    // (ours: the original names nothing as it's cast) the skill's name over its
+    // caster, but not for the monsters' few skills that have no name in the
+    // game's text (a raptor's or a dragonling's leap, a boss's throw or
+    // summons), which would show their bare ID
+    if (S.isSpell) {
+      if (this.db.strings.has(S.id)) this.float(user, S.name, '#d7b8ff');
+    } else this.float(user, S.name, '#9be7ff');
     // clerics pay in blood for unholy magic
     if (user.isPlayer && user.classId === 'CLERIC' && S.isSpell && S.unholy && eff !== 'wrath_of_god') {
       this.events.push({ type: 'sfx', name: 'player_hit' });
