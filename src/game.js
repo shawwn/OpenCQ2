@@ -665,7 +665,8 @@ export class Game {
     }
     m.x = x;
     m.y = y;
-    if (near || this.actorAt(x, y) || !this.map.standable(x, y)) {
+    // near 'exact': right there, whatever stands in the way (the caller clears it)
+    if (near !== 'exact' && (near || this.actorAt(x, y) || !this.map.standable(x, y))) {
       if (!this.placeNear(m, x, y)) return null;
     }
     m.startX = m.x;
@@ -1167,7 +1168,9 @@ export class Game {
         this.attack(p, a);
         return true;
       }
-      // swap with allies
+      // swap with allies, but not one too big to fit where you stand
+      // (CqActor.actInDirection: never the dragon or the final boss)
+      if (a.sprite === 'dragon_boss' || a.sprite === 'final_boss') return false;
       if (this.map.passable(nx, ny)) {
         a.x = p.x;
         a.y = p.y;
@@ -1259,7 +1262,7 @@ export class Game {
   // Lethal drops (isTileTraversableLethalDrop): open air over a pit, which
   // knockbacks may push anyone but the dragon and the final boss into.
   lethalDropFor(a, x, y) {
-    if (a.sprite === 'dragon_boss' || a.isFinal) return false;
+    if (a.sprite === 'dragon_boss' || a.sprite === 'final_boss') return false;
     const o = this.actorAt(x, y);
     return this.map.lethalDrop(x, y) && (!o || o === a);
   }
@@ -2896,6 +2899,8 @@ export class Game {
   actUnaware(m) {
     if (m.behaviour === 'Boss' && m.neverSeen) return;
     if (R.next() < 0.4) return;
+    // the dragon's own pathfindLastSeen, and its body-sized steps
+    if (m.sprite === 'dragon_boss') return m.lastSawTimer > 0 ? this.dragonPath(m, false) : this.dragonRandom(m);
     if (m.lastSawTimer > 0) return this.pathToLastSeen(m, false);
     return this.wander(m);
   }
@@ -3071,7 +3076,7 @@ export class Game {
         return true;
       }
       // monsters shoulder past merchants, trading places
-      if (occ.sprite === 'dragon_boss' || occ.isFinal) return false;
+      if (occ.sprite === 'dragon_boss' || occ.sprite === 'final_boss') return false;
       [occ.x, occ.y] = [m.x, m.y];
       m.x = x;
       m.y = y;
@@ -3098,7 +3103,7 @@ export class Game {
     const occ = this.actorAt(x, y);
     if (occ && occ !== d) {
       if (occ.isMerchant) {
-        if (occ.sprite === 'dragon_boss' || occ.isFinal) return false;
+        if (occ.sprite === 'dragon_boss' || occ.sprite === 'final_boss') return false;
         [occ.x, occ.y, d.x, d.y] = [d.x, d.y, x, y];
         this.dogEat(d);
         return true;

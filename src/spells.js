@@ -639,7 +639,7 @@ export function installSpells(Game) {
           this.removeTimer(target, 'fear');
           let offs = [-1, 0, 1, 0, 0, -1, 0, 1, 0, 0];
           if (target.sprite === 'dragon_boss') offs = [-2, -1, -2, 0, -2, 1, 2, -1, 2, 0, 2, 1, -1, -2, 0, -2, 1, -2, -1, 2, 0, 2, 1, 2, 0, 0];
-          else if (target.isFinal) offs = [-3, -1, -3, 0, -3, 1, -3, 2, -2, 3, -1, 3, 0, 3, 1, 3, 2, 3, 3, 2, 3, 1, 3, 0, 3, -1, 0, 0];
+          else if (target.sprite === 'final_boss') offs = [-3, -1, -3, 0, -3, 1, -3, 2, -2, 3, -1, 3, 0, 3, 1, 3, 2, 3, 3, 2, 3, 1, 3, 0, 3, -1, 0, 0];
           for (let k = 0; k < offs.length / 2; k++) {
             const a = this.actorAt(target.x + offs[2 * k], target.y + offs[2 * k + 1]);
             if (a && target.alive) this.attack(target, a, { autoHit: true, forceCrit: true });
@@ -853,7 +853,8 @@ export function installSpells(Game) {
       y += dy;
       const blocker = this.actorAt(x, y);
       const tile = m.get(x, y);
-      const open = (this.canMoveTo(t, x, y, true) || tile === 'doorClosed') || this.lethalDropFor(t, x, y);
+      // (the dragon's canMoveToTile: its whole body must fit)
+      const open = (t.sprite === 'dragon_boss' ? this.canEnter(t, x, y) : this.canMoveTo(t, x, y, true) || tile === 'doorClosed') || this.lethalDropFor(t, x, y);
       if (open && tile === 'doorClosed' && (isDoor(x - 1, y) || isDoor(x + 1, y) || isDoor(x, y - 1) || isDoor(x, y + 1)) && !String(t.mobId || t.sprite || '').toLowerCase().includes('minotaur')) break;
       if (!open) {
         if (blocker && blocker !== t) {
@@ -900,7 +901,7 @@ export function installSpells(Game) {
     const w = user.equip && user.equip.WEAPON;
     const cls = w ? this.weaponClassOf(w) : '';
     const avg = w ? 0.5 * (w.dmin + w.dmax) : 0;
-    if (cls === '' && t.sprite !== 'dragon_boss' && !t.isFinal) {
+    if (cls === '' && t.sprite !== 'dragon_boss' && t.sprite !== 'final_boss') {
       // unarmed: throw the attacker over your shoulder
       [user.x, user.y, t.x, t.y] = [t.x, t.y, user.x, user.y];
       user.facing = Math.sign(t.x - user.x) || user.facing;
@@ -933,7 +934,7 @@ export function installSpells(Game) {
 
   // Where a charge would land: the free side tile nearest the charger.
   P.findChargeLocation = function (user, t) {
-    const sz = t.sprite === 'dragon_boss' ? 2 : t.isFinal ? 3 : 1;
+    const sz = t.sprite === 'dragon_boss' ? 2 : t.sprite === 'final_boss' ? 3 : 1;
     let best = dist(t.x, t.y, user.x, user.y), bx = -1, by = -1;
     for (let o = -sz + 1; o < sz; o++)
       for (let k = 0; k < 4; k++) {
@@ -1177,7 +1178,7 @@ export function installSpells(Game) {
   };
 
   P.teleportAway = function (t, val) {
-    if (t.isFinal) {
+    if (t.sprite === 'final_boss') {
       this.float(t, this.db.str('POPUP_IMMUNE', 'Immune'), '#6699ff');
       return;
     }
@@ -1475,7 +1476,7 @@ export function installSpells(Game) {
   // ---------- polymorph ----------
   P.applyPolymorph = function (a, ticks) {
     const typeName = a.kind === 'mob' ? a.sprite || '' : '';
-    if (a.sprite === 'dragon_boss' || a.isFinal || typeName.startsWith('large_') || a.behaviour === 'Trap') {
+    if (a.sprite === 'dragon_boss' || a.sprite === 'final_boss' || typeName.startsWith('large_') || a.behaviour === 'Trap') {
       this.float(a, this.db.str('POPUP_IMMUNE', 'Immune'), '#6699ff');
       return;
     }

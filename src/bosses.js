@@ -97,8 +97,11 @@ export function installBosses(Game) {
           by = y;
         }
       }
-    const d = this.spawnMob('DragonBoss', bx, by, this.lrng || R, true);
+    // createAndAddMob: right on the chosen spot; CqDragon.setTilePos then
+    // clears anyone out of its 3x3
+    const d = this.spawnMob('DragonBoss', bx, by, this.lrng || R, 'exact');
     if (!d) return;
+    this.clearArea(bx - 1, by - 1, bx + 1, by + 1, d);
     d.isBoss = true;
     d.isFinal = true;
     d.big = true;
@@ -259,10 +262,59 @@ export function installBosses(Game) {
     return true;
   };
 
+  // CqMob.actAtRandom, with the dragon's canMoveToTile (its 3x3 clear of
+  // walls; actors don't count) and its actInDirection: a weighted step,
+  // drifting back toward where it started.
+  P.dragonFits = function (x, y) {
+    for (let j = y - 1; j <= y + 1; j++)
+      for (let i = x - 1; i <= x + 1; i++) if (!this.map.passable(i, j) && this.map.get(i, j) !== 'doorClosed') return false;
+    return true;
+  };
   P.dragonRandom = function (m) {
-    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    const [dx, dy] = dirs[Math.floor(R.next() * 4)];
-    return this.dragonAct(m, dx, dy);
+    const boss = m.behaviour === 'Boss';
+    const base = boss ? 0.4 : 1, slack = boss ? 0 : 1;
+    const sx = m.startX ?? m.x, sy = m.startY ?? m.y;
+    const w = { right: 0, left: 0, up: 0, down: 0 };
+    if (this.dragonFits(m.x + 1, m.y)) w.right += base + (m.x < sx - slack ? 1 : 0);
+    if (this.dragonFits(m.x - 1, m.y)) w.left += base + (m.x > sx + slack ? 1 : 0);
+    if (this.dragonFits(m.x, m.y + 1)) w.down += base + (m.y < sy - slack ? 1 : 0);
+    if (this.dragonFits(m.x, m.y - 1)) w.up += base + (m.y > sy + slack ? 1 : 0);
+    const total = w.up + w.down + w.left + w.right;
+    if (total <= 0.01) return false;
+    let r = R.next() * total;
+    if (r < w.up) return this.dragonAct(m, 0, -1);
+    r -= w.up;
+    if (r < w.down) return this.dragonAct(m, 0, 1);
+    r -= w.down;
+    if (r < w.left) return this.dragonAct(m, -1, 0);
+    return this.dragonAct(m, 1, 0);
+  };
+
+  // CqLevel.clearArea: anyone but `self` standing in the box moves to the
+  // nearest open, empty tile outside it within ten tiles (first found wins
+  // a tie, scanning columns, then rows).
+  P.clearArea = function (x0, y0, x1, y1, self) {
+    for (let x = x0; x <= x1; x++)
+      for (let y = y0; y <= y1; y++) {
+        const o = this.actorAt(x, y);
+        if (!o || o === self) continue;
+        let bx = -1, by = -1, best = 100;
+        for (let i = o.x - 10; i <= o.x + 10; i++)
+          for (let j = o.y - 10; j <= o.y + 10; j++) {
+            if (i >= x0 && i <= x1 && j >= y0 && j <= y1) continue;
+            if (!this.map.inb(i, j) || !(this.map.passable(i, j) || this.map.get(i, j) === 'doorClosed') || this.actorAt(i, j)) continue;
+            const d = Math.hypot(i - o.x, j - o.y);
+            if (d < best) {
+              bx = i;
+              by = j;
+              best = d;
+            }
+          }
+        if (bx !== -1) {
+          o.x = bx;
+          o.y = by;
+        }
+      }
   };
 
   // Fire Breath: around the spot, each walkable tile catches with a chance
