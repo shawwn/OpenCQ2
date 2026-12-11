@@ -370,7 +370,8 @@ export class Game {
     const lastTile = index > 0 && this.player && Number.isFinite(this.player.x) ? { x: this.player.x, y: this.player.y } : { x: -1, y: -1 };
     // as the original's goToNextLevel: permanent allies come along, healed in full
     const allies = (this.mobs || []).filter((m) => m.alive && m.has('permanentAlly'));
-    for (const m of allies) this.healPct(m, 1);
+    // (healPercentage(100, true): quietly, no popup)
+    for (const m of allies) this.healPct(m, 1, true);
     // the whole level is made again if the failsafe below finds it unfit
     for (let attempt = 0; ; attempt++) {
       const seed = attempt ? (seed0 + attempt * 40503 * 65537) >>> 0 : seed0;
@@ -1893,8 +1894,8 @@ export class Game {
     if (a.hp > a.maxHp + 0) a.hp = Math.min(a.hp, a.maxHp);
   }
 
-  healPct(a, pct) {
-    this.heal(a, Math.ceil(pct * a.totalMaxHp));
+  healPct(a, pct, quiet) {
+    this.heal(a, Math.ceil(pct * a.totalMaxHp), quiet);
   }
   heal(a, amt, quiet) {
     const before = a.hp;
