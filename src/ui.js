@@ -1905,7 +1905,13 @@ export class UI {
     if (s.magical) lines.push('Magical: can be resisted and dispelled');
     lines.push(`Charge: ${Math.min(100, Math.floor((100 * s.points) / s.required))}%` + (s.chargeStat && s.chargeStat !== 'none' ? ` (charges from ${this.statName(s.chargeStat)})` : ''));
     // how many of your turns a full recharge takes at your current stats
-    if (['hits', 'pain', 'xp'].includes(s.chargeStat)) lines.push(s.chargeStat === 'hits' ? 'Recharges when you deal damage' : s.chargeStat === 'pain' ? 'Recharges as you take damage' : 'Recharges as you gain experience');
+    // a Classicist's Magic spells run on MP instead (refreshMana sets their charge from the pool)
+    if (s.unholy && g.player && g.player.buff('classicist') > 0 && g.player.spells.includes(s)) {
+      const m = g.manaInfo(g.player, s);
+      lines.push(`MP cost: ${m.cost} (you have ${m.have}` + (m.turns === null ? m.cost > m.max ? `, and at most ${m.max})` : ')' : m.turns > 0 ? `: enough in ${m.turns} turn${m.turns === 1 ? '' : 's'})` : ')'));
+      if (s.chargeStat === 'xp') lines.push('Casting it lowers your max MP by as much, until you gain XP');
+      else lines.push(`MP refills about ${m.perTurn < 1 ? m.perTurn.toFixed(2).replace(/0$/, '') : m.perTurn.toFixed(1)} a turn (more with Intellect)`);
+    } else if (['hits', 'pain', 'xp'].includes(s.chargeStat)) lines.push(s.chargeStat === 'hits' ? 'Recharges when you deal damage' : s.chargeStat === 'pain' ? 'Recharges as you take damage' : 'Recharges as you gain experience');
     else if (s.chargeStat === 'rest' && g.player.spells.includes(s)) {
       const rate = 60 * (s.id === 'PISTOL' ? (100 + g.player.buff('gun_reload')) / 100 : 1);
       const full = Math.ceil(s.required / rate);
