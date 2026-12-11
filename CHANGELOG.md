@@ -4,6 +4,8 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **Fixed for real: the menu music playing on in the level.** On an iPhone, preparing a music track takes a moment, and when the title asked for its theme twice in quick succession (your first tap, then the screen opening), both copies started. Only one could be stopped, so the other played on under the level. Now only the latest music request can ever start.
+
 - **Achievements show your best:** unfinished score achievements now show your best score ("Best: 52,340") and the speedrun ones your best time ("Best: 12:34", or "--:--"), as the original's achievements screen does. Before, they showed a progress count that meant nothing for those two kinds.
 - **Audits 1 and 2 of 10** (every mobile-only branch in the original's game code, and every column of its data tables): no other differences. Columns ours never reads are unused by the original too, apply only to its desktop or platform builds, or set the look of its own map, which ours draws its own way.
 

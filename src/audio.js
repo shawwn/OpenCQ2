@@ -104,14 +104,21 @@ export class Audio {
     src.start();
   }
 
+  // Only the latest request may start: decoding takes a while (long on an
+  // iPhone), and two requests for the same track used to both start, leaving
+  // one playing that nothing could stop.
   async playMusic(theme) {
     this.wantMusic = theme;
     const key = MUSIC_FOR[theme] || theme;
-    if (this.musicKey === key && this.music) return;
+    if (this.musicKey === key && (this.music || this.musicLoading)) return;
     this.stopMusic();
     if (!this.musicOn || !this.ctx) return;
     this.musicKey = key;
+    const token = this.musicToken;
+    this.musicLoading = true;
     const b = await this.buffer(key);
+    if (token !== this.musicToken) return;
+    this.musicLoading = false;
     if (!b || this.musicKey !== key) return;
     const src = this.ctx.createBufferSource();
     src.buffer = b;
@@ -122,6 +129,8 @@ export class Audio {
   }
 
   stopMusic() {
+    this.musicToken = (this.musicToken || 0) + 1;
+    this.musicLoading = false;
     if (this.music) {
       try {
         this.music.stop();
