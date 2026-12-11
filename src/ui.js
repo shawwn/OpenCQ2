@@ -1021,7 +1021,9 @@ export class UI {
       put(box, h('div', { class: 'slots' }, ...list.map((s, k) => {
         const locked = s && s.locked;
         return h('button', { class: 'slot', disabled: locked ? true : null, onclick: () => { g.resolveItem('take', k); done(); } },
-          s ? h('img', { src: this.atlas.iconUrl(it.kind === 'spell' ? 'spells' : 'items', s.sprite, 32) }) : '+', h('small', {}, s ? s.name : 'empty'));
+          s ? h('img', { src: this.atlas.iconUrl(it.kind === 'spell' ? 'spells' : 'items', s.sprite, 32) }) : '+', h('small', {}, s ? s.name : 'empty'),
+          // how many you'd be giving up
+          s && s.count > 1 ? h('small', { class: 'count' }, `×${s.count}`) : null);
       })));
       const usable = it.kind === 'potion' && it.row.Target !== 7;
       put(box, h('div', { class: 'row' },

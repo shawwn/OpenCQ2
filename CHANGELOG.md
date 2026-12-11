@@ -2,6 +2,10 @@
 
 What changed in OpenCQ2, newest first. The game shows this under **What's new** on the title screen. Differences from the original that remain, and the original's bugs we fixed on purpose, are listed in docs/todo.md; docs/worklog.md has the fuller story of each day's work.
 
+## 10 December 2026 (evening)
+
+- **Belt full screen shows counts:** when you pick which belt slot to replace, stacked items show how many you have (×2), so you can see what you'd be giving up.
+
 ## 10 December 2026 (afternoon)
 
 - **Every skill says its numbers:** inspecting a skill now spells out what it does in green, for example Heal "Restores all your health (14 HP)" and "-3 defense for 12 turns", Sweep's stun length, Craft's list of possible items, Riposte's effect with the weapon you hold, and how far Teleport Away throws. Found skills show the same lines. Light and heavy weapons say their multipliers (sneak attacks 2.5× instead of 1.5×, criticals 2× instead of 1.5×), and the Dark Rosary, Cloak of Shadows, Shock Staff and Wrathsong give their numbers.
