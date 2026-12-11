@@ -4,6 +4,9 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **Your dog and other allies arrive as in the original:** on a random free tile within two steps of you when a level starts (further out only if none is free), not always the nearest one in view; in the Labyrinth never beside a door.
+- **Audits 3 to 5 finished** (every number in our ported functions, every tile check, every random range): beyond the fixes above, everything matched, including every random range, the forcefields of the Palace (walkable, blocking sight), falling when flight ends over open air, and the level generators.
+
 - **Volume:** music now starts at 70% and sound effects at 80%, and the sliders show the actual volume. If you had moved them before, they start again from these levels.
 - **Gold and morale say so:** rent from a trait, buying from a merchant, recruiting a monster and Elemental Pact's price now float "+N" or "-N" gold over you, and trait morale bonuses float "+N Morale" in cyan, as in the original. The level-clear morale now comes as you reach the stairs.
 

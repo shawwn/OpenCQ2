@@ -255,16 +255,23 @@ export class Game {
     this.events.push({ type: 'sfx', name: 'dog_bark', vol: 0.6 });
   }
 
-  // Free spot near the player, two to nine tiles out, like the original.
+  // CqLevel.placeAlly: a random free tile (open ground, no closed door, no
+  // one there) in the square 2 tiles around you, else 4, 6 or 8; in the
+  // Labyrinth (Act 1's last level) never beside a closed door.
   placeAlly(a) {
-    const p = this.player;
-    for (let r = 2; r < 10; r++) {
-      const opts = [];
-      for (let y = p.y - r; y <= p.y + r; y++)
-        for (let x = p.x - r; x <= p.x + r; x++) if (this.map.standable(x, y) && !this.actorAt(x, y) && this.map.get(x, y) !== 'stairs' && this.los(p.x, p.y, x, y)) opts.push([x, y]);
-      if (opts.length) {
-        opts.sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.y) - Math.hypot(b[0] - p.x, b[1] - p.y));
-        [a.x, a.y] = opts[0];
+    const p = this.player, m = this.map;
+    const door = (x, y) => m.get(x, y) === 'doorClosed';
+    const lab = !this.isTower && this.chapter === 1 && this.levelIndex + 1 === 7;
+    for (let r = 2; r < 10; r += 2) {
+      let pick = null, n = 0;
+      for (let x = p.x - r; x <= p.x + r; x++)
+        for (let y = p.y - r; y <= p.y + r; y++) {
+          if (!m.inb(x, y) || !m.standable(x, y) || this.actorAt(x, y)) continue;
+          if (lab && x >= 1 && x < m.w - 1 && y >= 1 && y < m.h - 1 && (door(x - 1, y) || door(x + 1, y) || door(x, y - 1) || door(x, y + 1))) continue;
+          if (R.next() <= 1 / ++n) pick = [x, y];
+        }
+      if (pick) {
+        [a.x, a.y] = pick;
         return true;
       }
     }
