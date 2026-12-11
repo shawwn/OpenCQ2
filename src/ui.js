@@ -49,7 +49,7 @@ const SPARK_COLORS = (() => {
   return d;
 })();
 // events that wait for a projectile to land
-const LANDING = new Set(['text', 'injured', 'hit', 'miss', 'block', 'death', 'spellBurst', 'sfx', 'playerInjured']);
+const LANDING = new Set(['text', 'injured', 'hit', 'miss', 'block', 'death', 'spellBurst', 'sfx', 'playerInjured', 'swing', 'killBlow']);
 
 export class UI {
   constructor(root, db, atlas, opts = {}) {
@@ -1390,6 +1390,8 @@ export class UI {
 
   showShop(mer) {
     const g = this.game;
+    // CqMerchant.openShop: the shop opens with a clank (EquipmentArmour)
+    this.audio && this.audio.sfx('equipment_armour');
     const render = () => {
       const p = g.player;
       const leave = () => h('button', { onclick: () => { g.prompt = null; this.closeOverlay(); } }, 'Leave');
@@ -1488,6 +1490,8 @@ export class UI {
         const pick = () => {
           if (insp) return this.inspectTalent(t, effect);
           g.learnTalent(t);
+          // CqCharacterDialog.upgradeTalent's chime
+          this.audio && this.audio.sfx('potionequipped');
           this.updateHud();
           // a talent's new skill asks which slot it takes, then back here
           if (g.prompt && g.prompt.type === 'item') return this.showItemPrompt();
@@ -2568,8 +2572,8 @@ export class UI {
           const dx = e.d.x - e.a.x, dy = e.d.y - e.a.y;
           this.renderer.hop(e.d, Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 1 : 3) : dy > 0 ? 0 : 2);
         }
-        this.sound(e);
-      } else if (e.type === 'miss' || e.type === 'block' || e.type === 'death' || e.type === 'cast' || e.type === 'levelup' || e.type === 'step') {
+      } else if (e.type === 'swing' || e.type === 'killBlow') this.sound(e);
+      else if (e.type === 'miss' || e.type === 'block' || e.type === 'death' || e.type === 'cast' || e.type === 'levelup' || e.type === 'step') {
         if (e.type === 'miss' || e.type === 'block') {
           this.renderer.bump(e.a, e.d);
           // applyMeleeEffect(..., false): the shield mark on the attacker's side
@@ -2580,7 +2584,11 @@ export class UI {
         }
         this.sound(e);
       }
-      else if (e.type === 'sfx') this.audio && this.audio.sfx(e.name, e.vol || 1);
+      else if (e.type === 'sfx') {
+        // (some come a moment later, as the original's Actuate timers)
+        if (e.delay) setTimeout(() => this.game === g && this.audio && this.audio.sfx(e.name, e.vol || 1), e.delay * 1000);
+        else this.audio && this.audio.sfx(e.name, e.vol || 1);
+      }
       else if (e.type === 'startle') this.renderer.hop(e.a, 2);
       else if (e.type === 'playerInjured') {
         // as the original's doPlayerInjureEffect: a red flash at 20% health or less
@@ -2732,28 +2740,49 @@ export class UI {
     if (!A) return;
     const g = this.game;
     const seen = (a) => a && (a.isPlayer || (g && g.visible(a.x, a.y)));
-    if (e.type === 'hit') {
-      if (!seen(e.a) && !seen(e.d)) return;
-      const armed = e.a.isPlayer ? !!(e.a.equip && e.a.equip.WEAPON) : true;
-      if (e.d.isPlayer) A.sfx('playerhit');
-      else if (e.crit) A.sfx(['combat_metal_crit1', 'combat_metal_crit2']);
-      else if (armed && e.a.isPlayer) A.sfx(['combat_metal_hit1', 'combat_metal_hit2', 'combat_metal_hit3', 'combat_metal_hit4', 'combat_metal_hit5']);
-      else if (e.a.isPlayer || e.a.kind === 'dog') A.sfx(['combat_unarmed_hit1', 'combat_unarmed_hit2', 'combat_unarmed_hit3']);
-      else A.sfx('enemyhit');
-    } else if (e.type === 'miss') {
-      if (!seen(e.a)) return;
-      A.sfx(e.a.isPlayer ? 'playermiss' : e.d.isPlayer ? 'enemymiss' : ['combat_unarmed_miss1', 'combat_unarmed_miss2', 'combat_unarmed_miss3'], 0.7);
-    } else if (e.type === 'block') {
-      if (seen(e.d)) A.sfx(['combat_metal_blocked1', 'combat_metal_blocked2', 'combat_metal_blocked3', 'combat_metal_blocked4']);
-    } else if (e.type === 'death') {
-      // CqMob.doDeathEffect: the death cry is the act bosses' alone
-      if (e.a && e.a.isPlayer) A.sfx('death', e.a.alive ? 0.5 : 1);
-      else if (e.a && seen(e.a)) {
-        if (e.a.kind === 'dog') A.sfx('animals_bark');
-        else if (['minotaur_boss', 'dragon_boss', 'final_boss'].includes(e.a.sprite)) A.sfx('death', 0.5);
+    // CqActor.attackOther's volume: full for your blows; 70% for anyone
+    // else's, and when you're not in it, less with distance beyond 3 tiles
+    // (heard whether or not you can see it)
+    const blowVol = (a, d) => {
+      let v = 1;
+      if (!a.isPlayer) {
+        v *= 0.7;
+        const p = g && g.player;
+        if (p && !d.isPlayer) {
+          const dist = Math.hypot(a.x - p.x, a.y - p.y);
+          if (dist > 3) v *= 3 / dist;
+        }
       }
+      return v;
+    };
+    const unarmedPlayer = (a) => a.isPlayer && !(a.equip && a.equip.WEAPON);
+    if (e.type === 'swing') {
+      // yours: unarmed, or a metal crit on a sneak attack or critical, or a
+      // metal hit; anyone else's: the other two metal hits
+      const v = blowVol(e.a, e.d);
+      if (!e.a.isPlayer) A.sfx(['combat_metal_hit1', 'combat_metal_hit2'], v);
+      else if (unarmedPlayer(e.a)) A.sfx(['combat_unarmed_hit1', 'combat_unarmed_hit2', 'combat_unarmed_hit3'], v);
+      else if (e.hard) A.sfx(['combat_metal_crit1', 'combat_metal_crit2'], v);
+      else A.sfx(['combat_metal_hit3', 'combat_metal_hit4', 'combat_metal_hit5'], v);
+    } else if (e.type === 'killBlow') {
+      A.sfx(e.a.isPlayer ? 'enemyhit' : 'playerhit', blowVol(e.a, e.d));
+    } else if (e.type === 'miss' || e.type === 'block') {
+      // a miss: unarmed for you bare-handed or the dog, a metal block for
+      // anyone else; half as loud again from others
+      if (!e.a || !e.d) return;
+      const v = blowVol(e.a, e.d) * (e.a.isPlayer ? 1 : 0.5);
+      if (e.a.kind === 'dog' || unarmedPlayer(e.a)) A.sfx(['combat_unarmed_miss1', 'combat_unarmed_miss2', 'combat_unarmed_miss3'], v);
+      else A.sfx(['combat_metal_blocked1', 'combat_metal_blocked2', 'combat_metal_blocked3', 'combat_metal_blocked4', 'combat_metal_blocked5', 'combat_metal_blocked6'], v);
+    } else if (e.type === 'death') {
+      // CqPlayer and CqMob.doDeathEffect: yours (half as loud when an Ankh
+      // saves you), and the act bosses' at half; no other death cries
+      if (e.a && e.a.isPlayer) A.sfx('death', e.a.alive ? 0.5 : 1);
+      else if (e.a && ['minotaur_boss', 'dragon_boss', 'final_boss'].includes(e.a.sprite)) A.sfx('death', 0.5);
     } else if (e.type === 'cast') {
-      if (seen(e.a)) A.sfx(e.s.id === 'BOW' || e.s.id === 'BOW_POISON' ? 'combat_bow_fire' : e.s.id === 'PISTOL' ? 'combat_gun_fire1' : g.hostile(g.player, e.a) ? 'spellcastnegative' : 'spellcast', 0.8);
+      // (the skill's own sound, bow, gunshot or spellCast, comes with its
+      // charge being spent: CqItem.activate); a monster's casting adds
+      // spellCastNegative, except a plain bow (CqActor.tryToCastSpell)
+      if (e.a && e.a.kind === 'mob' && e.s.id !== 'BOW') A.sfx('spellcastnegative');
     } else if (e.type === 'levelup') A.sfx('levelup');
     else if (e.type === 'step' && !e.flying) A.sfx(e.bush ? ['movement_footstepbushes1', 'movement_footstepbushes2', 'movement_footstepbushes3'] : ['footstep1', 'footstep2', 'footstep3', 'footstep4', 'footstep5', 'footstep6'], 0.25); // ours: a quarter of the original's volume
   }

@@ -140,7 +140,8 @@ export class Audio {
 
   async buffer(key) {
     // names our game code uses for sounds whose files are named otherwise
-    key = { dog_bark: 'animals_bark', enemy_hit: 'enemyhit', enemy_miss: 'enemymiss', player_hit: 'playerhit' }[key] || key;
+    // (the original's Death class is death2.mp3; death.mp3 is never played)
+    key = { dog_bark: 'animals_bark', enemy_hit: 'enemyhit', enemy_miss: 'enemymiss', player_hit: 'playerhit', death: 'death2' }[key] || key;
     if (this.buffers.has(key)) return this.buffers.get(key);
     if (this.pending.has(key)) return this.pending.get(key);
     const blob = this.blobs['sounds_' + key + '_mp3'] || this.blobs[key];

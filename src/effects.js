@@ -102,7 +102,10 @@ export function installEffects(Game) {
       if (R.next() >= Math.min(0.67, 1 - 0.25 * d)) continue;
       const dmg = Math.floor(1 + R.next() * 2.4);
       this.events.push({ type: 'sparks', from: { x: def.x, y: def.y }, to: { x: m.x, y: m.y } });
-      if (m.alive) this.damage(cause, m, dmg, { kind: 'sparks' });
+      if (m.alive) {
+        this.damage(cause, m, dmg, { kind: 'sparks' });
+        this.events.push({ type: 'sfx', name: 'enemy_hit', vol: 0.5 });
+      }
     }
   };
 

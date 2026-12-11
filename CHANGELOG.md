@@ -4,6 +4,15 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **Sounds as in the original (audit 7 of 10):**
+  - Fights sound as the original's: your blows (bare-handed, metal, or a metal crit on sneak attacks and criticals), other blows quieter and fading with distance, misses as blocks or whiffs, and a separate sound for each killing blow. You hear them even when you can't see the fight, as in the original.
+  - Your death and the bosses' now use the original's death sound (a different recording was playing).
+  - Picking things up sounds as in the original: potions, spells and weapons "pick up", armour clanks, coins jingle when you buy or sell.
+  - Opening a shop clanks; learning a talent chimes; the Cleric's blood price, Nova, Wrath of God, poison and the Shock Staff's sparks have their sounds.
+  - Monsters cry out whenever they notice you, at full volume; their casting sounds once rather than twice; your spells sound once.
+  - The dog barks half a second after it appears, and at 60% when you order it.
+  - Gone: the chest's second crash, the dog's bark when it dies, and the footstep when you leap with a charge.
+
 - **Audit 6 of 10 (difficulty and Tower rules):** everything matched but one detail, Ghost Run's chest XP in the Tower, which could be one point off; fixed.
 
 - **Your dog and other allies arrive as in the original:** on a random free tile within two steps of you when a level starts (further out only if none is free), not always the nearest one in view; in the Labyrinth never beside a door.

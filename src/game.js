@@ -252,7 +252,8 @@ export class Game {
         d.spells.push(poly);
       }
     }
-    this.events.push({ type: 'sfx', name: 'dog_bark', vol: 0.6 });
+    // CqDog.resurrectDog: a bark half a second later
+    this.events.push({ type: 'sfx', name: 'dog_bark', vol: 0.6, delay: 0.5 });
   }
 
   // CqLevel.placeAlly: a random free tile (open ground, no closed door, no
@@ -1184,7 +1185,7 @@ export class Game {
         // strike allies too; kept to enemies by request)
         p.x += px;
         p.y += py;
-        this.events.push({ type: 'step' });
+        // (the leap makes no footstep: GameState.tryToActInDirection moves you silently)
         if (p.buff('windrunning') > 0 && this.activateWindrunner) this.activateWindrunner(p);
         this.updateFov();
         // GameState.tryToActInDirection: the blow lands 0.2 s after the leap
@@ -1431,7 +1432,7 @@ export class Game {
     }
     const drop = this.openChest(l);
     this.events.push({ type: 'chest', x: l.x, y: l.y });
-    this.events.push({ type: 'sfx', name: 'chestbusted' });
+    // (its sound is the bump's, furniture/chest: chestbusted is never played)
     if (drop) this.loot.push({ x: l.x, y: l.y, ...drop });
   }
 
@@ -1563,7 +1564,8 @@ export class Game {
     if (item.kind === 'potion') {
       if (this.addToBelt(p, item)) {
         this.float(p, item.name, '#9be7ff');
-        this.events.push({ type: 'sfx', name: 'potionequipped' });
+        // CqPlayer.pickup: anything not gold or armour-like sounds "pickup"
+        this.events.push({ type: 'sfx', name: 'pickup' });
         this.pickupFx(lootEntry);
         if (lootEntry) this.removeLoot(lootEntry);
         return;
@@ -1580,7 +1582,8 @@ export class Game {
     if (item.kind === 'spell' && p.spells.indexOf(null) >= 0) {
       this.learnSpell(p, item.spell);
       this.float(p, item.name, '#c9a2ff');
-      this.events.push({ type: 'sfx', name: 'spellequipped' });
+      // (CqFoundSpellDialog.selectSlot)
+      this.events.push({ type: 'sfx', name: 'pickup' });
       this.pickupFx(lootEntry);
       if (lootEntry) this.removeLoot(lootEntry);
       return;
@@ -1763,7 +1766,9 @@ export class Game {
     const p = this.player;
     const it = pr.item;
     if (choice === 'take') {
-      this.events.push({ type: 'sfx', name: it.kind === 'equip' ? 'itemequipped' : it.kind === 'spell' ? 'spellequipped' : 'potionequipped' });
+      // the found item dialogs: gear but a weapon clanks (EquipmentArmour);
+      // a weapon, a spell or a potion is a "pickup"
+      this.events.push({ type: 'sfx', name: it.kind === 'equip' && it.slot !== 'WEAPON' ? 'equipment_armour' : 'pickup' });
       if (it.kind === 'equip') {
         const old = p.equip[it.slot];
         p.equip[it.slot] = it;
@@ -1804,6 +1809,7 @@ export class Game {
     } else if (choice === 'sell') {
       const g = this.giveMoney(this.monetaryValue(it));
       this.float(p, this.goldText(g), '#c2881d');
+      this.events.push({ type: 'sfx', name: 'equipment_coins' });
       this.removeLoot(pr.loot);
     }
     this.prompt = null;
@@ -1825,8 +1831,9 @@ export class Game {
       if (p.gold < price) return false;
       p.gold -= price;
       paid = price;
-      // giveMoney(-price, true): "-N coins"
+      // giveMoney(-price, true): "-N coins", and the coins' sound (payForItem)
       this.float(p, this.goldText(-price), '#c2881d');
+      this.events.push({ type: 'sfx', name: 'equipment_coins' });
       this.barkThanks(merchant);
     }
     merchant.stock.splice(idx, 1);
@@ -2022,6 +2029,8 @@ export class Game {
       // a burn gives off eight puffs of smoke (CqActor.applyOngoingStatEffect)
       if (hits && dmg > 0 && stat === 'fire') this.events.push({ type: 'smoke', x: a.x, y: a.y, n: 8 });
       if (hits && dmg > 0) this.damage(t.source || null, a, dmg, { ongoing: true, kind: stat, big: doubled });
+      // CqActor.applyOngoingStatEffect: what it kills (not you) makes enemyHit
+      if (!a.alive && !a.isPlayer) this.events.push({ type: 'sfx', name: 'enemy_hit', vol: this.farVol(a.x, a.y) });
       if (!a.alive) {
         // the Ranger's poison arrows finishing the job
         if (stat === 'poison' && !a.isPlayer && t.source && t.source.isPlayer && t.source.classId === 'RANGER') this.ach('ACH_RANGER_POISONARROW');
@@ -2213,6 +2222,9 @@ export class Game {
       if (def.buff('reduceDamage') > 0) mult *= (100 - def.buff('reduceDamage')) / 100;
       if (def.has('frenzyResistFlag')) mult *= (100 - compoundPct(def.buff('frenzyResist'))) / 100;
       dmg = biasedRange(Math.floor(lo * mult), Math.floor(hi * mult), 2, () => R.next());
+      // CqActor.attackOther: the blow's sound, as soon as the roll succeeds
+      // (a dodge or the Lover's Necklace still hears it, then the miss too)
+      this.events.push({ type: 'swing', a: att, d: def, hard: sneak || crit });
       if (dmg > 0 && def.isPlayer) {
         if (def.hasDodged) dmg = 0;
         else if (100 * R.next() < def.buff('dodge_reflex') + (this.hasSpy(this.spyGroup(att), 'dodge') ? 30 : 0)) {
@@ -2288,6 +2300,8 @@ export class Game {
           // Backstab!: a Thief's kill with a sneak attack
           if (sneak && att.isPlayer && att.classId === 'THIEF') this.ach('ACH_THIEF_SNEAKATTACK');
           this.kill(att, def);
+          // and the killing blow's own: enemyHit for yours, playerHit for any other
+          this.events.push({ type: 'killBlow', a: att, d: def });
         }
         const leech = att.buff('lifeLeech');
         if (leech > 0) {
@@ -2328,6 +2342,14 @@ export class Game {
     } else this.addTimer(p, { name: this.db.str('WRATHSONG', 'Wrathsong'), ticks: 180, buffs: { damage: 1, wrathsong: 1 }, icon: 'wrathsong', magical: true });
     // the new damage range floats up after each kill
     this.showWeaponDamage(p);
+  }
+
+  // The original's volume for a sound from somewhere else on the level: 70%,
+  // less with distance from you beyond 3 tiles.
+  farVol(x, y) {
+    const p = this.player;
+    const d = p ? Math.hypot(x - p.x, y - p.y) : 0;
+    return 0.7 * (d > 3 ? 3 / d : 1);
   }
 
   // Direct damage from spells, poison, thorns and the like.
@@ -2565,7 +2587,11 @@ export class Game {
     if (this.metaRun) this.metaRun.numEnemiesAlerted++;
     if (m.behaviour !== 'Trap' && m.behaviour !== 'Tentacle') m.skipNextTurn = true;
     m.alertedAt = Date.now();
-    if (m.behaviour !== 'Trap' && m.behaviour !== 'Tentacle') this.events.push({ type: 'startle', a: m });
+    if (m.behaviour !== 'Trap' && m.behaviour !== 'Tentacle') {
+      this.events.push({ type: 'startle', a: m });
+      // CqMob.setAware: its cry, however it noticed you, seen or not
+      this.events.push({ type: 'sfx', name: 'enemy_alert' });
+    }
     // the first time a tower boss (a key carrier) notices you, the camera
     // goes to it (CqMob.setAware)
     if (!m.everSeenPlayer) {
@@ -2688,7 +2714,6 @@ export class Game {
       while (R.next() < chance) {
         if (!(stealth > 0 && m.aware < 0)) {
           this.alert(m, p, false);
-          if (m.aware > 0 && this.visible(m.x, m.y)) this.events.push({ type: 'sfx', name: 'enemy_alert', vol: 0.6 });
           return;
         }
         m.aware++;
@@ -3206,7 +3231,8 @@ export class Game {
     }
     d.hp = Math.min(d.maxHp, d.hp + this.orbHeal(l) * 2);
     this.removeLoot(l);
-    if (this.visible(d.x, d.y)) this.events.push({ type: 'sfx', name: 'pickup' });
+    // CqDog.checkHealthGlobes: "pickup" at 70%, seen or not
+    this.events.push({ type: 'sfx', name: 'pickup', vol: 0.7 });
   }
 
   stepRandom(a) {

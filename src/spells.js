@@ -188,6 +188,7 @@ export function installSpells(Game) {
     else this.float(user, S.name, '#9be7ff');
     // clerics pay in blood for unholy magic
     if (user.isPlayer && user.classId === 'CLERIC' && S.isSpell && S.unholy && eff !== 'wrath_of_god') {
+      this.events.push({ type: 'sfx', name: 'player_hit' });
       this.damage(user, user, 2, { self: true });
       if (user.alive && user.totalHp > 0) this.addTimer(user, { name: this.db.str('BUFF_MAGICBURN', 'Magic Burn'), ticks: 50, buffs: { life: -2 } });
       this.statAdd('cleric_magic_burn', 1, false);
@@ -366,6 +367,17 @@ export function installSpells(Game) {
       ctx.victim = victim;
     }
     const hitActor = victim || user;
+    // CqItem.completeUseOn's volume: full for yours; 70% for others', and on
+    // targets other than you, 0.3 + 0.7 x 3/distance from you beyond 3 tiles
+    let cv = 1;
+    if (!user.isPlayer) {
+      cv *= 0.7;
+      const p = this.player;
+      if (victim && !victim.isPlayer && p) {
+        const d = Math.hypot(victim.x - p.x, victim.y - p.y);
+        if (d > 3) cv *= 0.3 + 0.7 * (3 / d);
+      }
+    }
     for (const im of ctx.impacts) {
       const t = im.target;
       this.events.push({ type: 'spellBurst', x: t.x, y: t.y, s: S });
@@ -385,6 +397,8 @@ export function installSpells(Game) {
           const wasFull = t.hp >= t.maxHp;
           this.damage(user, t, dmg, { crit: im.crit, spell: true });
           if (user.isPlayer && !t.alive) this.metaSpellKill(S, t, wasFull, Math.hypot(t.x - user.x, t.y - user.y));
+          // a kill: enemyHit for yours, playerHit for anyone else's
+          if (!t.alive) this.events.push({ type: 'sfx', name: user.isPlayer ? 'enemy_hit' : 'player_hit', vol: cv });
           if (user.isPlayer && S.effect === 'leech' && user.classId === 'WIZARD') this.statAdd('wizard_leech', 1, false);
           if (S.effect === 'leech') {
             if (victim && victim.has('magicMirror')) {
@@ -403,8 +417,8 @@ export function installSpells(Game) {
           this.addTimer(hitActor, { name: this.db.str('CLOAK_SHADOWS', 'Cloak of Shadows'), ticks: R.int(40, 60), buffs: { invisible: 1 }, isItem: true, magical: true, icon: 'cloak_shadows' });
         }
       }
-      if (S.id === 'BOW' || S.id === 'BOW_POISON') this.events.push({ type: 'sfx', name: im.resisted ? 'combat_unarmed_miss' + R.int(1, 3) : 'combat_unarmed_hit' + R.int(1, 3) });
-      if (S.id === 'CHAKRAM') this.events.push({ type: 'sfx', name: im.resisted ? 'combat_metal_blocked' + R.int(1, 6) : 'combat_metal_hit' + R.int(3, 5) });
+      if (S.id === 'BOW' || S.id === 'BOW_POISON') this.events.push({ type: 'sfx', name: im.resisted ? 'combat_unarmed_miss' + R.int(1, 3) : 'combat_unarmed_hit' + R.int(1, 3), vol: im.resisted ? 0.3 * cv : cv });
+      if (S.id === 'CHAKRAM') this.events.push({ type: 'sfx', name: im.resisted ? 'combat_metal_blocked' + R.int(1, 6) : 'combat_metal_hit' + R.int(3, 5), vol: cv });
     }
   };
 
@@ -512,7 +526,8 @@ export function installSpells(Game) {
           this.dog.orderTarget = target;
           this.dog.orderPoint = null;
           this.dog.hasTarget = !!target;
-          this.events.push({ type: 'sfx', name: 'dog_bark' });
+          // CqDog.setTargetActor: a bark at 60%
+          this.events.push({ type: 'sfx', name: 'dog_bark', vol: 0.6 });
           this.showBuff(this.dog, 3, 'speed');
           this.addTimer(this.dog, { name: S.name, ticks: S.duration, buffs: { speed: 3 }, isItem: !S.isSpell });
         }
@@ -795,7 +810,7 @@ export function installSpells(Game) {
         this.dog.orderTarget = null;
         this.dog.orderPoint = [x, y];
         this.dog.hasTarget = true;
-        this.events.push({ type: 'sfx', name: 'dog_bark' });
+        this.events.push({ type: 'sfx', name: 'dog_bark', vol: 0.6 });
         this.addTimer(this.dog, { name: S.name, ticks: duration, buffs: { speed: 3 }, isItem: !S.isSpell });
       }
     }
@@ -1077,6 +1092,8 @@ export function installSpells(Game) {
       const d = R.int(Math.floor(4 * power), Math.floor(10 * power));
       total += d;
       this.damage(user, o, d, { crit: true });
+      // each it kills: enemyHit, by the caster's distance from you
+      if (!o.alive) this.events.push({ type: 'sfx', name: 'enemy_hit', vol: this.farVol(user.x, user.y) });
     }
     this.events.push({ type: 'sfx', name: 'player_hit' });
     const self = R.int(2 * base, 5 * base);
@@ -1093,13 +1110,17 @@ export function installSpells(Game) {
 
   P.nova = function (user) {
     const dmg = user.hp + user.buff('life') - 1;
-    if (!user.has('invisible')) this.damage(user, user, dmg, { self: true });
+    if (!user.has('invisible')) {
+      this.events.push({ type: 'sfx', name: 'player_hit' });
+      this.damage(user, user, dmg, { self: true });
+    }
     const list = [];
     if (this.dog && this.dog.alive) list.push(this.dog);
     for (const o of this.mobs) if (o.alive) list.push(o);
     for (const o of list) {
       if (o === user || !o.alive || !this.visible(o.x, o.y) || o.has('invisible')) continue;
       this.damage(user, o, dmg, { crit: true });
+      if (!o.alive) this.events.push({ type: 'sfx', name: 'enemy_hit', vol: this.farVol(user.x, user.y) });
     }
   };
 
