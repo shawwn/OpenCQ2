@@ -8,6 +8,12 @@
   --accent: #e0a040;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* the bottom bars' height (the log and hints sit above it), the arrow pad's
+     size and seat, and the room the log leaves beside the pad */
+  --hud-h: 150px;
+  --pad-b: 126px;
+  --pad-w: 156px;
+  --pad-gutter: 170px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 * { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -40,7 +46,7 @@ button.subtle { background: transparent; color: var(--muted); }
 .topbtns { display: flex; flex-direction: column; gap: 6px; }
 .chip.locked { opacity: 0.6; }
 
-.log { position: absolute; left: 8px; right: 170px; bottom: calc(150px + var(--safe-bottom)); font-size: 12px; color: #ddd; text-shadow: 0 1px 2px #000, 0 0 3px #000; pointer-events: none; overflow: hidden; }
+.log { position: absolute; left: 8px; right: var(--pad-gutter); bottom: calc(var(--hud-h) + var(--safe-bottom)); font-size: 12px; color: #ddd; text-shadow: 0 1px 2px #000, 0 0 3px #000; pointer-events: none; overflow: hidden; }
 .banner { position: absolute; left: 50%; transform: translateX(-50%); top: calc(76px + var(--safe-top)); background: #3d2a10ee; border: 1px solid var(--accent); padding: 8px 14px; border-radius: 20px; font-size: 13px; white-space: nowrap; }
 
 .hud-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 6px calc(8px + var(--safe-bottom)); display: grid; grid-template-columns: 1fr auto; grid-template-areas: "spells actions" "belt actions"; gap: 5px; background: linear-gradient(#0000, #000d 35%); }
@@ -117,9 +123,9 @@ button.subtle { background: transparent; color: var(--muted); }
 .chip.perk img { width: 28px; height: 28px; image-rendering: pixelated; display: block; }
 
 /* arrow pad */
-.pad { position: absolute; right: 10px; bottom: calc(126px + var(--safe-bottom)); width: 156px; height: 156px; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 4px; z-index: 5; }
+.pad { position: absolute; right: 10px; bottom: calc(var(--pad-b) + var(--safe-bottom)); width: var(--pad-w); height: var(--pad-w); display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 4px; z-index: 5; }
 .pad-left .pad { right: auto; left: 10px; }
-.pad-left .log { left: 170px; right: 8px; }
+.pad-left .log { left: var(--pad-gutter); right: 8px; }
 .pad-off .pad { display: none; }
 .pad-off .log { right: 8px; }
 .padbtn { padding: 0; font-size: 20px; border-radius: 12px; background: #1b1622cc; border: 1px solid #5a4868; color: #f2e6d0; touch-action: none; -webkit-touch-callout: none; }
@@ -235,7 +241,7 @@ label.toggle input { width: 22px; height: 22px; flex: none; }
   color: #fff; border-radius: 10px; padding: 8px 12px; font-size: 13px; text-align: center; transition: opacity 0.5s; display: flex; flex-direction: column; gap: 2px; }
 .hint b { color: #ffd76a; }
 .hint .arrow { color: #ffd76a; font-size: 12px; }
-.hint.at-spells, .hint.at-belt { bottom: calc(150px + env(safe-area-inset-bottom)); }
+.hint.at-spells, .hint.at-belt { bottom: calc(var(--hud-h) + env(safe-area-inset-bottom)); }
 .hint.at-hp { top: calc(70px + env(safe-area-inset-top)); }
 .hint.gone { opacity: 0; }
 .actclear .diffmark { width: 64px; height: 64px; image-rendering: pixelated; display: block; margin: 0 auto 4px; }
@@ -263,3 +269,16 @@ label.toggle input { width: 22px; height: 22px; flex: none; }
 .equip.perkrow .card .name { overflow-wrap: anywhere; }
 .where .cleared { color: #4cd964; font-weight: 900; text-shadow: 0 0 6px rgba(76, 217, 100, 0.55); }
 .slots .slot small.count { position: absolute; top: 3px; right: 4px; bottom: auto; padding: 0; font-size: 11px; font-weight: bold; color: #fff; text-shadow: 0 1px 2px #000; }
+/* iPad and other big screens (not a phone on its side): much bigger skill
+   slots, and a somewhat bigger arrow pad, with the log and pad moved up to
+   clear them. The skill row is 6 + 84 + 5 + 50 + 8 = 153px tall with the belt. */
+@media (min-width: 700px) and (min-height: 700px) {
+  :root { --hud-h: 186px; --pad-b: 160px; --pad-w: 190px; --pad-gutter: 206px; }
+  .spells { gap: 8px; }
+  .spells .slot { width: 84px; height: 84px; border-radius: 12px; }
+  .spells .slot img { width: 64px; height: 64px; }
+  .spells .slot .key { font-size: 12px; left: 5px; top: 3px; }
+  .spells .slot .cover { font-size: 15px; }
+  .padbtn { font-size: 25px; border-radius: 14px; }
+  .padbtn.center { font-size: 15px; }
+}

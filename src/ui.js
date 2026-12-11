@@ -496,7 +496,7 @@ export class UI {
     else {
       this.root.append(el);
       requestAnimationFrame(() => {
-        if (el.isConnected) this.logEl.style.bottom = `calc(150px + var(--safe-bottom) + ${el.offsetHeight + 8}px)`;
+        if (el.isConnected) this.logEl.style.bottom = `calc(var(--hud-h) + var(--safe-bottom) + ${el.offsetHeight + 8}px)`;
       });
     }
     this.hint = { id, el, turn: this.game.turns, attacks: this.game.playerAttacks || 0 };

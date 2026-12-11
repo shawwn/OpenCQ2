@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 10 December 2026 (evening)
 
+- **Bigger controls on iPad:** on iPad sized screens the skill slots are much bigger (84px, with the icons drawn at twice their pixel size), and the arrow pad is a bit bigger (each arrow 61px instead of 49px). The message log and pad move up to clear them. Phones are unchanged.
 - **Belt full screen shows counts:** when you pick which belt slot to replace, stacked items show how many you have (×2), so you can see what you'd be giving up.
 
 ## 10 December 2026 (afternoon)
