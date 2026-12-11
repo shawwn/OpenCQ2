@@ -56,13 +56,7 @@ export class Audio {
       if (p && p.catch) p.catch(() => {});
       setTimeout(() => {
         if (this.ctx !== ctx || ctx.state === 'running' || document.hidden) return;
-        try { ctx.close(); } catch (e) {}
-        this.makeContext();
-        this.ctx.resume();
-        const want = this.wantMusic;
-        this.music = null;
-        this.musicKey = null;
-        if (want) this.playMusic(want);
+        this.rebuild();
       }, 400);
     }
     if (this.wantMusic && !this.music) this.playMusic(this.wantMusic);
@@ -85,6 +79,9 @@ export class Audio {
 
   // a new context, playing what was wanted (decoded sounds carry over)
   rebuild() {
+    // the song carries on from where it was
+    const pos = this.musicPosition();
+    const playingKey = this.musicKey;
     const old = this.ctx;
     try { if (old) old.close(); } catch (e) {}
     this.music = null;
@@ -95,7 +92,7 @@ export class Audio {
     if (p && p.catch) p.catch(() => {});
     const want = this.wantMusic;
     this.stopMusic();
-    if (want) this.playMusic(want);
+    if (want) this.playMusic(want, (MUSIC_FOR[want] || want) === playingKey ? pos : 0);
     this.lastCheck = performance.now();
     this.lastCtxTime = this.ctx.currentTime;
   }
@@ -150,7 +147,7 @@ export class Audio {
   // Only the latest request may start: decoding takes a while (long on an
   // iPhone), and two requests for the same track used to both start, leaving
   // one playing that nothing could stop.
-  async playMusic(theme) {
+  async playMusic(theme, offset = 0) {
     this.wantMusic = theme;
     const key = MUSIC_FOR[theme] || theme;
     if (this.musicKey === key && (this.music || this.musicLoading)) return;
@@ -167,8 +164,18 @@ export class Audio {
     src.buffer = b;
     src.loop = true;
     src.connect(this.musicGain);
-    src.start();
+    // (from where it was, when the sound is being rebuilt)
+    const at = b.duration > 0 ? offset % b.duration : 0;
+    src.start(0, at);
     this.music = src;
+    this.musicStart = { ctxTime: this.ctx.currentTime, offset: at, dur: b.duration };
+  }
+
+  // where the music is in its track, in seconds
+  musicPosition() {
+    if (!this.music || !this.musicStart || !this.ctx) return 0;
+    const m = this.musicStart;
+    return m.dur > 0 ? (m.offset + this.ctx.currentTime - m.ctxTime) % m.dur : 0;
   }
 
   stopMusic() {
