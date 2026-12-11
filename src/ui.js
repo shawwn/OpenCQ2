@@ -1785,11 +1785,25 @@ export class UI {
       const r = g.spellDamageRange(id, p);
       if (r.start || r.end) out.push(`${r.start}-${r.end} damage`);
     }
-    if (id === 'BOW_POISON')
-      for (const st of ['poisonArrowDmg', 'poisonArrowSlow']) {
-        const v = p.buff(st);
-        if (v) out.push(`${v > 0 ? '+' : ''}${v} ${this.statName(st)}`);
-      }
+    if (id === 'BOW_POISON') out.push(...this.poisonArrowText(p.buff('poisonArrowDmg'), p.buff('poisonArrowSlow')));
+    return out;
+  }
+
+  // What Poison Arrow's poison and slow come to (applyEffect's poison_arrow
+  // timer: poison -dmg and speed -slow for the skill's duration; ongoing():
+  // the poison bites on half its victim's turns, which the slow makes fewer).
+  poisonArrowText(dmg, slow) {
+    const g = this.game;
+    const row = this.db.spellsById.get('BOW_POISON');
+    const ticks = Math.floor(((row && row.Duration) || 0) * g.diff.spellDur);
+    const out = [];
+    if (!ticks || (!dmg && !slow)) return out;
+    const turns = Math.round(ticks / 6);
+    const eff = effectiveSpeed(10 - slow);
+    // a speed 10 monster's turns while it lasts: the timer runs down 60 / speed a turn
+    const n = Math.max(0, Math.ceil(ticks / (60 / eff) - 1e-9) - 1);
+    if (dmg) out.push(`Poison: ${dmg} damage on about half of its turns for ${turns} turns (about ${Math.round(0.5 * dmg * n)} in all to a speed 10 monster)`);
+    if (slow) out.push(`Slow: -${slow} speed for ${turns} turns, so it acts about ${(10 * eff / effectiveSpeed(10)).toFixed(1).replace(/\.0$/, '')} times for every 10`);
     return out;
   }
 
@@ -2098,6 +2112,7 @@ export class UI {
         case 'T_SPELL_DAMAGE': return [range(g.spellDamageRange('FIREBALL', p, extra))];
         case 'T_LEECH': return [range(g.spellDamageRange('LEECH', p, extra))];
         case 'T_POWDER': return [range(g.spellDamageRange('PISTOL', p, extra))];
+        case 'T_BOW_POISON': return this.poisonArrowText(t.Buff1Val * (have + extra), t.Buff2Val * (have + extra));
         case 'T_ARCHERY': {
           const out = [range(g.spellDamageRange('BOW', p, extra))];
           if (extra + have !== 0) out.push(`+${Math.round(Math.min(4, extra + have))} bow speed`);
