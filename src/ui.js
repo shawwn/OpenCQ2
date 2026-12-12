@@ -181,7 +181,7 @@ export class UI {
     const unlocked = getJson('unlocked', 1);
     // NewMainMenuState's resume line: hero, level, and where they are
     const resume = (sv, key) => sv ? h('div', { class: 'row resume' },
-      h('button', { class: 'big', onclick: () => this.continueRun(sv) }, `Continue: ${key === 'saveTower' ? `The Tower, ${this.db.str('UI_FLOOR', 'Floor').toLowerCase()} ${sv.levelIndex + 1}` : `Act ${sv.chapter}, ${this.db.str('UI_LEVEL', 'Level').toLowerCase()} ${sv.levelIndex + 1}`} (${this.db.str(sv.player.classId, sv.player.classId)}, lv ${(sv.full && sv.full.player && sv.full.player.level) || sv.player.level || 1})`),
+      h('button', { class: 'big', onclick: () => this.continueRun(sv) }, `Continue: ${key === 'saveTower' ? `The Tower, ${this.db.str('UI_FLOOR', 'Floor').toLowerCase()} ${sv.levelIndex + 1}` : `Act ${sv.chapter}, ${this.db.str('UI_LEVEL', 'Level').toLowerCase()} ${sv.levelIndex + 1}`} (${this.db.str(sv.player.classId, sv.player.classId)}${sv.player.level ? `, lv ${sv.player.level}` : ''})`),
       h('button', { class: 'subtle', onclick: () => this.confirmDelete(key) }, this.db.str('UI_CLEARDATA', 'Delete'))) : null;
     this.hudTop.innerHTML = '';
     this.hudBottom.innerHTML = '';
@@ -191,7 +191,9 @@ export class UI {
       h('p', { class: 'sub' }, 'An open engine for Cardinal Quest II'),
       resume(save, 'save'),
       resume(towerSave, 'saveTower'),
-      h('button', { class: 'big', onclick: () => this.showNewGame(unlocked) }, 'New game'),
+      // a new run replaces only a saved run of its own kind
+      h('button', { class: 'big', onclick: () => this.showNewGame(unlocked) }, 'New game',
+        save || towerSave ? h('span', { class: 'btn-sub' }, save && towerSave ? 'keeps your saved runs' : towerSave ? 'keeps your Tower run' : `keeps your Act ${save.chapter} run`) : null),
       h('button', { onclick: () => this.showHighScores() }, 'High scores'),
       h('button', { onclick: () => this.showAchievements() }, 'Achievements'),
       h('button', { onclick: () => this.showUnlockSettings() }, 'Unlocks'),
@@ -421,6 +423,7 @@ export class UI {
         return opts.find((r) => r.ID === cur) || opts[0];
       }).filter(Boolean);
       const ready = actOpen(sel.chapter) && clsOpen(sel.classId) && chosenPerks.every(perkOpen);
+      const replaces = getJson(sel.chapter === 4 ? 'saveTower' : 'save', null);
       put(box,
         h('div', { class: 'row spread' }, h('h2', {}, 'New adventure'), this.moraleBadge()),
         // the same switch as on the Unlocks screen: everything open to play,
@@ -466,7 +469,9 @@ export class UI {
           })),
         h('div', { class: 'row' },
           h('button', { onclick: () => this.showTitle() }, 'Back'),
-          h('button', { class: 'big', disabled: !ready, onclick: () => ready && this.startRun({ ...sel, perks: chosenPerks.map((r) => r.ID) }) }, ready ? 'Begin' : '🔒 Locked'),
+          h('button', { class: 'big', disabled: !ready, onclick: () => ready && this.startRun({ ...sel, perks: chosenPerks.map((r) => r.ID) }) }, ready ? 'Begin' : '🔒 Locked',
+            // the one saved run this would replace, if any
+            ready && replaces ? h('span', { class: 'btn-sub' }, sel.chapter === 4 ? `replaces your Tower run (floor ${replaces.levelIndex + 1})` : `replaces your Act ${replaces.chapter} run (level ${replaces.levelIndex + 1})`) : null),
         ),
       );
     };
