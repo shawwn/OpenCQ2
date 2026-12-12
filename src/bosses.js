@@ -397,7 +397,9 @@ export function installBosses(Game) {
   P.spawnFinalBoss = function () {
     const p = this.player;
     this.music(null);
-    const b = this.spawnMob('FinalBoss', 12, 2, this.lrng || R, true);
+    // createAndAddMob(12, 2): right there, over the pit at the top of the
+    // arena, not the nearest open floor (where it would sit among you)
+    const b = this.spawnMob('FinalBoss', 12, 2, this.lrng || R, 'exact');
     if (!b) return;
     b.isBoss = true;
     b.isFinal = true;
@@ -564,14 +566,9 @@ export function installBosses(Game) {
 
   // Showing itself, the boss takes its whole area: whatever stood there is
   // pushed out (the original's clearArea).
+  // CqFinalBoss.setTilePos as it shows itself: clearArea over the 5x5 around it.
   P.clearUnder = function (b) {
-    for (let y = b.y - 1; y <= b.y + 2; y++)
-      for (let x = b.x - 2; x <= b.x + 2; x++) {
-        const o = this.actorAt(x, y);
-        if (!o || o === b) continue;
-        const spot = this.freeSpotNear(x, y, (i, j) => !footprintHas(b, i, j));
-        if (spot) [o.x, o.y] = spot;
-      }
+    this.clearArea(b.x - 2, b.y - 2, b.x + 2, b.y + 2, b);
   };
 
   // The tiles a big monster covers: the dragon 3x3, the shown final boss

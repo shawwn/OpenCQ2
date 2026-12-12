@@ -163,5 +163,12 @@ export function installSave(Game, classes, tilesets) {
     // a boss's entrance doesn't survive a reload
     this.inCutscene = false;
     this.panView = null;
+    // saved before Shiurath was put where the original puts it: its hiding
+    // place over the pit at the top of the arena (createAndAddMob(12, 2))
+    const hb = this.hiddenBoss;
+    if (hb && hb.alive && hb.hiddenBoss && (hb.x !== 12 || hb.y !== 2)) {
+      hb.x = 12;
+      hb.y = 2;
+    }
   };
 }

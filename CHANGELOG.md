@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 11 December 2026
 
+- **Shiurath stays out of sight until it rises.** While hidden it was drawn anyway, and in the wrong place: it had been nudged off its spot over the pit at the top of the arena onto the nearest open floor, so it could sit in the middle of the fight looking already risen. Now it hides over the pit as in the original, unseen, and rises there when its health falls below a third (moving anyone in the way). A game saved with it out of place puts it back when loaded.
 - **The "tap a target" banner no longer gets in the way:** taps go straight through it to the map, so you can aim at a monster underneath it. To cancel, tap the skill or item again (it already worked that way), tap the magnifier again when looking things up, or tap yourself when aiming something you aren't a target for.
 - **No more "FLIGHT_SHORT" over leaping monsters.** A raptor's or dragonling's leap, and a few other monster skills the game never names, floated their internal ID when used. They now float nothing (Glide was never affected; it shows "Glide").
 - **Poison Arrow says what its poison and slow do**, in its talent and skill cards, instead of "+1 poison damage" and "+3 poison slow": the poison deals 1 damage on about half of the victim's turns while it lasts (about 9 in all to an ordinary monster on Normal, 6 on Hard), and the slow takes 3 from its speed, so it acts about 8 times for every 10.

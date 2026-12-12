@@ -487,7 +487,9 @@ export class Renderer {
     // frame (30 a second) toward 1 while its tile is in sight and 0 when not,
     // so one that walks out of view fades as it goes and one that steps in
     // fades up; Sense Danger swaps a hidden monster for its dark shape at once
-    const inSight = (a) => !!(m.vis[m.i(a.x, a.y)] || (a.big && game.actorInSight(a)));
+    // (the hidden final boss stands on no tile, so it is never in sight:
+    // CqActor.isTileVisible wants a tile holding it)
+    const inSight = (a) => !a.hiddenBoss && !!(m.vis[m.i(a.x, a.y)] || (a.big && game.actorInSight(a)));
     const sensing = p && p.buff('detectDanger') > 0;
     const sensed = (a) => sensing && a.alive && a.faction === 'monster' && !a.isMerchant && !inSight(a) && !(a.isFinal && !a.revealed) && Math.hypot(a.x - p.x, a.y - p.y) < (game.sightRadius || game.vision) * 1.2;
     const step = 4.5 * Math.min(dt, 0.1);
