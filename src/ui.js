@@ -1495,9 +1495,23 @@ export class UI {
   // A screen that pops up while you walk (a merchant, something on the
   // floor) greys out its buying and taking buttons for a moment, so taps
   // meant for the arrows can't spend gold or swap gear by accident.
+  // A press that began before the screen opened (a finger still on the arrow
+  // that walked you there) doesn't count either, however long it's held: its
+  // release would otherwise land on whatever button opened beneath it.
   guardTaps(box, ms = 700) {
     box.classList.add('arming');
     setTimeout(() => box.classList.remove('arming'), ms);
+    const opened = performance.now();
+    if (!this.pressTracked) {
+      this.pressTracked = true;
+      window.addEventListener('pointerdown', () => (this.lastPressAt = performance.now()), true);
+    }
+    box.addEventListener('click', (e) => {
+      if (e.target.closest && e.target.closest('.guard') && (this.lastPressAt || 0) < opened) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    }, true);
   }
 
   showCharacter(tab = 'stats') {

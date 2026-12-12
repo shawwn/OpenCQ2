@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 12 December 2026
 
+- **No more taking an item by accident when it opens under your finger.** The found-item and shop screens already ignored taps for their first 0.7 seconds, but if you were still holding the arrow that walked you onto the item, letting go later counted as a tap on the button beneath. Now only a tap that starts after the screen opened can equip, take, sell or buy.
 - **Gear in the merchant's shop is framed with what you're wearing.** Each piece of gear on offer, the one you have on in its place and the "If you equip it" comparison now sit inside one border, with the price beside the item for sale (it used to sit halfway down, next to what you're wearing, as if that were its price).
 
 ## 11 December 2026
