@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 11 December 2026
 
+- **The Tower's stairs show on the map** in yellow, as stairs do in the acts. They're set into the wall, so the map had been drawing them as wall.
 - **Share any high score by tapping it** in the high scores list, not only the run you just finished.
 - **Sharing a score works again, and includes a link to the game.** Share on the act-clear screen sent "I scored NaN ... level undefined": it was handed the score's date instead of the score. Now both Share buttons send your real score, class, level and how far you got, with a link to shawwn.github.io/OpenCQ2.
 - **Shiurath stays out of sight until it rises.** While hidden it was drawn anyway, and in the wrong place: it had been nudged off its spot over the pit at the top of the arena onto the nearest open floor, so it could sit in the middle of the fight looking already risen. Now it hides over the pit as in the original, unseen, and rises there when its health falls below a third (moving anyone in the way). A game saved with it out of place puts it back when loaded.

@@ -2936,8 +2936,11 @@ export class UI {
         const i = m.i(x, y);
         if (!m.seen[i]) continue;
         const t = m.type[i];
-        ctx.fillStyle = t === 'stairs' ? '#ffd84a' : !m.passable(x, y) ? '#5a5060' : t === 'doorClosed' || t === 'doorOpen' ? '#a06a30' : m.vis[i] ? '#9a9090' : '#5c5658';
-        if (!m.passable(x, y) && t !== 'doorClosed') {
+        // the way on: the stairs, or in the Tower the stairs set in the wall
+        // (which are wall to walk on, so they mustn't be drawn as wall)
+        const stairs = t === 'stairs' || (g.isTower && (t === 'stairUp' || t === 'stairLocked'));
+        ctx.fillStyle = stairs ? '#ffd84a' : !m.passable(x, y) ? '#5a5060' : t === 'doorClosed' || t === 'doorOpen' ? '#a06a30' : m.vis[i] ? '#9a9090' : '#5c5658';
+        if (!stairs && !m.passable(x, y) && t !== 'doorClosed') {
           // only draw walls that touch known floor
           ctx.fillStyle = '#3a3340';
         }
