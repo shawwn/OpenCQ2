@@ -178,6 +178,9 @@ table.score tr.total td { font-weight: bold; color: var(--gold); border-bottom: 
 ol.hs { list-style: none; padding: 0; margin: 0 0 10px; max-height: 60vh; overflow-y: auto; }
 ol.hs li { padding: 8px 4px; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 13px; }
 ol.hs li.latest { background: rgba(255, 215, 100, 0.12); border-radius: 6px; }
+ol.hs li { cursor: pointer; border-radius: 6px; }
+ol.hs li:active { background: rgba(255, 255, 255, 0.08); }
+.hs-tip { margin: 4px 0 0; text-align: center; }
 .hs-top { display: flex; align-items: center; gap: 8px; }
 .hs-top .rank { width: 24px; text-align: right; opacity: 0.7; }
 .hs-top img { image-rendering: pixelated; }

@@ -897,10 +897,12 @@ export class UI {
     const box = h('div', { class: 'panel hiscores' },
       h('h2', {}, 'High scores'),
       h('div', { class: 'row tabs' }, ...[1, 2, 3, 4].map((t) => h('button', { class: 'chip' + (t === tab ? ' on' : ''), onclick: () => this.showHighScores(latest, t) }, t === 4 ? 'The Tower' : 'Act ' + t))),
+      rows.length ? h('p', { class: 'sub hs-tip' }, 'Tap a score to share it.') : null,
       rows.length ? h('ol', { class: 'hs' }, ...rows.map((r, i) => {
         const where = r.finished ? 'Cleared Act' : `${r.explore}% of ${r.tower ? 'Twr' : r.chapter}-${r.area}`;
         const cause = r.finished ? '' : r.cause === 'Alive' ? 'Alive' : 'Killed by';
-        return h('li', { class: r.date === latest ? 'latest' : '' },
+        // any score can be shared by tapping it
+        return h('li', { class: r.date === latest ? 'latest' : '', onclick: () => this.shareScore(r) },
           h('div', { class: 'hs-top' },
             h('span', { class: 'rank' }, `${i + 1}.`),
             icon('player', playerFrame(r.sprite, r.female, r.skin, ''), 36),
