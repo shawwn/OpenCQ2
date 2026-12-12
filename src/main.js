@@ -2,6 +2,7 @@
 import { readSwf } from './swf.js';
 import { saveAssets, loadAssets, clearAssets } from './store.js';
 import { buildDb } from './tables.js';
+import { patchAct4 } from './act4.js';
 import { Atlas } from './sprites.js';
 import { UI } from './ui.js';
 import { Audio } from './audio.js';
@@ -142,6 +143,8 @@ function loaderScreen(error) {
 
 async function start(pack) {
   const db = buildDb(pack.texts);
+  // ours: Act 4 (beta)'s levels, monsters and words
+  patchAct4(db);
   const atlas = new Atlas();
   await atlas.load(pack.images || {});
   const audio = new Audio(pack.sounds || {});

@@ -4,6 +4,14 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 12 December 2026
 
+- **New: Act 4 (beta), the Ashen Cult.** A whole new act after Act 3, made for OpenCQ2 out of monster art the original game ships but never uses. Xiatol had a mate, and her cult is singing her awake. Seven levels: the Ashlands, Smouldering Pass, the Temple of Scales and its inner halls, the Hatchery, the Ashen Court, and her roost. It opens once you've cleared Act 3 (or with Unlock everything), and has its own high score tab. It's a beta, so the numbers will change as it gets played.
+  - **Dragon Knights** carry shields that block half the blows from the side they face (the way they last moved or struck, shown by a steel bar on that edge). Hit them from the side or behind, or use spells.
+  - **Ash Zealots** burst into flame when they die, burning everyone next to them, monsters included.
+  - **Standard Bearers** rally every monster that can see them (+2 attack and defense) and keep their distance. Take them out first.
+  - **Priests** of four kinds: Flame Priests throw fireballs, Ash Priests heal and armour their friends, Blood Priests swap life with you, and a Martyr's death heals and rallies the cultists who see it fall.
+  - **Cutpurses** steal some of your gold and run. Catch one to get it back with interest.
+  - **Magma Slimes** split in two when a blow wounds them, and **Dragon Eggs** in the Hatchery hatch into Wyrmlings once they sense you. Smash them first.
+  - **The Ashmother**, a violet dragon, is the act's boss. Four altar priests shield her (each one alive cuts the damage she takes), she draws breath before blasting fire in a line (step out of the marked tiles, or behind a pillar, which two blasts bring down), she takes to the air when wounded and rains embers where she aims, and in the end the lava starts rising.
 - **No more taking an item by accident when it opens under your finger.** The found-item and shop screens already ignored taps for their first 0.7 seconds, but if you were still holding the arrow that walked you onto the item, letting go later counted as a tap on the button beneath. Now only a tap that starts after the screen opened can equip, take, sell or buy.
 - **Gear in the merchant's shop is framed with what you're wearing.** Each piece of gear on offer, the one you have on in its place and the "If you equip it" comparison now sit inside one border, with the price beside the item for sale (it used to sit halfway down, next to what you're wearing, as if that were its price).
 

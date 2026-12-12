@@ -10,6 +10,13 @@ Where the original's mobile and desktop builds differ (Configuration.shouldUseMo
 - Hardcore mode exists in the original only when the morale system is off, so it does not apply to this edition.
 - Game Center achievements (ACH_GC_*) and the leaderboard upload have no equivalent here.
 
+## Act 4 (beta): ours entirely
+- A fourth act the original doesn't have: the Ashen Cult (src/act4.js, src/levelgen/roost.js). It plays as chapter 5 inside the game (chapter 4 is the Tower) and shows as "Act 4 (beta)". It opens once you've cleared Act 3 (or with Unlock everything), shares the acts' save slot, and has its own high score tab.
+- Its monsters use art the original ships but never uses (dragonpriest_1..4, dragonknight_1..4, walker_armed_1, palaceguard_4), plus a Magma Slime (blob_red), Cutpurse (goblin_dark), Wyrmling (dragonling_1) and a Dragon Egg we draw in code. Their tricks are ours: shields that guard one side, a burst on death, a rallying banner, gold theft, splitting, a martyr's blessing, eggs that hatch.
+- The levels reuse the original's generators and tilesets (Wasteland, Mountain, MonasteryExt and Int, Cave3 on CaveLava, Palace1); the last level, the Ashmother's roost, is our own script.
+- The boss, the Ashmother, is ours: Xiatol's sprite recoloured, his 3x3 movement and swipes, plus a ward from four altar priests, a telegraphed line of breath that pillars block, two flights with falling embers, and a rising lava rim.
+- It stays out of the play stats the original's achievements test (clears, deaths, streaks); kills and morale still count. Numbers are a first pass and will change.
+
 ## Text and screens that are ours
 - Two saved runs side by side, the acts' and the Tower's, each with its own Continue and Delete on the title screen (the original keeps one run).
 - A skill's or item's name floats over whoever uses it (the original names nothing as it's cast, only items you pick up). The monsters' skills that the game's text never names (FLIGHT_SHORT and FLIGHT_LONG, the leaps of raptors, dragonlings and the dragon; FIREBREATH, BOSS_THROW, C1BOSS_MINIONS, C2SPIDER_MINIONS, POLYSELF, SUMMON_ELEMENTAL) float nothing.

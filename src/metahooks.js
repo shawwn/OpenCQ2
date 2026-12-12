@@ -23,7 +23,8 @@ export function installMetaHooks(Game) {
   // class, act and difficulty, for the play stats
   P.metaCtx = function () {
     const p = this.player;
-    return { cls: this.meta ? this.meta.classStatIdx(p.classId) : 0, act: this.isTower ? 4 : this.chapter, diff: this.difficulty || 0 };
+    // (Act 4 (beta), chapter 5, has no column of its own: it counts toward the totals only)
+    return { cls: this.meta ? this.meta.classStatIdx(p.classId) : 0, act: this.isTower ? 4 : this.chapter > 4 ? 0 : this.chapter, diff: this.difficulty || 0 };
   };
   P.statAdd = function (name, v, byRun = true) {
     if (!this.meta) return;

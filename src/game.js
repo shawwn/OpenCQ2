@@ -19,6 +19,7 @@ import { makeTowerRow, floorName, floorIntroId, installTower } from './tower.js'
 import { installEffects, installNotices, installScore, installRespawn } from './effects.js';
 import { installMetaHooks } from './metahooks.js';
 import { Meta } from './meta.js';
+import { installAct4 } from './act4.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const AP_TURN = 60;
@@ -386,6 +387,7 @@ export class Game {
       this.mobs = [];
       this.loot = [];
       this.boss = null;
+      this.danger = [];
       this.hiddenBoss = null;
       this.bossScriptFlag = false;
       this.inCutscene = false;
@@ -411,6 +413,8 @@ export class Game {
         // the dragon and the final boss make scripted entrances (bosses.js)
       }
       else this.populate(row, lrng, isLast);
+      // Act 4 (beta)'s roost: the boss and her altar priests
+      if (this.isAct4()) this.act4Level(isLast, lrng);
       // CqWorld.runRouteToExitFailsafe, Act 1's last level: at least two
       // minotaurs must have a way to you
       if (this.chapter === 1 && !this.isTower && isLast && attempt < 10) {
@@ -673,6 +677,11 @@ export class Game {
     m.startY = m.y;
     m.lastSawTimer = 0;
     m.inSightTimer = 0;
+    // Act 4 (beta)'s monsters each have a trick of their own (act4.js)
+    if (r.Trait) {
+      m.trait = r.Trait;
+      this.traitSpawn(m);
+    }
     this.mobs.push(m);
     return m;
   }
@@ -2142,6 +2151,8 @@ export class Game {
   attack(att, def, opts = {}) {
     if (!att.alive || !def.alive) return false;
     att.justActed = true;
+    // a shield-bearer faces whoever it strikes (Act 4 (beta))
+    if (att.trait === 'shield') this.faceToward(att, def.x, def.y);
     // for the combat hint, which the original dismisses on your first attack
     if (att.isPlayer) this.playerAttacks = (this.playerAttacks || 0) + 1;
     if (def.x !== att.x) att.facing = Math.sign(def.x - att.x);
@@ -2187,9 +2198,13 @@ export class Game {
     }
     if (def.has('sleep') || def.has('paralysis')) forced = true;
     if (att.has('preventBlock') || def.has('preventBlock')) forced = true;
+    // Act 4 (beta)'s Dragon Knights turn aside blows from in front
+    if (!forced && !sneak && def.trait === 'shield' && this.shieldBlocks(att, def)) return false;
     let missed = true;
     let dmg = 0;
+    let landed = false;
     if ((forced || sneak || 100 * R.next() < hitChance(atk, dfn)) && !def.has('invincible')) {
+      landed = true;
       let mult = 1 + att.buff('damageMultiplier');
       const sneakDaze = att.buff('sneak_daze');
       if (sneak && !sneakDaze) {
@@ -2267,6 +2282,8 @@ export class Game {
       if ((sneak || crit) && att.has('flurry') && def.has('flurry_effect')) mult *= 2;
       if (att.has('sneakWeapon')) mult *= (100 + att.buff('sneak_damage')) / 100;
       if (def.buff('reduceDamage') > 0) mult *= (100 - def.buff('reduceDamage')) / 100;
+      // the Ashmother's ward (Act 4 (beta))
+      if (def.ashmother) mult *= this.wardMult(def);
       if (def.has('frenzyResistFlag')) mult *= (100 - compoundPct(def.buff('frenzyResist'))) / 100;
       dmg = biasedRange(Math.floor(lo * mult), Math.floor(hi * mult), 2, () => R.next());
       // CqActor.attackOther: the blow's sound, as soon as the roll succeeds
@@ -2313,6 +2330,7 @@ export class Game {
         if (def.bossEye) this.onBossEyeHurt(def, dmg, total <= 0);
         if (total > 0) {
           this.injure(att, def, dmg, false);
+          if (att.trait || def.trait) this.traitHit(att, def, dmg);
           if (critBuff > 0) att.timers = att.timers.filter((t) => !t.buffs.criticalHit);
           if (sneak && sneakDaze > 0) this.addTimer(def, { name: this.db.str('POPUP_SNEAKDAZE', 'Daze'), ticks: Math.floor((0.35 + 0.65 * R.next()) * sneakDaze), buffs: { daze: 1 } });
           const poly = att.buff('polyStrike'), bleed = att.buff('bleedStrike'), pois = att.buff('poisonStrike');
@@ -2373,7 +2391,9 @@ export class Game {
     if (missed) {
       this.blockSparks(att, def);
       this.events.push({ type: dmg === 0 && !def.has('invincible') ? 'miss' : 'block', a: att, d: def });
-      this.float(def, dmg === 0 && !def.has('invincible') ? this.db.str('POPUP_MISSED', 'Missed') : this.db.str('POPUP_BLOCKED', 'Blocked'), '#bbb', true);
+      // (a blow the Ashmother's ward soaks up entirely: Act 4 (beta))
+      const warded = landed && def.ashmother && this.wardMult(def) < 1;
+      this.float(def, warded ? 'Warded' : dmg === 0 && !def.has('invincible') ? this.db.str('POPUP_MISSED', 'Missed') : this.db.str('POPUP_BLOCKED', 'Blocked'), warded ? '#d0a0ff' : '#bbb', true);
       return false;
     }
     return true;
@@ -2403,6 +2423,7 @@ export class Game {
   damage(src, a, dmg, opts = {}) {
     if (!a.alive) return false;
     if (a.has('invincible')) return true;
+    if (a.ashmother) dmg = Math.max(1, Math.round(dmg * this.wardMult(a)));
     a.hp -= dmg;
     this.damageText(src, a, dmg, opts);
     if (a.bossEye) this.onBossEyeHurt(a, dmg, a.totalHp <= 0);
@@ -2464,6 +2485,7 @@ export class Game {
   kill(src, a) {
     a.alive = false;
     this.events.push({ type: 'death', a, loot: !!a.dropsLoot && a.kind === 'mob' });
+    if (a.trait) this.traitDeath(src, a);
     if (a.kind === 'mob' && a.faction === 'monster') this.dragonTrigger(a, 'kill');
     if (a.buff && a.buff('shatterRosary') > 0) this.shatterDarkRosary(a);
     if (src && src.isPlayer && a !== src) this.onPlayerKill(a);
@@ -2830,6 +2852,7 @@ export class Game {
   }
 
   mobTurnCore(m) {
+    if (m.trait && this.traitTurn(m)) return;
     if (m.sprite === 'dragon_boss') return this.dragonTurn(m);
     if (m.sprite === 'final_boss') return this.finalBossTurn(m);
     const p = this.player;
@@ -3257,6 +3280,7 @@ export class Game {
 
   moveActor(a, x, y) {
     if (x !== a.x) a.facing = Math.sign(x - a.x);
+    if (a.trait === 'shield') this.faceToward(a, x, y);
     if (this.map.get(x, y) === 'doorClosed') {
       // as mobStep: only an aware monster opens a door, never in the Labyrinth
       if (a.kind !== 'mob' || !(a.aware > 0) || this.map.ts.img === 'tilesets_labyrinth_png') return false;
@@ -4049,6 +4073,7 @@ installNotices(Game);
 installScore(Game);
 installRespawn(Game);
 installMetaHooks(Game);
+installAct4(Game);
 installSave(Game, { Actor, LevelMap, Rng }, TILESETS);
 Game.prototype.diffTable = DIFFICULTY;
 // after loading a save, new actors must not reuse saved ids

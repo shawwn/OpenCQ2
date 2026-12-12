@@ -9,6 +9,7 @@ import { playerFrame } from './sprites.js';
 import { isFlagStat, isPercentStat } from './loot.js';
 import { scoreOf } from './effects.js';
 import { Meta } from './meta.js';
+import { ACT4, actName } from './act4.js';
 import { STAT_FORMAT } from './statformat.js';
 
 // Where the game lives, for links in shared scores
@@ -181,7 +182,7 @@ export class UI {
     const unlocked = getJson('unlocked', 1);
     // NewMainMenuState's resume line: hero, level, and where they are
     const resume = (sv, key) => sv ? h('div', { class: 'row resume' },
-      h('button', { class: 'big', onclick: () => this.continueRun(sv) }, `Continue: ${key === 'saveTower' ? `The Tower, ${this.db.str('UI_FLOOR', 'Floor').toLowerCase()} ${sv.levelIndex + 1}` : `Act ${sv.chapter}, ${this.db.str('UI_LEVEL', 'Level').toLowerCase()} ${sv.levelIndex + 1}`} (${this.db.str(sv.player.classId, sv.player.classId)}${sv.player.level ? `, lv ${sv.player.level}` : ''})`),
+      h('button', { class: 'big', onclick: () => this.continueRun(sv) }, `Continue: ${key === 'saveTower' ? `The Tower, ${this.db.str('UI_FLOOR', 'Floor').toLowerCase()} ${sv.levelIndex + 1}` : `${actName(sv.chapter)}, ${this.db.str('UI_LEVEL', 'Level').toLowerCase()} ${sv.levelIndex + 1}`} (${this.db.str(sv.player.classId, sv.player.classId)}${sv.player.level ? `, lv ${sv.player.level}` : ''})`),
       h('button', { class: 'subtle', onclick: () => this.confirmDelete(key) }, this.db.str('UI_CLEARDATA', 'Delete'))) : null;
     this.hudTop.innerHTML = '';
     this.hudBottom.innerHTML = '';
@@ -193,7 +194,7 @@ export class UI {
       resume(towerSave, 'saveTower'),
       // a new run replaces only a saved run of its own kind
       h('button', { class: 'big', onclick: () => this.showNewGame(unlocked) }, 'New game',
-        save || towerSave ? h('span', { class: 'btn-sub' }, save && towerSave ? 'keeps your saved runs' : towerSave ? 'keeps your Tower run' : `keeps your Act ${save.chapter} run`) : null),
+        save || towerSave ? h('span', { class: 'btn-sub' }, save && towerSave ? 'keeps your saved runs' : towerSave ? 'keeps your Tower run' : `keeps your ${actName(save.chapter)} run`) : null),
       h('button', { onclick: () => this.showHighScores() }, 'High scores'),
       h('button', { onclick: () => this.showAchievements() }, 'Achievements'),
       h('button', { onclick: () => this.showUnlockSettings() }, 'Unlocks'),
@@ -282,6 +283,12 @@ export class UI {
       } else if (line.startsWith('- ')) {
         if (!list) body.push((list = h('ul', { class: 'changes' })));
         list.append(h('li', {}, ...inline(line.slice(2))));
+      } else if (line.startsWith('  - ') && list && list.lastChild) {
+        // a point under the one above
+        const li = list.lastChild;
+        let sub = li.querySelector('ul');
+        if (!sub) li.append((sub = h('ul', { class: 'changes sub' })));
+        sub.append(h('li', {}, ...inline(line.slice(4))));
       } else if (line.trim()) {
         list = null;
         body.push(h('p', { class: 'small' }, ...inline(line)));
@@ -414,7 +421,9 @@ export class UI {
       // Tower by achievements, classes and perks by morale, the Alchemist by
       // blood samples
       // open: playable now (the switch counts); own: by your own progress alone
-      const actOwn = (c, strict = true) => c === 1 || meta.isUnlocked(c === 4 ? 'TOWER' : 'ACT' + c, strict);
+      // (ours: Act 4 (beta) opens once you've cleared Act 3)
+      const act3Cleared = () => getJson('highscores', []).some((r) => r.finished && !r.tower && r.chapter === 3);
+      const actOwn = (c, strict = true) => c === 1 || (c === ACT4 ? act3Cleared() || (!strict && meta.unlockAll) : meta.isUnlocked(c === 4 ? 'TOWER' : 'ACT' + c, strict));
       const clsRow = (id) => db.classes.find((c) => c.ID === id) || {};
       const clsOwn = (id, strict = true) => clsRow(id).Cost === 0 || meta.isUnlocked(id, strict);
       const perkOwn = (r, strict = true) => !(r.Cost > 0) || meta.isUnlocked(r.ID, strict);
@@ -443,8 +452,10 @@ export class UI {
         h('label', { class: 'toggle unlockall' }, h('input', { type: 'checkbox', checked: meta.unlockAll, onchange: (e) => { meta.setUnlockAll(e.target.checked); render(); } }),
           ' Unlock everything', h('span', { class: 'small' }, meta.unlockAll ? ' (your own progress still counts; turn off to see it)' : ' (your progress still counts)')),
         h('div', { class: 'row' }, ...chapters.map((c) => h('button', { class: 'chip' + (sel.chapter === c ? ' on' : '') + (actOpen(c) ? '' : ' locked'), onclick: () => { sel.chapter = c; render(); } }, mark(actOpen(c), actOwn(c)) + db.str('ACT' + c, 'Act ' + c))),
+          h('button', { class: 'chip' + (sel.chapter === ACT4 ? ' on' : '') + (actOpen(ACT4) ? '' : ' locked'), onclick: () => { sel.chapter = ACT4; render(); } }, mark(actOpen(ACT4), actOwn(ACT4)) + actName(ACT4)),
           h('button', { class: 'chip' + (sel.chapter === 4 ? ' on' : '') + (actOpen(4) ? '' : ' locked'), onclick: () => { sel.chapter = 4; render(); } }, mark(actOpen(4), actOwn(4)) + db.str('TOWER', 'The Tower'))),
-        !actOwn(sel.chapter) ? lockNote(sel.chapter === 4 ? `it unlocks at 15 achievements (you have ${meta.countAchievements()}).` : `complete Act ${sel.chapter - 1} to unlock it.`, actOpen(sel.chapter)) : null,
+        !actOwn(sel.chapter) ? lockNote(sel.chapter === 4 ? `it unlocks at 15 achievements (you have ${meta.countAchievements()}).` : sel.chapter === ACT4 ? 'clear Act 3 to unlock it.' : `complete Act ${sel.chapter - 1} to unlock it.`, actOpen(sel.chapter)) : null,
+        sel.chapter === ACT4 ? h('p', { class: 'small' }, 'New for OpenCQ2: the Ashen Cult, with new monsters and a new boss, built from monster art the original never used. Still being balanced.') : null,
         h('div', { class: 'classes' }, ...db.classes.map((c) => {
           const f = playerFrame(c.Sprite, sel.female, sel.skin, '');
           // ChapterSelectCharacter2: the hardest difficulty this class has
@@ -493,7 +504,7 @@ export class UI {
           h('button', { onclick: () => this.showTitle() }, 'Back'),
           h('button', { class: 'big', disabled: !ready, onclick: () => ready && this.startRun({ ...sel, perks: chosenPerks.map((r) => r.ID) }) }, ready ? 'Begin' : '🔒 Locked',
             // the one saved run this would replace, if any
-            ready && replaces ? h('span', { class: 'btn-sub' }, sel.chapter === 4 ? `replaces your Tower run (floor ${replaces.levelIndex + 1})` : `replaces your Act ${replaces.chapter} run (level ${replaces.levelIndex + 1})`) : null),
+            ready && replaces ? h('span', { class: 'btn-sub' }, sel.chapter === 4 ? `replaces your Tower run (floor ${replaces.levelIndex + 1})` : `replaces your ${actName(replaces.chapter)} run (level ${replaces.levelIndex + 1})`) : null),
         ),
       );
     };
@@ -627,7 +638,7 @@ export class UI {
     if (rec && typeof rec !== 'object') rec = getJson('highscores', []).find((r) => r.date === rec);
     if (!rec) return;
     const total = scoreOf(rec).total;
-    const where = rec.tower ? `on floor ${rec.area} of the Tower` : rec.finished ? `clearing Act ${rec.chapter}` : `in Act ${rec.chapter}, level ${rec.area}`;
+    const where = rec.tower ? `on floor ${rec.area} of the Tower` : rec.finished ? `clearing ${actName(rec.chapter)}` : `in ${actName(rec.chapter)}, level ${rec.area}`;
     const text = `I scored ${total} in Cardinal Quest II as a level ${rec.level} ${this.db.str(rec.classId, rec.classId)}, ${where}.`;
     const url = GAME_URL;
     if (navigator.share) navigator.share({ title: 'Cardinal Quest II', text, url }).catch(() => {});
@@ -939,10 +950,10 @@ export class UI {
     const icon = (sheet, name, px = 20) => (name != null && name !== '' ? h('img', { src: this.atlas.iconUrl(sheet, name, px) }) : null);
     const box = h('div', { class: 'panel hiscores' },
       h('h2', {}, 'High scores'),
-      h('div', { class: 'row tabs' }, ...[1, 2, 3, 4].map((t) => h('button', { class: 'chip' + (t === tab ? ' on' : ''), onclick: () => this.showHighScores(latest, t) }, t === 4 ? 'The Tower' : 'Act ' + t))),
+      h('div', { class: 'row tabs' }, ...[1, 2, 3, ACT4, 4].map((t) => h('button', { class: 'chip' + (t === tab ? ' on' : ''), onclick: () => this.showHighScores(latest, t) }, t === 4 ? 'The Tower' : t === ACT4 ? 'Act 4β' : 'Act ' + t))),
       rows.length ? h('p', { class: 'sub hs-tip' }, 'Tap a score to share it.') : null,
       rows.length ? h('ol', { class: 'hs' }, ...rows.map((r, i) => {
-        const where = r.finished ? 'Cleared Act' : `${r.explore}% of ${r.tower ? 'Twr' : r.chapter}-${r.area}`;
+        const where = r.finished ? 'Cleared Act' : `${r.explore}% of ${r.tower ? 'Twr' : r.chapter === ACT4 ? '4β' : r.chapter}-${r.area}`;
         const cause = r.finished ? '' : r.cause === 'Alive' ? 'Alive' : 'Killed by';
         // any score can be shared by tapping it
         return h('li', { class: r.date === latest ? 'latest' : '', onclick: () => this.shareScore(r) },
@@ -1651,10 +1662,10 @@ export class UI {
     setJson(this.saveSlot(), undefined);
     if (this.game) this.game.metaChapterWon();
     const at = this.game ? this.recordHighScore(this.game, true) : null;
-    const boss = { 1: 'C1BOSS', 2: 'DRAGONBOSS', 3: 'FINALBOSS' }[chapter];
-    const text = (chapter === 1 && this.db.descriptions.get('AsterionDefeated')) || `${this.db.str(boss, 'The boss')} is defeated! You have completed ${this.db.str('ACT' + chapter, 'Act ' + chapter)}.`;
+    const boss = { 1: 'C1BOSS', 2: 'DRAGONBOSS', 3: 'FINALBOSS', [ACT4]: 'ASHMOTHER' }[chapter];
+    const text = (chapter === 1 && this.db.descriptions.get('AsterionDefeated')) || (chapter === ACT4 ? this.db.descriptions.get('AshmotherDefeated') + ` You have completed ${actName(ACT4)}.` : '') || `${this.db.str(boss, 'The boss')} is defeated! You have completed ${this.db.str('ACT' + chapter, 'Act ' + chapter)}.`;
     // ChapterCompleteState's banner
-    const clear = { 1: ['ACT 1 CLEAR', 'MINOTAUR DEFEATED -- LOWLANDS LIBERATED'], 2: ['ACT 2 CLEAR', 'DRAGON VANQUISHED -- MOUNTAINS LIBERATED'], 3: ['ACT 3 CLEAR', 'BEAST DESTROYED -- THE WORLD IS SAFE'] }[chapter] || ['VICTORY', ''];
+    const clear = { 1: ['ACT 1 CLEAR', 'MINOTAUR DEFEATED -- LOWLANDS LIBERATED'], 2: ['ACT 2 CLEAR', 'DRAGON VANQUISHED -- MOUNTAINS LIBERATED'], 3: ['ACT 3 CLEAR', 'BEAST DESTROYED -- THE WORLD IS SAFE'], [ACT4]: ['ACT 4 CLEAR', 'ASHMOTHER SLAIN -- THE ROOST GOES COLD'] }[chapter] || ['VICTORY', ''];
     const g = this.game;
     const box = h('div', { class: 'panel' },
       h('div', { class: 'actclear' }, g ? h('img', { class: 'diffmark', src: this.imgUrl('menu_difficulty_' + ((g.difficulty || 0) + 1) + '_png', 64) }) : null, h('div', { class: 'big' }, clear[0]), h('div', { class: 'sub' }, clear[1])),
@@ -1662,6 +1673,7 @@ export class UI {
       g ? this.scoreTable(g, true) : null,
       g ? this.moraleTable(g, true) : null,
       chapter < 3 && this.meta.isUnlocked('ACT' + (chapter + 1), true) ? h('p', {}, `${this.db.str('ACT' + (chapter + 1), 'Act ' + (chapter + 1))} is open.`) : null,
+      chapter === 3 ? h('p', {}, `${actName(ACT4)} is open.`) : null,
       h('button', { class: 'big', onclick: () => this.showHighScores(at) }, 'High scores'),
       g && g.startSel ? h('button', { onclick: () => this.restartRun(g) }, this.db.str('UI_RESTART', 'Restart')) : null,
       at ? h('button', { onclick: () => this.shareScore(at) }, this.db.str('UI_SHARE', 'Share')) : null,
@@ -1673,7 +1685,7 @@ export class UI {
   }
 
   showIntro(introId, title = '', classLine = null) {
-    const key = { C1_START: 'AsterionIntro' }[introId];
+    const key = { C1_START: 'AsterionIntro', C5_ASHLANDS: 'AshenIntro' }[introId];
     const text = key && this.db.descriptions.get(key);
     const line = classLine ? classLine.replace(/\\n/g, '\n') : null;
     if (!text && !line) return;
@@ -2701,6 +2713,7 @@ export class UI {
       else if (e.type === 'itemFall') this.renderer.itemFall(e.from, e.to, e.sheet, e.sprite);
       else if (e.type === 'actorSlide') this.renderer.slideFrom(e.a, e.from[0], e.from[1]);
       else if (e.type === 'flyIn') (this.renderer.flyIn || (this.renderer.flyIn = new Map())).set(e.a, performance.now() + e.delay * 1000);
+      else if (e.type === 'flyOut') this.renderer.flyOut(e.a, e.at, e.face);
       else if (e.type === 'slotHold') {
         // the slot shows empty until the refund lands
         (this.slotHold || (this.slotHold = new Map())).set(e.s, performance.now() + e.t * 1000);
@@ -2769,7 +2782,7 @@ export class UI {
         this.audio && this.audio.playMusic(g.plotRow.Music || 'MainThemeOne');
         // GameUI.showPlotDlg: under a story level's name, a line for your class
         // (<Intro>_<CLASS>), shown as the Tower's floor lines are
-        const classLine = e.intro && g.player && g.db.descriptions.get(e.intro + '_' + g.player.classId);
+        const classLine = e.intro && g.player && (g.db.descriptions.get(e.intro + '_' + g.player.classId) || g.db.descriptions.get(e.intro + '_ALL'));
         if (e.intro) setTimeout(() => this.showIntro(e.intro, e.title, classLine), 50);
         // a tower floor's line of story, under its floor headline
         const twr = e.towerText && g.db.descriptions.get(e.towerText);
@@ -2974,6 +2987,9 @@ export class UI {
     if (a && a.kind === 'mob' && !a.isPlayer) {
       const beh = { Normal: 'Charges straight at its foes.', Cautious: 'Keeps its distance until it has the upper hand.', Ranged: 'Keeps its distance and attacks from afar.', Boss: 'A boss. Waits in its lair until disturbed.', Trap: 'Stays put and strikes whatever comes near.', Tentacle: 'Rooted in place; lashes out at anything adjacent.', Civilian: 'Harmless; runs away from trouble.' }[a.behaviour];
       if (beh) put(box, h('p', { class: 'small' }, beh));
+      // Act 4 (beta)'s monsters' own tricks
+      const trait = a.trait && g.traitText(a);
+      if (trait) put(box, h('p', { class: 'small trait' }, trait));
       for (const s of a.spells) {
         const d = this.db.descriptions.get(s.id);
         if (d) put(box, h('p', { class: 'small' }, h('b', {}, s.name + ': '), d));

@@ -346,6 +346,12 @@ export class Meta {
   gameCompleted(rec, score) {
     const c = this.classStatIdx(rec.classId);
     const act = rec.tower ? 4 : rec.chapter;
+    // ours: Act 4 (beta) stays out of the clears, deaths and streaks the
+    // original's achievements are tested against
+    if (act > 4) {
+      this.save();
+      return;
+    }
     if (rec.finished) {
       this.stat('total_clears').addValue(1, c, act, rec.difficulty);
       this.stat('fastest_clear').setMinimum(36000 - Math.floor(rec.ticks / 6), c, act, rec.difficulty);

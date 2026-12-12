@@ -270,6 +270,8 @@ label.toggle input { width: 22px; height: 22px; flex: none; }
 }
 .changes { margin: 0 0 12px; padding-left: 18px; }
 .changes li { margin: 0 0 7px; line-height: 1.4; }
+.changes.sub { margin: 6px 0 0; padding-left: 16px; }
+.changes.sub li { margin: 0 0 5px; }
 .card .line.bad { color: #e34e4e; }
 .card .line .effect, .card .line.effect { color: #b8e0a8; }
 .toggle.unlockall { display: block; margin: 2px 0 8px; }

@@ -14,6 +14,7 @@ import { entranceExitRoad, indoorsEntrance, indoorsExit } from './entrance.js';
 import { drawPortal } from './portal.js';
 import { placeTowerEntranceExit } from './tower.js';
 import { TOWER_BOSS_SCRIPTS } from './towerboss.js';
+import { ROOST_SCRIPTS } from './roost.js';
 
 // The endless tower's stairs (a story level skips this stage), and stages
 // only story levels run (the tower places no entrance or exit paths).
@@ -502,6 +503,8 @@ export const SCRIPTS = {
 
 // Runs a script to the end. Returns the number of restarts it took.
 Object.assign(SCRIPTS, TOWER_BOSS_SCRIPTS);
+// ours: Act 4 (beta)'s boss arena
+Object.assign(SCRIPTS, ROOST_SCRIPTS);
 
 export function runScript(g, name, maxRestarts = 500) {
   const stages = SCRIPTS[name];

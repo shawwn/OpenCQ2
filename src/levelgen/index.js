@@ -9,9 +9,9 @@ import { SCRIPTS, runScript } from './scripts.js';
 import { entranceAndExit } from './setup.js';
 
 // Level types played with the new generator.
-export const READY = new Set(['TowerBoss_Gauntlet', 'TowerBoss_Cave', 'TowerBoss_Spider', 'TowerBoss_Forest', 'TowerBoss_Wasteland', 'Town', 'Forest', 'TownFort', 'Dungeon', 'Labyrinth', 'Mountain', 'MonasteryExt', 'MonasteryInt', 'Spiders', 'Cave1', 'Cave2', 'Cave3', 'DragonLair', 'Outpost', 'City1', 'City2', 'Academy1', 'Academy2', 'Wasteland', 'Palace1', 'Palace2', 'FinalBoss']);
+export const READY = new Set(['TowerBoss_Gauntlet', 'TowerBoss_Cave', 'TowerBoss_Spider', 'TowerBoss_Forest', 'TowerBoss_Wasteland', 'Town', 'Forest', 'TownFort', 'Dungeon', 'Labyrinth', 'Mountain', 'MonasteryExt', 'MonasteryInt', 'Spiders', 'Cave1', 'Cave2', 'Cave3', 'DragonLair', 'Outpost', 'City1', 'City2', 'Academy1', 'Academy2', 'Wasteland', 'Palace1', 'Palace2', 'FinalBoss', 'AshenRoost']);
 
-const STYLE = { Town: 'town', TownFort: 'town', Forest: 'forest', Dungeon: 'dungeon', Labyrinth: 'maze', Mountain: 'forest', Spiders: 'forest', MonasteryExt: 'dungeon', MonasteryInt: 'dungeon', Cave1: 'cave', Cave2: 'cave', Cave3: 'cave', DragonLair: 'lair', Outpost: 'town', City1: 'town', City2: 'town', Academy1: 'dungeon', Academy2: 'arena', Wasteland: 'cave', Palace1: 'dungeon', Palace2: 'dungeon', FinalBoss: 'arena' };
+const STYLE = { Town: 'town', TownFort: 'town', Forest: 'forest', Dungeon: 'dungeon', Labyrinth: 'maze', Mountain: 'forest', Spiders: 'forest', MonasteryExt: 'dungeon', MonasteryInt: 'dungeon', Cave1: 'cave', Cave2: 'cave', Cave3: 'cave', DragonLair: 'lair', Outpost: 'town', City1: 'town', City2: 'town', Academy1: 'dungeon', Academy2: 'arena', Wasteland: 'cave', Palace1: 'dungeon', Palace2: 'dungeon', FinalBoss: 'arena', AshenRoost: 'lair' };
 
 export function buildLevel(plotRow, seed, { lastTile = null, lastLevel = false } = {}) {
   // a tower floor names its script with "_Tower" (the original's setScript)
@@ -113,6 +113,8 @@ export function buildLevel(plotRow, seed, { lastTile = null, lastLevel = false }
     if (dist[k] < 1 << 30 && m.passable(x, y) && m.type[k] !== 'stairs' && m.type[k] !== 'stairUp') m.floorCells.push([x, y]);
   }
   m.bossRoom = null;
+  // Act 4 (beta)'s roost: where the altars, pillars and boss go
+  m.roost = g.roost || null;
   m.rng = new Rng(seed ^ 0x9e3779b9);
   return m;
 }

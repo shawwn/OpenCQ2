@@ -92,7 +92,91 @@ export const SHEETS = {
   large: { img: 'monsters_large_png', size: 32, cols: 4, index: indexRows(['large_spider_boss hidden_1 large_finalbossten1 large_finalbossten2', 'large_evil_tree large_blank_1 large_finalbossten3 large_finalbossten4'], 4) },
   dragon: { img: 'dragon_png', size: 64, cols: 5, index: indexRows(['dragon_u dragon_d dragon_l dragon_r dragon_hidden'], 5) },
   finalboss: { img: 'finalboss_png', size: 96, cols: 2, index: indexRows(['finalboss finalboss_hidden'], 2) },
+  // ours, for Act 4 (beta): the dragon recoloured for the Ashmother, and a
+  // sheet of small sprites drawn in code (act4.js)
+  dragon_ash: { img: 'dragon_png__ash', size: 64, cols: 5, index: indexRows(['dragon_u dragon_d dragon_l dragon_r dragon_hidden'], 5) },
+  custom: { img: 'act4_custom', size: 16, cols: 4, index: indexRows(['act4_egg act4_egg_cracked'], 4) },
 };
+
+// Pixel art for the custom sheet: one character per pixel, '.' clear.
+const CUSTOM_ART = {
+  act4_egg: [
+    '................',
+    '................',
+    '......kkkk......',
+    '.....khhmmk.....',
+    '....khmmmmmk....',
+    '....kmmsmmmk....',
+    '...khmmmmmsmk...',
+    '...kmmsmmmmmk...',
+    '...kmmmmmsmmk...',
+    '...kmmmmmmmmk...',
+    '...kdmsmmmmdk...',
+    '...kddmmmmsdk...',
+    '....kddmmddk....',
+    '....kddddddk....',
+    '.....kkkkkk.....',
+    '................',
+  ],
+  act4_egg_cracked: [
+    '................',
+    '................',
+    '......kkkk......',
+    '.....khhmmk.....',
+    '....khmcmmmk....',
+    '....kmmcmmmk....',
+    '...khmmccmsmk...',
+    '...kmmsmcmmmk...',
+    '...kmmmmccmmk...',
+    '...kmmmmmcmmk...',
+    '...kdmsmmcmdk...',
+    '...kddmmcmsdk...',
+    '....kddcmddk....',
+    '....kddddddk....',
+    '.....kkkkkk.....',
+    '................',
+  ],
+};
+const CUSTOM_COLORS = { k: '#2a1020', h: '#c8687a', m: '#9a3b4a', d: '#6b2a3a', s: '#f0a040', c: '#ffd060' };
+
+function drawCustomSheet() {
+  const names = ['act4_egg', 'act4_egg_cracked'];
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 16;
+  const g = c.getContext('2d');
+  names.forEach((n, k) => {
+    CUSTOM_ART[n].forEach((row, y) => [...row].forEach((ch, x) => {
+      if (ch === '.') return;
+      g.fillStyle = CUSTOM_COLORS[ch];
+      g.fillRect(16 * k + x, y, 1, 1);
+    }));
+  });
+  return c;
+}
+
+// The dragon sheet with its reds turned to the violet of the cult's robes.
+function ashDragon(img) {
+  const c = document.createElement('canvas');
+  c.width = img.width;
+  c.height = img.height;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height);
+  const px = d.data;
+  for (let i = 0; i < px.length; i += 4) {
+    if (!px[i + 3]) continue;
+    const r = px[i], gr = px[i + 1], b = px[i + 2];
+    // only the red scales: the green eyes and the dark outline stay
+    if (r < 60 || r < gr * 1.6 || r < b * 1.6) continue;
+    const v = r / 255;
+    px[i] = Math.round(150 * v + 30 * (gr / 255));
+    px[i + 1] = Math.round(70 * v * 0.6 + gr * 0.5);
+    px[i + 2] = Math.round(230 * v);
+  }
+  g.putImageData(d, 0, 0);
+  return c;
+}
 
 const PLAYER_CLASSES = ['ranger', 'cleric', 'pugilist', 'fighter', 'wizard', 'thief', 'alchemist', 'carapace'];
 const PLAYER_WEAPONS = ['', '_long_sword', '_short_sword', '_staff', '_dagger', '_axe', '_mace'];
@@ -136,6 +220,12 @@ export class Atlas {
       this.images[name] = keyMagenta(img);
     });
     await Promise.all(jobs);
+    try {
+      if (this.images.dragon_png) this.images.dragon_png__ash = ashDragon(this.images.dragon_png);
+      this.images.act4_custom = drawCustomSheet();
+    } catch (e) {
+      /* the stand-in glyphs cover for them */
+    }
   }
 
   has(name) {
@@ -165,6 +255,7 @@ export class Atlas {
   }
 
   drawNamed(ctx, sheetKey, name, dx, dy, dsize, opts = {}) {
+    if (sheetKey === 'monsters' && SHEETS.custom.index.has(name)) sheetKey = 'custom';
     const sh = SHEETS[sheetKey];
     const frame = sh.index ? sh.index.get(name) : undefined;
     this.drawFrame(ctx, sheetKey, frame == null ? -1 : frame, dx, dy, dsize, { glyph: (name || '?')[0].toUpperCase(), ...opts });

@@ -451,6 +451,38 @@ export class Renderer {
         drawIt();
       }
     }
+    // Act 4 (beta): tiles about to be hit (her breath, falling embers, where
+    // she lands, the rising lava), pulsing; and her ward's threads from each
+    // altar priest
+    if (game.danger && game.danger.length) {
+      const pulse = 0.28 + 0.14 * Math.sin(performance.now() / 120);
+      const col = { breath: '255,110,30', ember: '255,170,40', land: '120,40,160', lava: '255,60,20' };
+      for (const dz of game.danger) {
+        if (!m.seen[m.i(dz.x, dz.y)]) continue;
+        ctx.fillStyle = `rgba(${col[dz.src] || '255,80,30'},${pulse})`;
+        ctx.fillRect(ox + dz.x * T, oy + dz.y * T, T, T);
+        ctx.strokeStyle = `rgba(${col[dz.src] || '255,80,30'},0.8)`;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(ox + dz.x * T + 1.5, oy + dz.y * T + 1.5, T - 3, T - 3);
+      }
+    }
+    const boss = game.boss;
+    if (boss && boss.ashmother && boss.alive && boss.awake && boss.x >= 0 && game.channelers) {
+      const bd = this.disp.get(boss) || boss;
+      ctx.save();
+      ctx.lineWidth = Math.max(1.5, T / 14);
+      ctx.setLineDash([T / 4, T / 6]);
+      ctx.lineDashOffset = -performance.now() / 40;
+      for (const c of game.channelers()) {
+        if (!m.vis[m.i(c.x, c.y)]) continue;
+        ctx.strokeStyle = `rgba(200,120,255,${0.45 + 0.2 * Math.sin(performance.now() / 200 + c.x)})`;
+        ctx.beginPath();
+        ctx.moveTo(ox + (c.x + 0.5) * T, oy + (c.y + 0.3) * T);
+        ctx.lineTo(ox + (bd.x + 0.5) * T, oy + (bd.y + 0.2) * T);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     // a targeted spell's reach, tinted green
     if (opts.range) {
       ctx.fillStyle = 'rgba(70,230,110,0.3)';
@@ -499,7 +531,8 @@ export class Renderer {
       let f = this.fade.get(a);
       if (f === undefined || opts.snap) f = opts.snap ? tgt : 0;
       f = f < tgt ? Math.min(tgt, f + step) : Math.max(tgt, f - step);
-      if (sensed(a)) f = 0;
+      // (off the map: the Ashmother up in the smoke)
+      if (sensed(a) || a.x < 0) f = 0;
       this.fade.set(a, f);
     }
     for (const a of this.fade.keys()) if (!all.includes(a)) this.fade.delete(a);
@@ -557,6 +590,20 @@ export class Renderer {
         }
         this.drawActor(game, a, ox + (d.x + bx + hx + fx) * T, oy + (d.y + by + hy + fy) * T, T, [(d.x + bx + hx + fx) * 16, (d.y + by + hy + fy) * 16]);
         this.curFade = 1;
+      }
+    }
+    // the Ashmother climbing away into the smoke (ours): up and fading over a second
+    if (this.flyOuts && this.flyOuts.length) {
+      this.flyOuts = this.flyOuts.filter((f) => now - f.t0 < 1000);
+      for (const f of this.flyOuts) {
+        if (!m.vis[m.i(f.at[0], f.at[1])]) continue;
+        const pr = (now - f.t0) / 1000;
+        const keep = f.a.x, keepY = f.a.y;
+        this.curFade = 1 - pr;
+        this.drawActor(game, f.a, ox + f.at[0] * T, oy + (f.at[1] - 3.2 * pr * pr) * T, T, null);
+        this.curFade = 1;
+        f.a.x = keep;
+        f.a.y = keepY;
       }
     }
     // CqActor.updateVisibilityTween: Sense Danger shows monsters you can't see
@@ -783,6 +830,9 @@ export class Renderer {
       data = null;
     }
     this.burst(a.x, a.y, data);
+  }
+  flyOut(a, at, face) {
+    (this.flyOuts || (this.flyOuts = [])).push({ a, at, face, t0: performance.now() });
   }
   spellBurst(x, y, S) {
     this.burst(x, y, this.iconColors(S));
@@ -1162,7 +1212,9 @@ export class Renderer {
         // CqDragon.updateAnimation: one sprite for each way it faces
         const [fx, fy] = a.faceDir || [0, 1];
         const which = Math.abs(fy) > Math.abs(fx) ? (fy < 0 ? 'dragon_u' : 'dragon_d') : fx > 0 ? 'dragon_r' : fx < 0 ? 'dragon_l' : 'dragon_d';
-        this.atlas.drawNamed(c, 'dragon', which, X - S * 1.5, Y - S * 2.5, S * 4, { alpha, glyph: 'D', color: '#f60' });
+        // (the Ashmother, Act 4 (beta)'s boss, in her own violet)
+        const sheet = a.ashmother && this.atlas.has('dragon_png__ash') ? 'dragon_ash' : 'dragon';
+        this.atlas.drawNamed(c, sheet, which, X - S * 1.5, Y - S * 2.5, S * 4, { alpha, glyph: 'D', color: '#f60' });
       } else if (a.sprite === 'final_boss') {
         this.atlas.drawNamed(c, 'finalboss', 'finalboss', X - S * 2.5, Y - S * 4.5, S * 6, { alpha, glyph: 'X', color: '#a0f' });
       } else if (a.sprite && a.sprite.startsWith('large_')) {
@@ -1190,6 +1242,19 @@ export class Renderer {
       else paint(ctx, dx, dy, T);
     }
     if (this.spriteOnly) return;
+    // Act 4 (beta): a shield-bearer's guarded side, a steel bar on that edge
+    if (a.trait === 'shield' && a.alive && a.faceDir && fade > 0 && !(a.has('sleep') || a.has('paralysis'))) {
+      const [fx, fy] = a.faceDir;
+      ctx.save();
+      ctx.globalAlpha = 0.85 * fade;
+      ctx.fillStyle = '#c8d8ff';
+      const t = Math.max(2, T / 12), L = T * 0.7, o = (T - L) / 2;
+      if (fx > 0) ctx.fillRect(dx + T - t, dy + o, t, L);
+      else if (fx < 0) ctx.fillRect(dx, dy + o, t, L);
+      else if (fy > 0) ctx.fillRect(dx + o, dy + T - t, L, t);
+      else ctx.fillRect(dx + o, dy, L, t);
+      ctx.restore();
+    }
     const bm = this.blocks.get(a);
     if (bm) {
       const t = (performance.now() - bm.t0) / 1000;
