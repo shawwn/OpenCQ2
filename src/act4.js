@@ -66,7 +66,7 @@ const DESCRIPTIONS = {
 // What each new monster does differently, for the inspect card.
 const TRAIT_TEXT = {
   shield: 'Shield: blocks half the blows from the side it faces (the way it last moved or struck). A blow to its side or back always lands, and lands hard.',
-  explode: 'Bursts into flame when it dies, burning everyone next to it, friend or foe. Even the Ashmother.',
+  explode: 'When it dies it catches fire, and a turn later it bursts, burning everyone still next to it, friend or foe. Even the Ashmother.',
   banner: 'Rallies every monster that can see it: +2 attack and +2 defense. Keeps away from you.',
   thief: 'Steals gold when it hits you, then runs. Catch it to get the gold back with interest.',
   split: 'Splits in two when a blow wounds it. Spells and big hits are the way.',
@@ -386,30 +386,7 @@ export function installAct4(Game) {
     if (a.martyrLine) this.bark(a, a.martyrLine, true);
     if (a.trait === 'explode' && !a.burst) {
       a.burst = true;
-      const lvl = this.levelIndex || 0;
-      if (this.visible(a.x, a.y)) {
-        this.float(a, 'Burst!', '#ff8040');
-        this.events.push({ type: 'spellBurst', x: a.x, y: a.y, s: { isSpell: true, sprite: 'explosion' } });
-        this.events.push({ type: 'sfx', name: 'spellcastnegative', vol: this.farVol(a.x, a.y) });
-      }
-      this.events.push({ type: 'smoke', x: a.x, y: a.y, n: 12 });
-      const hit = new Set();
-      for (const [dx, dy] of NEAR8) {
-        const o = this.actorAt(a.x + dx, a.y + dy);
-        if (!o || !o.alive || o === a || hit.has(o)) continue;
-        hit.add(o);
-        // her own zealots' bursts split the Ashmother's scales; her brood shrugs them off
-        if (o.ashmother) {
-          this.damage(src && src.isPlayer ? src : a, o, 8 + lvl, { spell: true, kind: 'fire' });
-          if (o.alive) this.float(o, 'Scorched!', '#ff8040');
-          continue;
-        }
-        if (isDragon(o)) continue;
-        // a blast you set off counts as yours, so its kills give you XP
-        const by = src && src.isPlayer && !o.isPlayer ? src : a;
-        this.damage(by, o, R.int(2, 4) + Math.floor(lvl / 2), { spell: true, kind: 'fire' });
-        if (!o.alive && !o.isPlayer) this.float(o, 'Chain!', '#ffd060');
-      }
+      this.lightPyre(a, src);
     }
     if (a.trait === 'martyr') {
       let any = false;
@@ -449,6 +426,55 @@ export function installAct4(Game) {
       this.clearDanger('land');
       this.clearDanger('lava');
     }
+  };
+
+  // ---------- the Zealots' pyres ----------
+  // A fallen Zealot catches fire, and the tiles around it are marked; it
+  // bursts after your next move, burning everyone still next to it, friend
+  // or foe, the Ashmother too. One that falls to your own blow waits for the
+  // move after it; one set off by another burst goes on the next.
+  P.lightPyre = function (a, src, fuse = null) {
+    const id = (this.pyreSeq = (this.pyreSeq || 0) + 1);
+    const py = { id, x: a.x, y: a.y, src: a, lvl: this.levelIndex || 0, byPlayer: !!(src && src.isPlayer), fuse: fuse || (this.inBurst ? 1 : this.inPlayerAct ? 2 : 1) };
+    (this.pyres || (this.pyres = [])).push(py);
+    const tiles = [[0, 0], ...NEAR8].map(([dx, dy]) => [a.x + dx, a.y + dy]).filter(([x, y]) => this.map.inb(x, y) && !this.map.opaque(x, y));
+    this.markDanger('pyre' + id, tiles);
+    if (this.visible(a.x, a.y)) this.events.push({ type: 'text', x: a.x, y: a.y, text: 'Ignites!', color: '#ff8040' });
+    this.events.push({ type: 'smoke', x: a.x, y: a.y, n: 6 });
+  };
+  P.tickPyres = function () {
+    for (const py of this.pyres.slice()) if (--py.fuse <= 0) this.burstPyre(py);
+  };
+  P.burstPyre = function (py) {
+    this.pyres = this.pyres.filter((q) => q !== py);
+    this.clearDanger('pyre' + py.id);
+    const p = this.player;
+    if (this.visible(py.x, py.y)) {
+      this.events.push({ type: 'text', x: py.x, y: py.y, text: 'Burst!', color: '#ff8040' });
+      this.events.push({ type: 'spellBurst', x: py.x, y: py.y, s: { isSpell: true, sprite: 'explosion' } });
+      this.events.push({ type: 'sfx', name: 'spellcastnegative', vol: this.farVol(py.x, py.y) });
+    }
+    this.events.push({ type: 'smoke', x: py.x, y: py.y, n: 12 });
+    this.inBurst = true;
+    const hit = new Set();
+    for (const [dx, dy] of [[0, 0], ...NEAR8]) {
+      const o = this.actorAt(py.x + dx, py.y + dy);
+      if (!o || !o.alive || hit.has(o)) continue;
+      hit.add(o);
+      // a burst you set off counts as yours, so its kills give you XP
+      const by = py.byPlayer && !o.isPlayer && p.alive ? p : py.src;
+      // her own zealots' bursts split the Ashmother's scales; her brood shrugs them off
+      if (o.ashmother) {
+        this.damage(by, o, 8 + py.lvl, { spell: true, kind: 'fire' });
+        if (o.alive) this.float(o, 'Scorched!', '#ff8040');
+        continue;
+      }
+      if (isDragon(o)) continue;
+      this.damage(by, o, R.int(2, 4) + Math.floor(py.lvl / 2), { spell: true, kind: 'fire' });
+      // (a Zealot it kills catches at once, and goes after your next move)
+      if (!o.alive && !o.isPlayer) this.float(o, 'Chain!', '#ffd060');
+    }
+    this.inBurst = false;
   };
 
   // ---------- barks: what the cult shouts ----------

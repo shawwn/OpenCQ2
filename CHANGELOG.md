@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 12 December 2026
 
+- **Ash Zealots give you a turn to get clear.** A fallen Zealot now catches fire and the tiles around it are marked; it bursts after your next move, so one step away is enough. Before, the burst went off on your killing blow and could kill you in the same moment. Zealots caught in a burst catch in turn and go one move later, so chains still happen, just one step at a time.
 - **Act 4 (beta) is more fun.**
   - **Flank the Dragon Knights.** A blow to a knight's side or back now always lands, as a critical hit ("Flanked!"). Step around them instead of trading blows with the shield.
   - **Champions.** Every level from the second to the sixth has a named champion of the cult, glowing gold: Varn the Unburnt, Sister Veyla, the Molten King and more. They're much tougher, they announce themselves, and they drop a good item and a pile of gold.

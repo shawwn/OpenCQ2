@@ -388,6 +388,7 @@ export class Game {
       this.loot = [];
       this.boss = null;
       this.danger = [];
+      this.pyres = [];
       this.hiddenBoss = null;
       this.bossScriptFlag = false;
       this.inCutscene = false;
@@ -1030,6 +1031,8 @@ export class Game {
     if (this.state !== 'ready' || this.prompt) return false;
     const p = this.player;
     let used = false;
+    // (Act 4 (beta): a Zealot that falls to your own blow burns a turn longer)
+    this.inPlayerAct = true;
     if (cmd.type === 'move') {
       let { dx, dy } = cmd;
       // GameState's move: dazed, you stumble a random way two times in three
@@ -1058,6 +1061,7 @@ export class Game {
     else if (cmd.type === 'descend') used = this.tryDescend();
     else if (cmd.type === 'combine') used = this.combineItems(cmd.a, cmd.b);
     if (used) this.endPlayerTurn();
+    this.inPlayerAct = false;
     return used;
   }
 
@@ -1943,6 +1947,8 @@ export class Game {
     // even after a door, as the original counts it
     if (!p.has('freeze_time')) this.tickCount = (this.tickCount || 0) + Math.max(0, Math.ceil((2 * AP_TURN - p.ap) / p.speedEff()));
     p.ap -= cost;
+    // Act 4 (beta): fallen Zealots burst a turn after they catch fire
+    if (this.pyres && this.pyres.length) this.tickPyres();
     this.turns++;
     // CqLevel.tick runs your timers, burning, charging and onTurnComplete in
     // the world tick where your points reach a full turn, before the dog and
