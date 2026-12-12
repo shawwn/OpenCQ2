@@ -1471,14 +1471,17 @@ export class UI {
           const steal = p.buff('scavenger_steal') > 0;
           const usable = it.kind !== 'equip' || g.canUseItem(it);
           const worn = it.kind === 'equip' ? p.equip[it.slot] : null;
-          return h('div', { class: 'shoprow' },
-            h('div', { class: 'shopitem' },
-              this.itemCard(it),
-              it.kind === 'equip' ? (worn ? h('div', { class: 'worn' }, h('div', { class: 'wornlabel' }, 'Currently equipped'), this.itemCard(worn)) : h('div', { class: 'wornlabel' }, 'Nothing equipped in this slot')) : null,
-              it.kind === 'equip' && usable ? this.swapEffectBlock(it) : null,
-              // CqShopDialog.updateDialog: gear this hero can't wear says so, in red
-              usable ? null : h('div', { style: 'color:#e34e4e' }, this.db.str('UI_ITEM_BLOCKED', "You can't equip this."))),
-            h('button', { class: 'guard', disabled: !usable || (!steal && p.gold < g.priceOf(it)) ? true : null, style: usable ? null : 'color:#e34e4e', onclick: () => { g.buy(mer, k); this.closeOverlay(); this.updateHud(); if (g.prompt && g.prompt.type === 'item') this.showItemPrompt(); else if (mer.isMerchant) this.showShop(mer); else g.prompt = null; } }, steal ? this.db.str('UI_STEAL', 'Steal!') : `${g.priceOf(it)}g`));
+          const buy = h('button', { class: 'guard', disabled: !usable || (!steal && p.gold < g.priceOf(it)) ? true : null, style: usable ? null : 'color:#e34e4e', onclick: () => { g.buy(mer, k); this.closeOverlay(); this.updateHud(); if (g.prompt && g.prompt.type === 'item') this.showItemPrompt(); else if (mer.isMerchant) this.showShop(mer); else g.prompt = null; } }, steal ? this.db.str('UI_STEAL', 'Steal!') : `${g.priceOf(it)}g`);
+          // CqShopDialog.updateDialog: gear this hero can't wear says so, in red
+          const blocked = usable ? null : h('div', { style: 'color:#e34e4e' }, this.db.str('UI_ITEM_BLOCKED', "You can't equip this."));
+          if (it.kind !== 'equip') return h('div', { class: 'shoprow' }, h('div', { class: 'shopitem' }, this.itemCard(it), blocked), buy);
+          // gear: the offer with its price, then what you wear now and what
+          // the swap would do, framed together so they read as one
+          return h('div', { class: 'shopgroup' },
+            h('div', { class: 'shoprow' }, this.itemCard(it), buy),
+            worn ? h('div', { class: 'worn' }, h('div', { class: 'wornlabel' }, 'Currently equipped'), this.itemCard(worn)) : h('div', { class: 'wornlabel' }, 'Nothing equipped in this slot'),
+            usable ? this.swapEffectBlock(it) : null,
+            blocked);
         }),
         mer.stock.length ? null : h('p', {}, 'Sold out.'),
         leave(),

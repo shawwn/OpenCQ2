@@ -2,6 +2,9 @@
 
 What changed in OpenCQ2, newest first. The game shows this under **What's new** on the title screen. Differences from the original that remain, and the original's bugs we fixed on purpose, are listed in docs/todo.md; docs/worklog.md has the fuller story of each day's work.
 
+## 12 December 2026
+
+- **Gear in the merchant's shop is framed with what you're wearing.** Each piece of gear on offer, the one you have on in its place and the "If you equip it" comparison now sit inside one border, with the price beside the item for sale (it used to sit halfway down, next to what you're wearing, as if that were its price).
 ## 11 December 2026
 
 - **Each class shows the hardest difficulty you've beaten the chosen act on** with it, as the original's character select does: that difficulty's icon in the corner of its picture, and the continue mark too if that win took continues.

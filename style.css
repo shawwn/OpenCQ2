@@ -157,7 +157,10 @@ button.subtle { background: transparent; color: var(--muted); }
 .spyglass table { flex: 1; font-size: 15px; }
 
 .shopitem { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.shopitem .worn .card { opacity: 0.75; transform: scale(0.94); transform-origin: left top; }
+.shopitem .worn .card, .shopgroup .worn .card { opacity: 0.75; transform: scale(0.94); transform-origin: left top; }
+/* a piece of gear on offer, what you wear in its place and the comparison, framed as one */
+.shopgroup { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; padding: 6px; border: 1px solid rgba(230, 180, 90, 0.35); border-radius: 16px; background: rgba(255, 255, 255, 0.02); }
+.shopgroup > .worn { margin-right: 6px; }
 .wornlabel { font-size: 12px; color: #9b9b96; padding-left: 6px; }
 .diff { font-size: 14px; }
 
