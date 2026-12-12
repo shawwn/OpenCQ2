@@ -540,8 +540,8 @@ export function installAct4(Game) {
   };
 
   // ---------- mimics ----------
-  // Some chests from the temple on are hungry. They hop now and then, for
-  // those who watch.
+  // Some chests from the temple on are hungry. They hop every few seconds,
+  // for those who watch; opened, one springs up and you get the first move.
   P.markMimics = function (rng) {
     const chests = this.loot.filter((l) => l.kind === 'chest' && l.sprite !== 'chest_legendary' && l.sprite !== 'chest_squire');
     let n = 0;
@@ -565,11 +565,11 @@ export function installAct4(Game) {
     m.xpValue += 15 * k;
     this.huntTo(m, this.player.x, this.player.y, this.player);
     m.barked = true;
-    m.skipNextTurn = false;
+    // it springs up, but you get the first move: fight or run
+    m.skipNextTurn = true;
+    m.ap = 0;
     this.float(m, 'It\'s a Mimic!', '#ff8040', true);
     this.events.push({ type: 'sfx', name: 'enemy_alert' });
-    // it bites as it opens
-    this.attack(m, this.player);
   };
   P.mimicDrop = function (a) {
     for (let k = 0; k < 2; k++) {

@@ -4,6 +4,8 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 12 December 2026
 
+- **"You have found the exit!" for every way out.** Some levels have more than one exit (the Monastery in Act 2, and the Temple of Scales in Act 4, always have two, one on each side), and only one of them gave the message. Now any of them does, as in the original.
+- **Mimics are fairer.** Opening one makes it spring up, but it doesn't bite yet: you get the first move, to fight or to run. Before, it got two bites in before you could act. They also hop higher now, a quarter of a tile every couple of seconds, so a sharp eye can spot one before opening it.
 - **Ash Zealots give you a turn to get clear.** A fallen Zealot now catches fire and the tiles around it are marked; it bursts after your next move, so one step away is enough. Before, the burst went off on your killing blow and could kill you in the same moment. Zealots caught in a burst catch in turn and go one move later, so chains still happen, just one step at a time.
 - **Act 4 (beta) is more fun.**
   - **Flank the Dragon Knights.** A blow to a knight's side or back now always lands, as a critical hit ("Flanked!"). Step around them instead of trading blows with the shield.

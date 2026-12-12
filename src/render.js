@@ -431,8 +431,16 @@ export class Renderer {
       }
       if (!m.seen[i] && !(an && this.lootAnim.has(l) && (an.orb || an.srcSeen))) continue;
       const dx = ox + px * T, dy = oy + py * T;
-      // (Act 4 (beta)'s mimics give a little hop now and then)
-      if (l.kind === 'chest') this.atlas.drawNamed(ctx, 'items', l.sprite, dx, dy - (l.mimic ? Math.pow(Math.max(0, Math.sin(performance.now() / 300 + l.x)), 30) * T * 0.12 : 0), T, { alpha: a, glyph: '=', color: '#c90' });
+      // (Act 4 (beta)'s mimics hop every few seconds: up a quarter tile and
+      // down in a third of a second, each on its own beat)
+      if (l.kind === 'chest') {
+        let hop = 0;
+        if (l.mimic) {
+          const ph = (performance.now() / 1000 + 0.37 * l.x + 0.53 * l.y) % 2.4;
+          if (ph < 0.32) hop = Math.sin((ph / 0.32) * Math.PI) * T * 0.25;
+        }
+        this.atlas.drawNamed(ctx, 'items', l.sprite, dx, dy - hop, T, { alpha: a, glyph: '=', color: '#c90' });
+      }
       else if (l.kind === 'gold') this.atlas.drawNamed(ctx, 'items', 'gold', dx, dy, T, { alpha: a, glyph: '$', color: '#fd4' });
       else if (l.kind === 'health') {
         // CqHealthPickup.draw: steady, then 0.3 s on and 0.1 s off, then a 0.1 s flicker

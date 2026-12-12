@@ -222,12 +222,32 @@ export function installNotices(Game) {
     const m = this.map;
     if (!m.uncovered || m.uncovered.length !== m.w * m.h) m.uncovered = Uint8Array.from(m.seen);
     for (let k = 0; k < m.vis.length; k++) if (m.vis[k]) m.uncovered[k] = 1;
-    const ex = this.isTower ? m.towerStairs : m.exit;
-    if (ex && !this.stairsFound) {
-      const k = m.i(ex[0], ex[1]);
-      // in the Tower, seeing the ground in front of the stairs senses them
-      if (this.isTower && !m.seen[k] && m.inb(ex[0], ex[1] + 1) && m.vis[m.i(ex[0], ex[1] + 1)]) m.seen[k] = 1;
-      if (m.seen[k]) this.foundStairs(ex[0], ex[1], !m.vis[k]);
+    if (this.isTower) {
+      const ex = m.towerStairs;
+      if (ex && !this.stairsFound) {
+        const k = m.i(ex[0], ex[1]);
+        // in the Tower, seeing the ground in front of the stairs senses them
+        if (!m.seen[k] && m.inb(ex[0], ex[1] + 1) && m.vis[m.i(ex[0], ex[1] + 1)]) m.seen[k] = 1;
+        if (m.seen[k]) this.foundStairs(ex[0], ex[1], !m.vis[k]);
+      }
+    } else if (!this.stairsFound) {
+      // CqLevel.firstSeen: any tile with the stairs flag counts, the first time
+      // it's seen (a level can have several ways out: the Monastery's two
+      // doorways, an outdoor edge several tiles wide)
+      if (!m.exitTiles) {
+        m.exitTiles = [];
+        for (let k = 0; k < m.type.length; k++) if (m.type[k] === 'stairs') m.exitTiles.push(k);
+      }
+      let hit = -1;
+      for (const k of m.exitTiles) {
+        if (!m.seen[k]) continue;
+        if (m.vis[k]) {
+          hit = k;
+          break;
+        }
+        if (hit < 0) hit = k;
+      }
+      if (hit >= 0) this.foundStairs(hit % m.w, (hit / m.w) | 0, !m.vis[hit]);
     }
     for (const a of this.mobs) {
       if (!a.isMerchant || a.seen || !a.alive || !this.visible(a.x, a.y)) continue;
