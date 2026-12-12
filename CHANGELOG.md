@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 11 December 2026
 
+- **The Tower keeps its own saved run**, alongside your run through the acts. The title screen offers a Continue (and a Delete) for each, so you can leave a Tower run and pick up the acts, or start one, without losing the other. A Tower run you already had moves to its own slot. The Continue line also shows your hero's real level now (it always said lv 1).
 - **The Tower's stairs show on the map** in yellow, as stairs do in the acts. They're set into the wall, so the map had been drawing them as wall.
 - **Share any high score by tapping it** in the high scores list, not only the run you just finished.
 - **Sharing a score works again, and includes a link to the game.** Share on the act-clear screen sent "I scored NaN ... level undefined": it was handed the score's date instead of the score. Now both Share buttons send your real score, class, level and how far you got, with a link to shawwn.github.io/OpenCQ2.

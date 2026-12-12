@@ -170,18 +170,27 @@ export class UI {
     this.titleShown = true;
     // (0.2 s after the gate, unless you've already left the title)
     setTimeout(() => !this.game && this.audio && this.audio.playMusic('MenuTheme'), 200);
-    const save = getJson('save', null);
+    // a Tower run saved before the two were kept apart moves to its own slot
+    let save = getJson('save', null);
+    if (save && (save.isTower || save.chapter === 4) && !getJson('saveTower', null)) {
+      setJson('saveTower', save);
+      setJson('save', undefined);
+      save = null;
+    }
+    const towerSave = getJson('saveTower', null);
     const unlocked = getJson('unlocked', 1);
+    // NewMainMenuState's resume line: hero, level, and where they are
+    const resume = (sv, key) => sv ? h('div', { class: 'row resume' },
+      h('button', { class: 'big', onclick: () => this.continueRun(sv) }, `Continue: ${key === 'saveTower' ? `The Tower, ${this.db.str('UI_FLOOR', 'Floor').toLowerCase()} ${sv.levelIndex + 1}` : `Act ${sv.chapter}, ${this.db.str('UI_LEVEL', 'Level').toLowerCase()} ${sv.levelIndex + 1}`} (${this.db.str(sv.player.classId, sv.player.classId)}, lv ${(sv.full && sv.full.player && sv.full.player.level) || sv.player.level || 1})`),
+      h('button', { class: 'subtle', onclick: () => this.confirmDelete(key) }, this.db.str('UI_CLEARDATA', 'Delete'))) : null;
     this.hudTop.innerHTML = '';
     this.hudBottom.innerHTML = '';
     this.logEl.innerHTML = '';
     const box = h('div', { class: 'panel title' },
       h('h1', {}, 'OpenCQ2'),
       h('p', { class: 'sub' }, 'An open engine for Cardinal Quest II'),
-      // NewMainMenuState's resume line: hero, level, and where they are
-      save ? h('div', { class: 'row resume' },
-        h('button', { class: 'big', onclick: () => this.continueRun(save) }, `Continue: ${save.isTower || save.chapter === 4 ? `The Tower, ${this.db.str('UI_FLOOR', 'Floor').toLowerCase()} ${save.levelIndex + 1}` : `Act ${save.chapter}, ${this.db.str('UI_LEVEL', 'Level').toLowerCase()} ${save.levelIndex + 1}`} (${this.db.str(save.player.classId, save.player.classId)}, lv ${save.player.level || 1})`),
-        h('button', { class: 'subtle', onclick: () => this.confirmDelete() }, this.db.str('UI_CLEARDATA', 'Delete'))) : null,
+      resume(save, 'save'),
+      resume(towerSave, 'saveTower'),
       h('button', { class: 'big', onclick: () => this.showNewGame(unlocked) }, 'New game'),
       h('button', { onclick: () => this.showHighScores() }, 'High scores'),
       h('button', { onclick: () => this.showAchievements() }, 'Achievements'),
@@ -197,13 +206,13 @@ export class UI {
   }
 
   // NewMainMenuState's Delete: the run is thrown away, with no score or morale
-  confirmDelete() {
+  confirmDelete(key = 'save') {
     const box = h('div', { class: 'panel' },
       h('h3', {}, this.db.str('DELETE_TITLE', 'Delete Game')),
-      h('p', {}, this.db.str('DELETE_MESSAGE', 'Are you sure you want to delete your current run?').replace(/\\n/g, '\n')),
+      h('p', {}, key === 'saveTower' ? 'Are you sure you want to delete your Tower run?' : this.db.str('DELETE_MESSAGE', 'Are you sure you want to delete your current run?').replace(/\\n/g, '\n')),
       h('div', { class: 'row' },
         h('button', { onclick: () => this.showTitle() }, this.db.str('DELETE_CANCEL', 'Cancel')),
-        h('button', { class: 'big', onclick: () => { setJson('save', undefined); this.showTitle(); } }, this.db.str('DELETE_OK', 'Delete'))));
+        h('button', { class: 'big', onclick: () => { setJson(key, undefined); this.showTitle(); } }, this.db.str('DELETE_OK', 'Delete'))));
     this.openOverlay(box, false);
   }
 
@@ -487,6 +496,13 @@ export class UI {
     this.afterLoad();
   }
 
+  // Two runs are kept side by side: the acts' and the Tower's, each with its
+  // own Continue, so starting or dropping one leaves the other alone (ours: the
+  // original keeps one).
+  saveSlot(g = this.game) {
+    return g && (g.isTower || g.chapter === 4) ? 'saveTower' : 'save';
+  }
+
   continueRun(save, continued = false) {
     const g = new Game(this.db);
     this.game = g;
@@ -501,7 +517,7 @@ export class UI {
       } else g.restore(save);
     } catch (e) {
       console.error(e);
-      setJson('save', undefined);
+      setJson(this.saveSlot(save), undefined);
       this.showTitle();
       return;
     }
@@ -952,7 +968,7 @@ export class UI {
       const g = this.game;
       if (!g || !g.player || !g.player.alive || g.won || g.state === 'over' || g.state === 'dead') return;
       try {
-        setJson('save', { v: 2, chapter: g.chapter, levelIndex: g.levelIndex, player: { classId: g.player.classId }, full: g.saveState() });
+        setJson(this.saveSlot(g), { v: 2, chapter: g.chapter, isTower: !!g.isTower, levelIndex: g.levelIndex, player: { classId: g.player.classId, level: g.player.level }, full: g.saveState() });
       } catch (e) {
         console.error('save failed', e);
       }
@@ -1559,7 +1575,7 @@ export class UI {
       h('p', {}, this.db.str('DELETE_MESSAGE', 'Your hero and their items will be lost.').replace(/\\n/g, '\n')),
       h('div', { class: 'row' },
         h('button', { onclick: () => this.showMenu() }, 'Keep playing'),
-        h('button', { class: 'big', onclick: () => { setJson('save', undefined); this.showTitle(); } }, 'Abandon')));
+        h('button', { class: 'big', onclick: () => { setJson(this.saveSlot(), undefined); this.showTitle(); } }, 'Abandon')));
     this.openOverlay(box);
   }
 
@@ -1582,13 +1598,13 @@ export class UI {
       h('button', { class: 'big', disabled: this.meta.morale < this.continueCost(g), onclick: () => this.doContinue() }, this.continueCost(g) ? `Continue (${this.continueCost(g)} morale)` : 'Continue'),
       h('p', { class: 'sub' }, (this.continueCost(g) ? `You have ${this.meta.morale} morale. ` : '') + 'Continuing puts you back at the start of this level and costs 10% of your score.'),
       this.moraleTable(g, false),
-      h('button', { onclick: () => { const at = this.recordHighScore(g, false); setJson('save', undefined); this.showHighScores(at); } }, 'Give up'),
-      g.startSel ? h('button', { onclick: () => { this.recordHighScore(g, false); setJson('save', undefined); this.restartRun(g); } }, this.db.str('UI_RESTART', 'Restart')) : null);
+      h('button', { onclick: () => { const at = this.recordHighScore(g, false); setJson(this.saveSlot(g), undefined); this.showHighScores(at); } }, 'Give up'),
+      g.startSel ? h('button', { onclick: () => { this.recordHighScore(g, false); setJson(this.saveSlot(g), undefined); this.restartRun(g); } }, this.db.str('UI_RESTART', 'Restart')) : null);
     this.openOverlay(box, false);
   }
 
   showVictory(chapter) {
-    setJson('save', undefined);
+    setJson(this.saveSlot(), undefined);
     if (this.game) this.game.metaChapterWon();
     const at = this.game ? this.recordHighScore(this.game, true) : null;
     const boss = { 1: 'C1BOSS', 2: 'DRAGONBOSS', 3: 'FINALBOSS' }[chapter];
