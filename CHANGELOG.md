@@ -4,6 +4,8 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 11 December 2026
 
+- **Each class shows the hardest difficulty you've beaten the chosen act on** with it, as the original's character select does: that difficulty's icon in the corner of its picture, and the continue mark too if that win took continues.
+- **Tap the top edge of What's new to jump back to the top** once you've scrolled down.
 - **The Tower keeps its own saved run**, alongside your run through the acts. The title screen offers a Continue (and a Delete) for each, so you can leave a Tower run and pick up the acts, or start one, without losing the other. A Tower run you already had moves to its own slot. New game says what it keeps ("keeps your Tower run"), and Begin says when it would replace a saved run of the same kind ("replaces your Tower run (floor 5)"). The Continue line also shows your hero's real level now (it always said lv 1; a run saved before this shows it once you've played on).
 - **The Tower's stairs show on the map** in yellow, as stairs do in the acts. They're set into the wall, so the map had been drawing them as wall.
 - **Share any high score by tapping it** in the high scores list, not only the run you just finished.

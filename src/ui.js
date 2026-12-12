@@ -290,7 +290,18 @@ export class UI {
     const menu = () => h('button', { class: 'big', onclick: () => this.showTitle() }, this.db.str('UI_MENU', 'Menu'));
     // a way out at the very top as well as the bottom
     const box = h('div', { class: 'panel' }, menu(), h('h2', {}, "What's new"), ...body, menu());
+    this.tapTopToScroll(box);
     this.openOverlay(box, false);
+  }
+
+  // A long panel scrolls back to its top when you tap its top edge, as a
+  // page does when you tap the phone's status bar (which can't reach a panel
+  // that scrolls inside the page). The strip only takes taps once scrolled,
+  // so it never covers what's at the top.
+  tapTopToScroll(box) {
+    const strip = h('div', { class: 'toptap', 'aria-label': 'Scroll to top', onclick: () => box.scrollTo({ top: 0, behavior: 'smooth' }) });
+    box.prepend(strip);
+    box.addEventListener('scroll', () => strip.classList.toggle('active', box.scrollTop > 8), { passive: true });
   }
 
   showCredits() {
@@ -424,6 +435,7 @@ export class UI {
       }).filter(Boolean);
       const ready = actOpen(sel.chapter) && clsOpen(sel.classId) && chosenPerks.every(perkOpen);
       const replaces = getJson(sel.chapter === 4 ? 'saveTower' : 'save', null);
+      const scores = getJson('highscores', []);
       put(box,
         h('div', { class: 'row spread' }, h('h2', {}, 'New adventure'), this.moraleBadge()),
         // the same switch as on the Unlocks screen: everything open to play,
@@ -435,8 +447,18 @@ export class UI {
         !actOwn(sel.chapter) ? lockNote(sel.chapter === 4 ? `it unlocks at 15 achievements (you have ${meta.countAchievements()}).` : `complete Act ${sel.chapter - 1} to unlock it.`, actOpen(sel.chapter)) : null,
         h('div', { class: 'classes' }, ...db.classes.map((c) => {
           const f = playerFrame(c.Sprite, sel.female, sel.skin, '');
-          return h('button', { class: 'cls' + (sel.classId === c.ID ? ' on' : '') + (clsOpen(c.ID) ? '' : ' locked'), onclick: () => { sel.classId = c.ID; render(); } },
-            h('img', { src: this.atlas.iconUrl('player', f, 48) }), h('span', {}, mark(clsOpen(c.ID), clsOwn(c.ID)) + db.str(c.ID, prettify(c.ID))));
+          // ChapterSelectCharacter2: the hardest difficulty this class has
+          // cleared the chosen act on, as its icon in the portrait's corner,
+          // and the continue icon if that clear used continues
+          // (HighScoreSystem.getHighestDifficultyClear: the first record of the
+          // highest difficulty)
+          let best = null;
+          if (clsOpen(c.ID)) for (const r of scores) if (r.finished && !r.tower && r.chapter === sel.chapter && r.classId === c.ID && (!best || (r.difficulty || 0) > (best.difficulty || 0))) best = r;
+          return h('button', { class: 'cls' + (sel.classId === c.ID ? ' on' : '') + (clsOpen(c.ID) ? '' : ' locked'), title: best ? `Cleared on ${DIFFICULTY[best.difficulty || 0].name}` : '', onclick: () => { sel.classId = c.ID; render(); } },
+            h('span', { class: 'cls-pic' }, h('img', { src: this.atlas.iconUrl('player', f, 48) }),
+              best ? h('img', { class: 'cleared', alt: `Cleared on ${DIFFICULTY[best.difficulty || 0].name}`, src: this.imgUrl(`menu_difficulty_${(best.difficulty || 0) + 1}_png`, 32) }) : null,
+              best && best.continues > 0 ? h('img', { class: 'continued', alt: 'with continues', src: this.imgUrl('continue_png', 32) }) : null),
+            h('span', {}, mark(clsOpen(c.ID), clsOwn(c.ID)) + db.str(c.ID, prettify(c.ID))));
         })),
         !clsOwn(sel.classId) ? (clsRow(sel.classId).MoraleUnlock === 1
           ? h('div', { class: 'row' }, lockNote(`it costs ${clsRow(sel.classId).Cost} morale.`, clsOpen(sel.classId)), h('button', { class: clsOpen(sel.classId) ? '' : 'big', disabled: meta.morale < clsRow(sel.classId).Cost, onclick: () => buy(sel.classId, clsRow(sel.classId).Cost) }, `Unlock (${clsRow(sel.classId).Cost})`))

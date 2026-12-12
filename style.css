@@ -87,6 +87,10 @@ button.subtle { background: transparent; color: var(--muted); }
 .classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
 .cls { display: flex; flex-direction: column; align-items: center; padding: 6px 2px; font-size: 12px; }
 .cls img { width: 48px; height: 48px; image-rendering: pixelated; }
+.cls .cls-pic { position: relative; display: block; width: 48px; height: 48px; }
+/* the hardest difficulty cleared on this act (bottom right) and, if that took continues, the continue mark (top left) */
+.cls .cls-pic .cleared { position: absolute; width: 24px; height: 24px; right: -6px; bottom: -4px; }
+.cls .cls-pic .continued { position: absolute; width: 24px; height: 24px; left: -6px; top: 6px; }
 .cls.on { background: #5a3a1c; border-color: var(--accent); }
 .desc { color: var(--muted); font-size: 13px; min-height: 2.6em; }
 .statline { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; margin: 6px 0; }
@@ -349,3 +353,7 @@ label.toggle input { width: 22px; height: 22px; flex: none; }
 
 /* a second, smaller line inside a button (what New game keeps, what Begin replaces) */
 .btn-sub { display: block; font-size: 0.72em; opacity: 0.8; margin-top: 2px; }
+
+/* tap the top edge of a scrolled panel to go back to its top (ui.tapTopToScroll) */
+.panel .toptap { position: sticky; top: -16px; height: 44px; margin: -16px -16px -28px; z-index: 5; pointer-events: none; }
+.panel .toptap.active { pointer-events: auto; cursor: pointer; }
