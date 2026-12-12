@@ -1685,10 +1685,14 @@ export class UI {
     this.padCenter.classList.toggle('descend', onStairs);
     // while choosing a target the arrows step aside so the map can be tapped
     this.root.classList.toggle('targeting', !!this.mode);
+    // the banner lets taps through to whatever is under it; a second tap on
+    // the skill, item or magnifier that started it cancels (or, for a find
+    // used where it lies, a tap on yourself)
     if (this.mode) {
-      this.banner.textContent = this.mode.hint + '  (tap here to cancel)';
+      const how = { inspect: 'tap 🔍 again', cast: 'tap the skill again', use: 'tap the item again', useLoot: 'tap yourself' }[this.mode.type];
+      this.banner.textContent = this.mode.hint + (how ? `  (${how} to cancel)` : '');
       this.banner.classList.remove('hidden');
-      this.banner.onclick = () => this.cancelMode();
+      this.banner.onclick = null;
     } else this.banner.classList.add('hidden');
     this.drawNotes();
   }
@@ -2269,6 +2273,18 @@ export class UI {
     this.openOverlay(box);
   }
 
+  // Whether the skill or item being aimed can be used on your own tile.
+  targetsSelf() {
+    const g = this.game, p = g.player, m = this.mode;
+    if (!m) return false;
+    if (m.type === 'cast') {
+      const s = p.spells[m.slot];
+      return !!s && g.validTarget(p, s, p.x, p.y);
+    }
+    const it = m.type === 'useLoot' ? m.loot && m.loot.item : p.belt[m.slot];
+    return !!it && !!g.resolvePlayerTarget(g.srcFromItem(it), p.x, p.y, false);
+  }
+
   validTargets() {
     const g = this.game;
     if (!this.mode) return null;
@@ -2463,6 +2479,8 @@ export class UI {
     if (!g || g.state !== 'ready') return;
     const p = g.player;
     if (this.mode && this.mode.type === 'inspect') return this.inspect(x, y, true);
+    // a tap on yourself, when you aren't a target for it, cancels
+    if (this.mode && x === p.x && y === p.y && !this.targetsSelf()) return this.cancelMode();
     if (this.mode) {
       if (this.mode.type === 'cast') this.doCmd({ type: 'cast', slot: this.mode.slot, x, y }, true);
       else if (this.mode.type === 'useLoot') this.doCmd({ type: 'useLoot', loot: this.mode.loot, x, y }, true);

@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 11 December 2026
 
+- **The "tap a target" banner no longer gets in the way:** taps go straight through it to the map, so you can aim at a monster underneath it. To cancel, tap the skill or item again (it already worked that way), tap the magnifier again when looking things up, or tap yourself when aiming something you aren't a target for.
 - **No more "FLIGHT_SHORT" over leaping monsters.** A raptor's or dragonling's leap, and a few other monster skills the game never names, floated their internal ID when used. They now float nothing (Glide was never affected; it shows "Glide").
 - **Poison Arrow says what its poison and slow do**, in its talent and skill cards, instead of "+1 poison damage" and "+3 poison slow": the poison deals 1 damage on about half of the victim's turns while it lasts (about 9 in all to an ordinary monster on Normal, 6 on Hard), and the slow takes 3 from its speed, so it acts about 8 times for every 10.
 - **The Archery talent shows how fast your Bow recharges**, now and at the next rank (a starting Ranger: 7 turns, then 6, 5 and 4 with each rank). Recharge times in skill cards also no longer come out one turn high now and then from rounding.

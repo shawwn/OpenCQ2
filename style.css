@@ -202,6 +202,8 @@ button[disabled] { opacity: 0.45; }
 .notices > * { pointer-events: auto; }
 .notices .banner, .notices .hint { position: static; transform: none; }
 .notices .banner.hidden { display: none; }
+/* the targeting banner is only words: taps go through it to the map */
+.notices .banner { pointer-events: none; }
 .toast { display: flex; gap: 8px; align-items: center;
   background: rgba(30, 24, 40, 0.95); border: 1px solid #ffd76a; color: #fff; padding: 8px 12px; border-radius: 10px; font-size: 14px;
   transition: opacity 0.65s, transform 0.65s cubic-bezier(0.33, 1, 0.68, 1); max-width: 90vw; }
