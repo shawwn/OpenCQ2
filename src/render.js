@@ -431,7 +431,8 @@ export class Renderer {
       }
       if (!m.seen[i] && !(an && this.lootAnim.has(l) && (an.orb || an.srcSeen))) continue;
       const dx = ox + px * T, dy = oy + py * T;
-      if (l.kind === 'chest') this.atlas.drawNamed(ctx, 'items', l.sprite, dx, dy, T, { alpha: a, glyph: '=', color: '#c90' });
+      // (Act 4 (beta)'s mimics give a little hop now and then)
+      if (l.kind === 'chest') this.atlas.drawNamed(ctx, 'items', l.sprite, dx, dy - (l.mimic ? Math.pow(Math.max(0, Math.sin(performance.now() / 300 + l.x)), 30) * T * 0.12 : 0), T, { alpha: a, glyph: '=', color: '#c90' });
       else if (l.kind === 'gold') this.atlas.drawNamed(ctx, 'items', 'gold', dx, dy, T, { alpha: a, glyph: '$', color: '#fd4' });
       else if (l.kind === 'health') {
         // CqHealthPickup.draw: steady, then 0.3 s on and 0.1 s off, then a 0.1 s flicker
@@ -464,6 +465,17 @@ export class Renderer {
         ctx.strokeStyle = `rgba(${col[dz.src] || '255,80,30'},0.8)`;
         ctx.lineWidth = 1;
         ctx.strokeRect(ox + dz.x * T + 1.5, oy + dz.y * T + 1.5, T - 3, T - 3);
+      }
+    }
+    if (game.boons && game.boons.length) {
+      const glow = 0.3 + 0.2 * Math.sin(performance.now() / 180);
+      for (const b of game.boons) {
+        if (!m.seen[m.i(b.x, b.y)]) continue;
+        ctx.fillStyle = `rgba(255,210,80,${glow})`;
+        ctx.fillRect(ox + b.x * T, oy + b.y * T, T, T);
+        ctx.strokeStyle = 'rgba(255,230,140,0.9)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(ox + b.x * T + 2, oy + b.y * T + 2, T - 4, T - 4);
       }
     }
     const boss = game.boss;
@@ -985,6 +997,10 @@ export class Renderer {
   actorGlowColor(a) {
     // CqDragon.getGlowColor: orange while it draws breath for fire
     if (a.sprite === 'dragon_boss' && a.fireCharge > 0) return '#ff8040';
+    // Act 4 (beta): her breath held, a champion's gold, your Shadow's violet
+    if (a.ashmother && a.ash && a.ash.breath) return '#ff8040';
+    if (a.champion && a.alive) return '#ffcc33';
+    if (a.trait === 'shadow' && a.alive) return '#9050ff';
     if (!a.timers || !a.timers.length) return null;
     let up = 0, down = 0, status = false;
     for (const t of a.timers)

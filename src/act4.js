@@ -39,12 +39,16 @@ const STRINGS = {
   MAGMA_SLIME: 'Magma Slime',
   DRAGON_EGG: 'Dragon Egg',
   WYRMLING: 'Wyrmling',
+  MIMIC: 'Mimic',
+  SHADOW: 'Your Shadow',
   SGG_Cultist: 'Cultists',
   SGG_DragonKnight: 'Dragon Knights',
   SGG_Cutpurse: 'Cutpurses',
   SGG_MagmaSlime: 'Magma Slimes',
   SGG_DragonEgg: 'Dragon Eggs',
   SGG_Ashmother: 'the Ashmother',
+  SGG_Mimic: 'Mimics',
+  SGG_Shadow: 'your Shadow',
 };
 
 const DESCRIPTIONS = {
@@ -61,13 +65,53 @@ const DESCRIPTIONS = {
 
 // What each new monster does differently, for the inspect card.
 const TRAIT_TEXT = {
-  shield: 'Shield: blocks half the blows from the side it faces (the way it last moved or struck). Hit it from the side or behind, or with spells.',
-  explode: 'Bursts into flame when it dies, burning everyone next to it, friend or foe.',
+  shield: 'Shield: blocks half the blows from the side it faces (the way it last moved or struck). A blow to its side or back always lands, and lands hard.',
+  explode: 'Bursts into flame when it dies, burning everyone next to it, friend or foe. Even the Ashmother.',
   banner: 'Rallies every monster that can see it: +2 attack and +2 defense. Keeps away from you.',
   thief: 'Steals gold when it hits you, then runs. Catch it to get the gold back with interest.',
   split: 'Splits in two when a blow wounds it. Spells and big hits are the way.',
   martyr: 'When it dies, it heals and rallies the cultists who see it fall.',
-  channel: 'Channels a ward onto the Ashmother: each altar priest alive cuts the damage she takes by 15%.',
+  channel: 'Channels a ward onto the Ashmother: each altar priest alive cuts the damage she takes by 15%. Its altar blesses whoever stands on it once it falls.',
+  mimic: 'A chest with teeth. Whatever it swallowed is yours if you win.',
+  shadow: 'You, as the cult would have you: your strength, your speed, your face. It carries something of yours.',
+};
+
+// What the cult shouts when it notices you.
+const BARKS = {
+  Zealot: ['For the Mother!', 'Burn with me!', 'Ashes to ashes!'],
+  FlamePriest: ['Heretic!', 'Feel her fire!'],
+  AshPriest: ['Brothers, to me!', 'Stand firm!'],
+  BloodPriest: ['Your blood is hers.', "I'll take that life."],
+  Martyr: ['My death serves her!', 'I go gladly!'],
+  DragonKnight: ['Halt, heretic!', 'Shields up!', 'None shall pass.'],
+  ScaleCaptain: ['Form the wall!', 'Take the dragonslayer!'],
+  StandardBearer: ['Rally to me!', 'To the banner!'],
+  Cutpurse: ['Ooh, shiny.', 'Your purse, please!'],
+  Wyrmling: ['Skreee!'],
+  Shadow: ['Hello, me.', 'I fight like you. Only better.'],
+};
+
+// The cult's champions, by the monster they are: name, and what they say.
+const CHAMPIONS = {
+  DragonKnight: [['Varn the Unburnt', 'You will not pass me, heretic.'], ['Ser Kaela Ironscale', 'My shield has never broken.']],
+  ScaleCaptain: [['Captain Orsa Redmane', 'Hold the line! Take that one alive!']],
+  FlamePriest: [['Hesk the Kindler', 'I will light you like a candle.']],
+  AshPriest: [['Brother Cinder', 'The Mother mends what you break.']],
+  BloodPriest: [['Sister Veyla', 'Such strong blood. Give it here.']],
+  Zealot: [['Pyrrhus the Wick', 'I have waited so long to burn!']],
+  StandardBearer: [['Tobin Flagwright', 'To the banner! All of you!']],
+  Martyr: [['Saint Oren', 'Kill me. I dare you.']],
+  MagmaSlime: [['The Molten King', '...blorp.']],
+  Cutpurse: [['Quick Nell', 'Catch me if you can!']],
+};
+
+// The Ashmother's words.
+const TAUNTS = {
+  wake: 'You killed my Xiatol.',
+  ward: 'My priests! You will pay for every one.',
+  fly1: 'Burn, little dragonslayer!',
+  fly2: 'If I fall, this roost falls with me!',
+  zealots: 'My faithful! Burn it!',
 };
 
 // ---------- the act's tables ----------
@@ -101,6 +145,8 @@ const MOBS = [
   ['Wyrmling', 'dragonling_1', 'WYRMLING', 'Normal', 11, 9, 1, 11, 10, 10, 7, 10, 2, 4, 30, 5, 'Dragonling', 'critImmunity', ['FLIGHT_SHORT'], ''],
   ['AltarFlame', 'dragonpriest_1', 'ALTAR_PRIEST', 'Trap', 0, 11, 2, 8, 13, 12, 9, 12, 0, 0, 40, 5, 'Cultist', 'spellResist', ['FIREBALL'], 'channel'],
   ['AltarAsh', 'dragonpriest_2', 'ALTAR_PRIEST', 'Trap', 0, 11, 2, 8, 13, 12, 9, 12, 0, 0, 40, 5, 'Cultist', 'spellResist', ['ARMOR_ALLY', 'HASTE_ALLY'], 'channel'],
+  ['Mimic', 'chest_1', 'MIMIC', 'Normal', 12, 11, 1, 9, 4, 10, 12, 16, 2, 5, 40, 0, 'Mimic', 'attack', [], 'mimic'],
+  ['Shadow', 'goblin_dark', 'SHADOW', 'Normal', 10, 10, 1, 8, 8, 8, 10, 10, 1, 3, 80, 0, 'Shadow', 'none', [], 'shadow'],
   ['Ashmother', 'dragon_boss', 'ASHMOTHER', 'Dragon', 16, 14, 2, 6, 20, 20, 130, 140, 3, 7, 0, 1000, 'Ashmother', 'critBoost', [], 'ashmother'],
 ];
 
@@ -185,6 +231,7 @@ export function installAct4(Game) {
 
   // ---------- new monsters ----------
   P.traitSpawn = function (m) {
+    if (m.trait === 'martyr') m.martyrLine = R.pick(['For the Mother...', 'I die gladly!', 'Rise, brothers!']);
     if (m.trait === 'shield') m.faceDir = [R.next() < 0.5 ? 1 : -1, 0];
     if (m.trait === 'egg') {
       m.hatch = R.int(10, 15);
@@ -204,7 +251,7 @@ export function installAct4(Game) {
     if (m.trait === 'egg') return `Hatches into a Wyrmling ${m.hatchOn ? `in about ${Math.max(1, m.hatch)} turns` : 'once it senses you'}. Smash it first.`;
     if (m.trait === 'ashmother') {
       const n = this.channelers().length;
-      return `${n ? `Warded by ${n} altar priest${n > 1 ? 's' : ''}: she takes ${Math.round(100 * (1 - this.wardMult(m)))}% less damage. ` : ''}Draws breath before she breathes fire in a line: get out of the marked tiles, or behind a pillar. Wounded, she takes to the air.`;
+      return `${n ? `Warded by ${n} altar priest${n > 1 ? 's' : ''}: she takes ${Math.round(100 * (1 - this.wardMult(m)))}% less damage. ` : ''}Draws breath before she breathes fire in a line: get out of the marked tiles, or behind a pillar. Wounded, she takes to the air, and calls her zealots, whose bursts scorch her too.`;
     }
     return TRAIT_TEXT[m.trait] || '';
   };
@@ -305,7 +352,7 @@ export function installAct4(Game) {
       def.gold -= take;
       att.stolen = take;
       this.float(def, `-${take} gold`, '#c2881d');
-      this.float(att, 'Stolen!', '#ffd060');
+      this.float(att, R.pick(['Mine now!', 'Thanks!', 'Stolen!']), '#ffd060');
       this.events.push({ type: 'sfx', name: 'equipment_coins' });
       this.forceFear(att, 600);
     }
@@ -331,6 +378,12 @@ export function installAct4(Game) {
 
   // As it dies.
   P.traitDeath = function (src, a) {
+    if (a.champion) this.championDrop(a);
+    if (a.trait === 'mimic') this.mimicDrop(a);
+    if (a.trait === 'shadow') this.shadowDrop(a);
+    // a smashed egg sometimes spills a little life
+    if (a.trait === 'egg' && !a.removed && src && src.faction === 'player' && R.next() < 0.3) this.dropHealthNearby(a, false);
+    if (a.martyrLine) this.bark(a, a.martyrLine, true);
     if (a.trait === 'explode' && !a.burst) {
       a.burst = true;
       const lvl = this.levelIndex || 0;
@@ -340,12 +393,22 @@ export function installAct4(Game) {
         this.events.push({ type: 'sfx', name: 'spellcastnegative', vol: this.farVol(a.x, a.y) });
       }
       this.events.push({ type: 'smoke', x: a.x, y: a.y, n: 12 });
+      const hit = new Set();
       for (const [dx, dy] of NEAR8) {
         const o = this.actorAt(a.x + dx, a.y + dy);
-        if (!o || !o.alive || o === a || isDragon(o)) continue;
+        if (!o || !o.alive || o === a || hit.has(o)) continue;
+        hit.add(o);
+        // her own zealots' bursts split the Ashmother's scales; her brood shrugs them off
+        if (o.ashmother) {
+          this.damage(src && src.isPlayer ? src : a, o, 8 + lvl, { spell: true, kind: 'fire' });
+          if (o.alive) this.float(o, 'Scorched!', '#ff8040');
+          continue;
+        }
+        if (isDragon(o)) continue;
         // a blast you set off counts as yours, so its kills give you XP
         const by = src && src.isPlayer && !o.isPlayer ? src : a;
         this.damage(by, o, R.int(2, 4) + Math.floor(lvl / 2), { spell: true, kind: 'fire' });
+        if (!o.alive && !o.isPlayer) this.float(o, 'Chain!', '#ffd060');
       }
     }
     if (a.trait === 'martyr') {
@@ -372,7 +435,13 @@ export function installAct4(Game) {
         const n = this.channelers().length;
         this.float(b, n ? 'Ward weakened!' : 'Ward broken!', '#d0a0ff');
         this.events.push({ type: 'sfx', name: 'spellcast' });
+        if (!b.ash.tauntWard) {
+          b.ash.tauntWard = true;
+          this.bark(b, TAUNTS.ward, true);
+        }
       }
+      // its altar burns gold now: a blessing for whoever stands on it
+      if (a.altar) this.boons = (this.boons || []).concat([{ x: a.altar[0], y: a.altar[1] }]);
     }
     if (a.ashmother) {
       this.clearDanger('breath');
@@ -380,6 +449,152 @@ export function installAct4(Game) {
       this.clearDanger('land');
       this.clearDanger('lava');
     }
+  };
+
+  // ---------- barks: what the cult shouts ----------
+  // A line over a monster's head when it first notices you (not every one,
+  // and not two in the same couple of turns), and on a few other moments.
+  P.bark = function (m, line, force = false) {
+    if (!line || !m || m.x < 0 || (!m.alive && !force)) return;
+    if (!force && this.turns - (this.lastBark == null ? -99 : this.lastBark) < 3) return;
+    if (!m.big && !this.visible(m.x, m.y)) return;
+    if (m.big && !this.actorInSight(m)) return;
+    this.lastBark = this.turns;
+    this.float(m, line, '#ffe9b0');
+  };
+  P.barkNotice = function (m) {
+    if (m.barked || !this.isAct4()) return;
+    m.barked = true;
+    if (m.champion) return this.bark(m, m.championLine, true);
+    const lines = BARKS[m.mobId];
+    if (lines && R.next() < 0.6) this.bark(m, R.pick(lines));
+  };
+
+  // A blow to a shield-bearer's side or back: it can't turn its shield in
+  // time, so the blow lands and lands hard.
+  P.flanks = function (att, def) {
+    if (def.trait !== 'shield' || !def.alive || !def.faceDir) return false;
+    if (def.aware <= 0 || ['sleep', 'paralysis', 'blind', 'daze', 'fear', 'charm'].some((k) => def.has(k))) return false;
+    const dx = att.x - def.x, dy = att.y - def.y;
+    const [fx, fy] = def.faceDir;
+    const along = dx * fx + dy * fy, across = Math.abs(dx * fy - dy * fx);
+    return !(along > 0 && across <= along);
+  };
+
+  // ---------- champions ----------
+  // On every level but the first and the last, one monster is a champion
+  // of the cult, with a name, more of everything, a golden glow and a
+  // treasure it drops.
+  P.makeChampion = function (rng) {
+    const pool = this.mobs.filter((m) => m.alive && m.faction === 'monster' && CHAMPIONS[m.mobId] && !m.champion);
+    if (!pool.length) return null;
+    const m = pool[Math.floor(rng.next() * pool.length)];
+    const [name, line] = CHAMPIONS[m.mobId][Math.floor(rng.next() * CHAMPIONS[m.mobId].length)];
+    m.champion = true;
+    m.name = name;
+    m.championLine = line;
+    m.maxHp = m.hp = Math.ceil(m.maxHp * 2.5);
+    m.attack += 2;
+    m.defense += 2;
+    m.damageMin += 1;
+    m.damageMax += 2;
+    m.speed += 1;
+    m.xpValue *= 3;
+    m.dropsLoot = false;
+    return m;
+  };
+  P.championDrop = function (a) {
+    const it = this.rollRandomLoot({ gold: false, potion: false, bonus: 2 });
+    if (it && it.item) this.dropLoot({ x: a.x, y: a.y, kind: 'item', item: it.item }, 'mob');
+    this.dropLoot({ x: a.x, y: a.y, kind: 'gold', amount: 3 * this.goldDrop() }, 'mob');
+    this.float(a, 'Champion slain!', '#ffd84a');
+    this.events.push({ type: 'sparkle', x: a.x, y: a.y, n: 18 });
+    this.events.push({ type: 'sfx', name: 'chestbusted' });
+    this.msg(`${a.name} has fallen.`);
+  };
+
+  // ---------- mimics ----------
+  // Some chests from the temple on are hungry. They hop now and then, for
+  // those who watch.
+  P.markMimics = function (rng) {
+    const chests = this.loot.filter((l) => l.kind === 'chest' && l.sprite !== 'chest_legendary' && l.sprite !== 'chest_squire');
+    let n = 0;
+    for (const l of chests) if (n < 2 && rng.next() < 0.3) {
+      l.mimic = true;
+      n++;
+    }
+  };
+  P.springMimic = function (l) {
+    const { x, y } = l;
+    this.removeLoot(l);
+    const m = this.spawnMob('Mimic', x, y, this.lrng || R, 'exact');
+    if (!m) return;
+    m.sprite = l.sprite;
+    // stronger the deeper you are
+    const k = Math.max(0, (this.levelIndex || 0) - 2);
+    m.maxHp = m.hp = m.maxHp + 4 * k;
+    m.attack += k;
+    m.defense += k;
+    m.damageMax += k;
+    m.xpValue += 15 * k;
+    this.huntTo(m, this.player.x, this.player.y, this.player);
+    m.barked = true;
+    m.skipNextTurn = false;
+    this.float(m, 'It\'s a Mimic!', '#ff8040', true);
+    this.events.push({ type: 'sfx', name: 'enemy_alert' });
+    // it bites as it opens
+    this.attack(m, this.player);
+  };
+  P.mimicDrop = function (a) {
+    for (let k = 0; k < 2; k++) {
+      const d = this.rollRandomLoot({ gold: true, potion: true, bonus: 1 });
+      if (d) this.dropLoot({ x: a.x, y: a.y, ...d }, 'mob');
+    }
+  };
+
+  // ---------- your Shadow ----------
+  // In the Ashen Court the Blood Priests have made a copy of you. It fights
+  // as you would and carries something you'd want.
+  P.shapeShadow = function (m) {
+    const p = this.player;
+    m.sprite = null;
+    m.playerLook = { sprite: p.sprite, female: p.female, skin: p.skin };
+    m.name = 'Your Shadow';
+    const w = p.equip && p.equip.WEAPON;
+    m.attack = Math.max(8, p.stat('attack') - 1);
+    m.defense = Math.max(8, p.stat('defense') - 1);
+    m.speed = Math.max(6, p.stat('speed') - 1);
+    m.damageMin = Math.max(1, Math.round(0.8 * ((w ? w.dmin : 0) + (p.damageMin || 1))));
+    m.damageMax = Math.max(m.damageMin + 1, Math.round(0.8 * ((w ? w.dmax : 0) + (p.damageMax || 2))));
+    m.maxHp = m.hp = Math.max(12, Math.round(0.8 * p.maxHp));
+    m.dropsLoot = false;
+    return m;
+  };
+  P.shadowDrop = function (a) {
+    const it = this.rollRandomLoot({ gold: false, potion: false, bonus: 3 });
+    if (it && it.item) this.dropLoot({ x: a.x, y: a.y, kind: 'item', item: it.item }, 'mob');
+    this.float(a, 'It fades...', '#c0a0ff');
+  };
+
+  // What you hear as you arrive.
+  P.act4Arrive = function () {
+    if (this.champion && this.champion.alive) this.msg(`A champion of the cult is here: ${this.champion.name}.`);
+    if (this.mobs.some((m) => m.alive && m.trait === 'shadow')) this.msg('Something here looks very like you.');
+  };
+
+  // ---------- altar blessings ----------
+  // When an altar priest falls, its altar burns gold: whoever stands on it
+  // first is healed and blessed.
+  P.takeBoon = function () {
+    const p = this.player;
+    const b = (this.boons || []).find((q) => q.x === p.x && q.y === p.y);
+    if (!b) return;
+    this.boons = this.boons.filter((q) => q !== b);
+    this.heal(p, Math.ceil(0.35 * p.maxHp));
+    this.addTimer(p, { name: 'Altar\'s Blessing', ticks: 60 * 12, buffs: { attack: 3, defense: 3 } });
+    this.float(p, 'Altar\'s Blessing!', '#ffd84a');
+    this.events.push({ type: 'sparkle', x: p.x, y: p.y, n: 18 });
+    this.events.push({ type: 'sfx', name: 'potionequipped' });
   };
 
   // ---------- the Ashmother ----------
@@ -396,6 +611,19 @@ export function installAct4(Game) {
   // altar.
   P.act4Level = function (isLast, rng) {
     this.danger = [];
+    this.boons = [];
+    this.champion = null;
+    const li = this.levelIndex || 0;
+    if (!isLast) {
+      if (li >= 1) this.champion = this.makeChampion(rng);
+      if (li >= 2) this.markMimics(rng);
+      if (li === 5) {
+        // (placed by distance from the way in: you aren't on the map yet)
+        const at = this.freeCellFar(rng, 22);
+        const sh = at ? this.spawnMob('Shadow', at[0], at[1], rng, 'exact') : null;
+        if (sh) this.shapeShadow(sh);
+      }
+    }
     const r = this.map.roost;
     if (!isLast || !r) return;
     const kinds = ['AltarFlame', 'AltarFlame', 'AltarAsh', 'AltarAsh'];
@@ -450,7 +678,7 @@ export function installAct4(Game) {
     this.bossScriptFlag = true;
     this.music(null);
     this.panTo(m, 0.3, 3);
-    this.float(m, 'RAAARGH!', '#ff8040');
+    this.float(m, TAUNTS.wake, '#ffe9b0');
     this.events.push({ type: 'sfx', name: 'fortressgate' });
     for (const o of this.mobs) if (o.alive && o.faction === 'monster') this.huntTo(o, p.x, p.y, p, false);
     this.music('BossTheme', 2);
@@ -577,12 +805,15 @@ export function installAct4(Game) {
     st.breath = null;
     this.clearDanger('breath');
     st.air = { turns: 4, embers: null, landing: null };
-    this.float(m, 'She takes flight!', '#ff8040');
+    this.float(m, st.flown >= 2 ? TAUNTS.fly2 : TAUNTS.fly1, '#ffe9b0');
+    this.msg('She takes flight!');
     this.events.push({ type: 'flyOut', a: m, at: [m.x, m.y], face: m.faceDir });
     this.events.push({ type: 'sfx', name: 'fortressgate' });
     m.x = m.y = -100;
     // the second time, the roost starts to burn
     if (st.flown >= 2 && !st.lava) st.lava = { ring: 0, timer: 2, marked: null };
+    // her zealots pour in from the way in while she's up, three of them
+    this.ashCallZealots(m, 3);
   };
   P.ashAirTurn = function (m) {
     const a = m.ash.air, p = this.player, map = this.map;
@@ -625,6 +856,22 @@ export function installAct4(Game) {
     for (let j = best[1] - 1; j <= best[1] + 1; j++) for (let i = best[0] - 1; i <= best[0] + 1; i++) sq.push([i, j]);
     this.markDanger('land', sq);
     this.msg('Her shadow falls across the roost!');
+  };
+  P.ashCallZealots = function (m, n) {
+    const r = this.map.roost, map = this.map;
+    if (!r) return;
+    const cx = r.center[0];
+    let got = 0;
+    for (let y = map.h - 2; y > map.h / 2 && got < n; y--)
+      for (let x = cx - 3; x <= cx + 3 && got < n; x++) {
+        if (!map.standable(x, y) || this.actorAt(x, y)) continue;
+        const z = this.spawnMob('Zealot', x, y, this.lrng || R, 'exact');
+        if (!z) continue;
+        z.barked = true;
+        this.huntTo(z, this.player.x, this.player.y, this.player, false);
+        got++;
+      }
+    if (got) this.msg(`"${TAUNTS.zealots}" Zealots rush in from below.`);
   };
   P.ashLand = function (m) {
     const st = m.ash, [lx, ly] = st.air.landing;

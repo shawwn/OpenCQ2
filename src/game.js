@@ -437,6 +437,7 @@ export class Game {
     else this.events.push({ type: 'newLevel', title: this.db.str(row.Intro, ''), intro: row.Intro });
     this.freshRun = false;
     this.msg(this.levelTitle());
+    if (this.isAct4()) this.act4Arrive();
     this.saveCheckpoint();
   }
 
@@ -1333,6 +1334,8 @@ export class Game {
 
   afterPlayerStep() {
     const p = this.player;
+    // Act 4 (beta): an altar's blessing, once its priest has fallen
+    if (this.boons && this.boons.length) this.takeBoon();
     if (p.has('invisible') && p.buff('windrunning') <= 0) {
       /* moving keeps shadow walk */
     }
@@ -1462,6 +1465,8 @@ export class Game {
   }
 
   bustChest(l) {
+    // Act 4 (beta): some chests bite back
+    if (l.mimic) return this.springMimic(l);
     // as CqChest: a grey sparkle where it breaks
     if (this.visible(l.x, l.y)) this.events.push({ type: 'sparkle', x: l.x, y: l.y, n: 10 });
     this.removeLoot(l);
@@ -2198,8 +2203,15 @@ export class Game {
     }
     if (def.has('sleep') || def.has('paralysis')) forced = true;
     if (att.has('preventBlock') || def.has('preventBlock')) forced = true;
-    // Act 4 (beta)'s Dragon Knights turn aside blows from in front
-    if (!forced && !sneak && def.trait === 'shield' && this.shieldBlocks(att, def)) return false;
+    // Act 4 (beta)'s Dragon Knights turn aside blows from in front, and
+    // can't turn in time for one from the side or behind: that one lands hard
+    if (!forced && !sneak && def.trait === 'shield') {
+      if (this.flanks(att, def)) {
+        forced = true;
+        opts = { ...opts, forceCrit: true };
+        this.float(def, 'Flanked!', '#ffe140', true);
+      } else if (this.shieldBlocks(att, def)) return false;
+    }
     let missed = true;
     let dmg = 0;
     let landed = false;
@@ -2485,7 +2497,7 @@ export class Game {
   kill(src, a) {
     a.alive = false;
     this.events.push({ type: 'death', a, loot: !!a.dropsLoot && a.kind === 'mob' });
-    if (a.trait) this.traitDeath(src, a);
+    if (a.trait || a.champion) this.traitDeath(src, a);
     if (a.kind === 'mob' && a.faction === 'monster') this.dragonTrigger(a, 'kill');
     if (a.buff && a.buff('shatterRosary') > 0) this.shatterDarkRosary(a);
     if (src && src.isPlayer && a !== src) this.onPlayerKill(a);
@@ -2667,6 +2679,8 @@ export class Game {
       m.everSeenPlayer = true;
       if (this.isTower && m.dropItem && !this.inCutscene) this.panTo(m, 0, 3.4);
     }
+    // Act 4 (beta)'s cult shouts as it comes for you
+    if (m.row && 'Trait' in m.row) this.barkNotice(m);
   }
 
   // Sends a monster after a position for as long as it takes.

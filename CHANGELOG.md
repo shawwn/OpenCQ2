@@ -4,6 +4,14 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 12 December 2026
 
+- **Act 4 (beta) is more fun.**
+  - **Flank the Dragon Knights.** A blow to a knight's side or back now always lands, as a critical hit ("Flanked!"). Step around them instead of trading blows with the shield.
+  - **Champions.** Every level from the second to the sixth has a named champion of the cult, glowing gold: Varn the Unburnt, Sister Veyla, the Molten King and more. They're much tougher, they announce themselves, and they drop a good item and a pile of gold.
+  - **Mimics.** From the temple on, a chest or two may bite. Watch for chests that hop. Beat one for two rolls of loot.
+  - **Your Shadow** waits in the Ashen Court: a copy of you, with your look, your strength and your speed, and something worth taking when it fades.
+  - **The cult talks.** Cultists shout as they come for you, Martyrs have last words, Cutpurses gloat, and the Ashmother speaks at each turn of the fight.
+  - **The roost fights back for you.** A fallen altar priest leaves its altar burning gold: step on it for a heal and a blessing (+3 attack and defense). Each time she takes flight, three Zealots rush in from below, and their bursts scorch her too, so blow them up beside her.
+  - A Zealot burst that kills another monster says so ("Chain!"), and smashed dragon eggs sometimes spill a health orb.
 - **New: Act 4 (beta), the Ashen Cult.** A whole new act after Act 3, made for OpenCQ2 out of monster art the original game ships but never uses. Xiatol had a mate, and her cult is singing her awake. Seven levels: the Ashlands, Smouldering Pass, the Temple of Scales and its inner halls, the Hatchery, the Ashen Court, and her roost. It opens once you've cleared Act 3 (or with Unlock everything), and has its own high score tab. It's a beta, so the numbers will change as it gets played.
   - **Dragon Knights** carry shields that block half the blows from the side they face (the way they last moved or struck, shown by a steel bar on that edge). Hit them from the side or behind, or use spells.
   - **Ash Zealots** burst into flame when they die, burning everyone next to them, monsters included.

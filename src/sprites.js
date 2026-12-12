@@ -255,7 +255,11 @@ export class Atlas {
   }
 
   drawNamed(ctx, sheetKey, name, dx, dy, dsize, opts = {}) {
-    if (sheetKey === 'monsters' && SHEETS.custom.index.has(name)) sheetKey = 'custom';
+    if (sheetKey === 'monsters' && !SHEETS.monsters.index.has(name)) {
+      // (ours: Act 4 (beta)'s egg, drawn in code, and its mimics, which are chests)
+      if (SHEETS.custom.index.has(name)) sheetKey = 'custom';
+      else if (SHEETS.items.index.has(name)) sheetKey = 'items';
+    }
     const sh = SHEETS[sheetKey];
     const frame = sh.index ? sh.index.get(name) : undefined;
     this.drawFrame(ctx, sheetKey, frame == null ? -1 : frame, dx, dy, dsize, { glyph: (name || '?')[0].toUpperCase(), ...opts });

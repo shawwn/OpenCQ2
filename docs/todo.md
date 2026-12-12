@@ -16,6 +16,7 @@ Where the original's mobile and desktop builds differ (Configuration.shouldUseMo
 - The levels reuse the original's generators and tilesets (Wasteland, Mountain, MonasteryExt and Int, Cave3 on CaveLava, Palace1); the last level, the Ashmother's roost, is our own script.
 - The boss, the Ashmother, is ours: Xiatol's sprite recoloured, his 3x3 movement and swipes, plus a ward from four altar priests, a telegraphed line of breath that pillars block, two flights with falling embers, and a rising lava rim.
 - It stays out of the play stats the original's achievements test (clears, deaths, streaks); kills and morale still count. Numbers are a first pass and will change.
+- Also ours in it: flanking (a blow to a shield-bearer's side or back always lands as a critical), one named champion per level from 2 to 6 (2.5x health, +2 attack and defense, a better drop), mimic chests from level 3 (hop now and then; drop two loot rolls), Your Shadow in the Ashen Court (the player's look and most of their numbers; drops an item), barks, the Ashmother's lines, altar blessings, and Zealots during her flights whose bursts hurt her.
 
 ## Text and screens that are ours
 - Two saved runs side by side, the acts' and the Tower's, each with its own Continue and Delete on the title screen (the original keeps one run).
