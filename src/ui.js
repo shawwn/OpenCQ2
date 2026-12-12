@@ -11,6 +11,9 @@ import { scoreOf } from './effects.js';
 import { Meta } from './meta.js';
 import { STAT_FORMAT } from './statformat.js';
 
+// Where the game lives, for links in shared scores
+const GAME_URL = 'https://shawwn.github.io/OpenCQ2/';
+
 // continues cost no morale for now (the original charges 2000/3500/5000)
 const FREE_CONTINUES = true;
 
@@ -574,13 +577,18 @@ export class UI {
     this.startRun({ ...g.startSel, perks: [...g.startSel.perks] });
   }
 
-  // Share: the run's score through the phone's share sheet, or the clipboard
+  // Share: the run's score, with a link to the game, through the phone's
+  // share sheet, or the clipboard. Takes a high score record or its date
+  // (what recordHighScore hands back).
   shareScore(rec) {
+    if (rec && typeof rec !== 'object') rec = getJson('highscores', []).find((r) => r.date === rec);
+    if (!rec) return;
     const total = scoreOf(rec).total;
     const where = rec.tower ? `on floor ${rec.area} of the Tower` : rec.finished ? `clearing Act ${rec.chapter}` : `in Act ${rec.chapter}, level ${rec.area}`;
     const text = `I scored ${total} in Cardinal Quest II as a level ${rec.level} ${this.db.str(rec.classId, rec.classId)}, ${where}.`;
-    if (navigator.share) navigator.share({ title: 'Cardinal Quest II', text }).catch(() => {});
-    else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => this.toast('Copied to the clipboard.'));
+    const url = GAME_URL;
+    if (navigator.share) navigator.share({ title: 'Cardinal Quest II', text, url }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(`${text} ${url}`).then(() => this.toast('Copied to the clipboard.'));
   }
 
   // Morale this run has earned (HighScoreState's tally): kills, gold,
