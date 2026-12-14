@@ -3,6 +3,12 @@ import { TileCache, charMask } from './tilecache.js';
 import { PROPSETS } from './levelgen/props.js';
 import { playerFrame, weaponKindFor, standIn } from './sprites.js';
 
+// CqDragon.updateAnimation: the dragon's frame for the way it faces
+function dragonFrame(a) {
+  const [fx, fy] = a.faceDir || [0, 1];
+  return Math.abs(fy) > Math.abs(fx) ? (fy < 0 ? 'dragon_u' : 'dragon_d') : fx > 0 ? 'dragon_r' : fx < 0 ? 'dragon_l' : 'dragon_d';
+}
+
 export class Renderer {
   constructor(canvas, atlas) {
     this.canvas = canvas;
@@ -119,6 +125,33 @@ export class Renderer {
     charMask(this.tileCache, d.data, w, h, tileArtX - bx, tileArtY - by, off);
     x.putImageData(d, 0, 0);
     return c;
+  }
+
+  // Where a big sprite's art is within its box, in art pixels: its top row
+  // and its left and right edges. Worked out once for each frame (only from
+  // a mostly opaque drawing, so a fading actor doesn't fix a wrong answer).
+  artBounds(key, paint, box, alpha) {
+    this.boundsCache = this.boundsCache || new Map();
+    if (this.boundsCache.has(key)) return this.boundsCache.get(key);
+    if (alpha < 0.5) return null;
+    const [bx, by, w, h] = box;
+    const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.imageSmoothingEnabled = false;
+    paint(x, bx, by, 16);
+    const d = x.getImageData(0, 0, w, h).data;
+    let top = h, left = w, right = -1;
+    for (let yy = 0; yy < h; yy++)
+      for (let xx = 0; xx < w; xx++)
+        if (d[(yy * w + xx) * 4 + 3] > 24) {
+          if (yy < top) top = yy;
+          if (xx < left) left = xx;
+          if (xx > right) right = xx;
+        }
+    if (right < 0) return null;
+    const b = { top, left, right: right + 1 };
+    this.boundsCache.set(key, b);
+    return b;
   }
 
   // Multiplies the map by a smooth light map (one pixel per tile, stretched
@@ -1234,8 +1267,7 @@ export class Renderer {
         this.atlas.drawFrame(c, 'player', f, X, Y, S, { flip, alpha, glyph: '@', color: '#fff' });
       } else if (a.sprite === 'dragon_boss') {
         // CqDragon.updateAnimation: one sprite for each way it faces
-        const [fx, fy] = a.faceDir || [0, 1];
-        const which = Math.abs(fy) > Math.abs(fx) ? (fy < 0 ? 'dragon_u' : 'dragon_d') : fx > 0 ? 'dragon_r' : fx < 0 ? 'dragon_l' : 'dragon_d';
+        const which = dragonFrame(a);
         // (the Ashmother, Act 4 (beta)'s boss, in her own violet)
         const sheet = a.ashmother && this.atlas.has('dragon_png__ash') ? 'dragon_ash' : 'dragon';
         this.atlas.drawNamed(c, sheet, which, X - S * 1.5, Y - S * 2.5, S * 4, { alpha, glyph: 'D', color: '#f60' });
@@ -1294,6 +1326,12 @@ export class Renderer {
         }
       }
     }
+    // A big sprite's status icon sits above the art itself (ours): the
+    // original put it at the top of the sprite's box, which for the dragons
+    // is well inside them, since their frames have empty space above.
+    const bigKey = box[2] > 16 && !(a.polySprite && a.has('polymorph'))
+      ? (a.sprite === 'dragon_boss' ? (a.ashmother ? 'ash:' : 'dragon:') + dragonFrame(a) : a.sprite + (flip ? ':f' : ''))
+      : null;
     // status icons from the original: dots while unaware (centred above; ours
     // adds a '?' once it half-suspects you),
     // '!' flashing for a moment when it notices you, and charm, fear and
@@ -1322,7 +1360,13 @@ export class Renderer {
       }
       if (icon) {
         const img = icon === 'suspect' ? this.suspectIcon() : this.atlas.images[icon];
-        const ix = centred ? dx : dx + T / 2, iy = dy - T / 2;
+        let ix = centred ? dx : dx + T / 2, iy = dy - T / 2;
+        const bb = bigKey && this.artBounds(bigKey, paint, box, alpha);
+        if (bb) {
+          const l = sx0 + (bb.left * T) / 16, r = sx0 + (bb.right * T) / 16;
+          ix = centred ? (l + r) / 2 - T / 2 : r - T / 2;
+          iy = sy0 + (bb.top * T) / 16 - 0.6 * T;
+        }
         if (img) {
           ctx.save();
           ctx.globalAlpha = ia;
