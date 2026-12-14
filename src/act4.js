@@ -7,6 +7,7 @@
 // Act 2's Xiatol. Inside the game it is chapter 5 (chapter 4 is the Tower);
 // players see it as "Act 4 (beta)".
 import { R } from './rng.js';
+import { weaponKindFor } from './sprites.js';
 
 export const ACT4 = 5;
 export const ACT4_LABEL = 'Act 4 (beta)';
@@ -73,7 +74,7 @@ const TRAIT_TEXT = {
   martyr: 'When it dies, it heals and rallies the cultists who see it fall.',
   channel: 'Channels a ward onto the Ashmother: each altar priest alive cuts the damage she takes by 15%. Its altar blesses whoever stands on it once it falls.',
   mimic: 'A chest with teeth. Whatever it swallowed is yours if you win.',
-  shadow: 'You, as the cult would have you: your strength, your speed, your face. It carries something of yours.',
+  shadow: 'You, as the cult would have you: your health, your strength, your gear and your spells. It carries something of yours.',
 };
 
 // What the cult shouts when it notices you.
@@ -88,7 +89,7 @@ const BARKS = {
   StandardBearer: ['Rally to me!', 'To the banner!'],
   Cutpurse: ['Ooh, shiny.', 'Your purse, please!'],
   Wyrmling: ['Skreee!'],
-  Shadow: ['Hello, me.', 'I fight like you. Only better.'],
+  Shadow: ['Hello, me.', 'I fight like you. Only better.', 'Everything you know, I know.'],
 };
 
 // The cult's champions, by the monster they are: name, and what they say.
@@ -104,6 +105,12 @@ const CHAMPIONS = {
   MagmaSlime: [['The Molten King', '...blorp.']],
   Cutpurse: [['Quick Nell', 'Catch me if you can!']],
 };
+
+// Your spells your Shadow leaves alone: ones that only mean something for
+// you (your dog, your crafting, your map), and ones with nothing to do to
+// you (charms, fear, polymorph, the life swap): they would do nothing to you.
+const SHADOW_CANT = new Set(['RECRUIT', 'ORDER_PET', 'RESURRECT_PET', 'CRAFT', 'COMBINE', 'CONSTRUCT', 'REVEAL_AREA',
+  'CHARM_MONSTER', 'ENSLAVE', 'MANIA', 'FEAR', 'POLYMORPH', 'LIFESWAP']);
 
 // The Ashmother's words.
 const TAUNTS = {
@@ -584,15 +591,21 @@ export function installAct4(Game) {
   P.shapeShadow = function (m) {
     const p = this.player;
     m.sprite = null;
-    m.playerLook = { sprite: p.sprite, female: p.female, skin: p.skin };
+    const held = p.equip && p.equip.WEAPON && !(p.buff('refuse_weapon') > 0) ? weaponKindFor(p.equip.WEAPON.sprite) : '';
+    m.playerLook = { sprite: p.sprite, female: p.female, skin: p.skin, weapon: held };
     m.name = 'Your Shadow';
-    const w = p.equip && p.equip.WEAPON;
-    m.attack = Math.max(8, p.stat('attack') - 1);
-    m.defense = Math.max(8, p.stat('defense') - 1);
-    m.speed = Math.max(6, p.stat('speed') - 1);
-    m.damageMin = Math.max(1, Math.round(0.8 * ((w ? w.dmin : 0) + (p.damageMin || 1))));
-    m.damageMax = Math.max(m.damageMin + 1, Math.round(0.8 * ((w ? w.dmax : 0) + (p.damageMax || 2))));
-    m.maxHp = m.hp = Math.max(12, Math.round(0.8 * p.maxHp));
+    // you, exactly: your numbers, your health, your gear and talents, your spells
+    for (const k of ['attack', 'defense', 'speed', 'stealth', 'intelligence', 'faith', 'spellResist']) m[k] = p[k] || 0;
+    m.damageMin = p.damageMin;
+    m.damageMax = p.damageMax;
+    m.intrinsic = { ...p.intrinsic };
+    m.talentBuffs = { ...(p.talentBuffs || {}) };
+    m.equip = {};
+    for (const [sl, it] of Object.entries(p.equip || {})) if (it) m.equip[sl] = { ...it, buffs: { ...(it.buffs || {}) } };
+    // the same full health as yours, gear and all
+    m.maxHp = Math.max(1, p.totalMaxHp - m.buff('life'));
+    m.hp = m.maxHp;
+    m.spells = p.spells.filter((sp) => sp && !SHADOW_CANT.has(sp.id)).map((sp) => ({ ...sp, points: sp.required, intrinsic: true, locked: false }));
     m.dropsLoot = false;
     return m;
   };

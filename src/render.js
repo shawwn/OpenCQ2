@@ -1008,7 +1008,7 @@ export class Renderer {
     // Act 4 (beta): her breath held, a champion's gold, your Shadow's violet
     if (a.ashmother && a.ash && a.ash.breath) return '#ff8040';
     if (a.champion && a.alive) return '#ffcc33';
-    if (a.trait === 'shadow' && a.alive) return '#9050ff';
+    if ((a.trait === 'shadow' || a.shadowEcho) && a.alive) return '#9050ff';
     if (!a.timers || !a.timers.length) return null;
     let up = 0, down = 0, status = false;
     for (const t of a.timers)
@@ -1226,7 +1226,7 @@ export class Renderer {
       if (a.polySprite && a.has('polymorph')) {
         this.atlas.drawNamed(c, 'monsters', a.polySprite, X, Y, S, { flip, alpha, color: '#f8f' });
       } else if (a.playerLook) {
-        const f = playerFrame(a.playerLook.sprite, a.playerLook.female, a.playerLook.skin, '');
+        const f = playerFrame(a.playerLook.sprite, a.playerLook.female, a.playerLook.skin, a.playerLook.weapon || '');
         this.atlas.drawFrame(c, 'player', f, X, Y, S, { flip, alpha: alpha * 0.7, glyph: '@', color: '#9cf' });
       } else if (a.isPlayer) {
         const w = a.equip && a.equip.WEAPON;

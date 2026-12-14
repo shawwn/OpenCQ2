@@ -2271,8 +2271,8 @@ export class Game {
           bmin = att.polyDamageMin;
           bmax = att.polyDamageMax;
         }
-        if (att.isPlayer) {
-          const u = (att.talentBuffs.unarmedDamage || 0) + (att.intrinsic.unarmedDamage || 0);
+        if (att.isPlayer || att.trait === 'shadow') {
+          const u = ((att.talentBuffs && att.talentBuffs.unarmedDamage) || 0) + (att.intrinsic.unarmedDamage || 0);
           if (u > 3) {
             bmin = Math.round((bmin + 3) * Math.pow(1.25, u - 3));
             bmax = Math.round((bmax + 3 + 0.3) * Math.pow(1.25, u - 3));
@@ -3582,6 +3582,8 @@ export class Game {
 
   tryCastSpell(m, target, s) {
     if (s.id === 'HEAL' && m.hp > 0.5 * m.maxHp) return false;
+    // Act 4 (beta): your Shadow doesn't vanish again while it's already unseen
+    if (m.trait === 'shadow' && (s.id === 'SHADOW_WALK' || s.id === 'SHADOW_MASTERY') && m.has('invisible')) return false;
     const scared = m.has('fear') || m.has('paralysis');
     const blind = m.has('blind');
     const t = s.target;

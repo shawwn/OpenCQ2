@@ -1011,8 +1011,13 @@ export function installSpells(Game) {
     m.faction = user.faction;
     m.dropsLoot = false;
     m.neverSeen = false;
-    if (user.isPlayer) {
-      m.playerLook = { sprite: user.sprite, female: user.female, skin: user.skin };
+    // your Shadow's mirrors look like you too, and are no Shadows themselves
+    if (m.trait === 'shadow') {
+      m.trait = null;
+      m.shadowEcho = true;
+    }
+    if (user.isPlayer || user.playerLook) {
+      m.playerLook = user.isPlayer ? { sprite: user.sprite, female: user.female, skin: user.skin } : { ...user.playerLook };
       if (user.equip && user.equip.WEAPON) {
         m.damageMin += user.equip.WEAPON.dmin;
         m.damageMax += user.equip.WEAPON.dmax;

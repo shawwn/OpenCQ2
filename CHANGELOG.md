@@ -2,6 +2,10 @@
 
 What changed in OpenCQ2, newest first. The game shows this under **What's new** on the title screen. Differences from the original that remain, and the original's bugs we fixed on purpose, are listed in docs/todo.md; docs/worklog.md has the fuller story of each day's work.
 
+## 14 December 2026
+
+- **Your Shadow is you, exactly (Act 4 (beta)).** The copy waiting in the Ashen Court now has your full health and starts unhurt, and it has your stats, your gear and talents, your weapon's damage and your spells. It casts them the way monsters cast theirs: Shadow Walk and Shadow Mastery to vanish, Fireball, Berserk, Mirror and the rest. It leaves out only what would do nothing to you (charms, fear, polymorph, the life swap) and what only you can use (your dog, crafting, revealing the map). It holds your weapon now, and its mirror images look like you too. Before, it had about four fifths of your health and damage and no spells.
+
 ## 12 December 2026
 
 - **"You have found the exit!" for every way out.** Some levels have more than one exit (the Monastery in Act 2, and the Temple of Scales in Act 4, always have two, one on each side), and only one of them gave the message. Now any of them does, as in the original.
