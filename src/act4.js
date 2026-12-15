@@ -631,12 +631,10 @@ export function installAct4(Game) {
     const b = (this.boons || []).find((q) => q.x === p.x && q.y === p.y);
     if (!b) return;
     this.boons = this.boons.filter((q) => q !== b);
-    this.heal(p, Math.ceil(0.35 * p.maxHp));
-    // +3 attack and defense for 15 of your turns (a timer runs down 60 /
-    // speed each of your turns, so it's sized to your speed now); a second
-    // altar renews it rather than stacking
-    p.timers = p.timers.filter((t) => t.name !== 'Altar\'s Blessing');
-    this.addTimer(p, { name: 'Altar\'s Blessing', ticks: Math.floor((15 * 60) / p.speedEff()), buffs: { attack: 3, defense: 3 } });
+    // no heal; +3 attack and defense for 12 of your turns (a timer runs
+    // down 60 / speed each of your turns, so it's sized to your speed now),
+    // and each altar's blessing stacks
+    this.addTimer(p, { name: 'Altar\'s Blessing', ticks: Math.floor((12 * 60) / p.speedEff()), buffs: { attack: 3, defense: 3 } });
     this.float(p, 'Altar\'s Blessing!', '#ffd84a');
     this.events.push({ type: 'sparkle', x: p.x, y: p.y, n: 18 });
     this.events.push({ type: 'sfx', name: 'potionequipped' });
