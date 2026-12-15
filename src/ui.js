@@ -1121,6 +1121,24 @@ export class UI {
   }
 
   // the numbers behind a special gear effect, as the game applies it
+  // What a bleeding or poisoning strike does once it takes, in numbers, as
+  // attack() applies it (a timer of 6 x (1 / speed + 5 to 10) ticks for
+  // bleeding, 6 to 12 for poison, run down by 60 / speed each of the
+  // victim's turns) and ongoing() bites: bleeding 0, 1 or 2 a turn (a third
+  // each), poison 1 on half of its turns. Given for a speed 10 monster.
+  strikeNumbers(k) {
+    const rule = { bleedStrike: [5, 5, 1, 'Bleeding: 0, 1 or 2 damage on each of the victim\'s turns', 'bleed'], poisonStrike: [6, 6, 0.5, 'Poison: 1 damage on about half of the victim\'s turns', 'poisoning'] }[k];
+    if (!rule) return '';
+    const [lo, span, perTurn, what, noun] = rule;
+    const e = effectiveSpeed(10);
+    const turns = (r) => Math.max(0, Math.ceil(Math.floor(6 * (1 / e + lo + span * r)) / (60 / e) - 1e-9) - 1);
+    let sum = 0;
+    const N = 400;
+    for (let i = 0; i < N; i++) sum += turns((i + 0.5) / N);
+    const total = Math.round((perTurn * sum) / N);
+    return `${what}, for ${turns(0)} to ${turns(0.999)} turns: about ${total} in all to a speed 10 monster. A new ${noun} replaces the old.`;
+  }
+
   gearFlagNumbers(k) {
     switch (k) {
       case 'darkRosary': return 'Drains 1 health on 17% of your turns; at 1 health it shatters instead';
@@ -1228,9 +1246,12 @@ export class UI {
       if (done.has(k)) continue;
       const b0 = before.other[k] || 0, b1 = after.other[k] || 0;
       if (b0 === b1) continue;
-      const desc = isFlagStat(k) ? '' : this.db.descriptions.get(k) || '';
+      // (some descriptions open with the stat's name in capitals, which
+      // the line already gives: "BLEEDSTRIKE: Chance to ...")
+      const desc = isFlagStat(k) ? '' : (this.db.descriptions.get(k) || '').replace(/^[A-Z_ ]+:\s*/, '');
       const name = isFlagStat(k) ? (this.db.descriptions.get(k) || this.statName(k)) : `${this.statName(k)} ${b0}${isPercentStat(k) ? '%' : ''} → ${b1}${isPercentStat(k) ? '%' : ''}`;
-      out.push([(isFlagStat(k) ? (b1 > b0 ? 'Gain: ' : 'Lose: ') : '') + name + (desc ? `: ${desc}` : ''), b1 > b0]);
+      const sn = b1 > 0 ? this.strikeNumbers(k) : '';
+      out.push([(isFlagStat(k) ? (b1 > b0 ? 'Gain: ' : 'Lose: ') : '') + name + (desc ? `: ${desc}` : '') + (sn ? ' ' + sn : ''), b1 > b0]);
     }
     // light and heavy weapons
     for (const [k, gain, lose] of [['sneakWeapon', 'Light weapon: sneak attacks deal 2.5× damage instead of 1.5×', 'No longer a light weapon: sneak attacks deal 1.5× damage'], ['heavyWeapon', 'Heavy weapon: critical hits deal 2× damage instead of 1.5×', 'No longer a heavy weapon: critical hits deal 1.5× damage']]) {
@@ -1266,7 +1287,11 @@ export class UI {
           const n = this.gearFlagNumbers(k);
           if (n) lines.push(h('span', { class: 'effect' }, n));
         }
-        else lines.push(`${v > 0 ? '+' : ''}${v}${isPercentStat(k) ? '%' : ''} ${this.statName(k)}`);
+        else {
+          lines.push(`${v > 0 ? '+' : ''}${v}${isPercentStat(k) ? '%' : ''} ${this.statName(k)}`);
+          const sn = v > 0 && this.strikeNumbers(k);
+          if (sn) lines.push(h('span', { class: 'effect' }, sn));
+        }
         // inspecting: what the stat does (descriptions.txt)
         const sd = explain && k !== 'sneakWeapon' && k !== 'heavyWeapon' && !isFlagStat(k) && this.db.descriptions.get(k);
         if (sd) lines.push(h('small', { class: 'statdesc' }, sd));
