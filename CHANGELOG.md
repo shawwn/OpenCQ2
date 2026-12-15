@@ -4,7 +4,8 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 14 December 2026
 
-- **Dragon Knights are harder to cut down (Act 4 (beta)).** Their shields now block three blows in four from the front (it was half). And a knight now turns its shield to you the moment it notices you: before, it kept facing whichever way it had been facing through its startled pause, so your first blow often caught it from the side as a "Flanked!" critical, which is a lot of why so many went down in one hit. Sneak attacks on a knight that hasn't seen you, flanks, and spells still get past the shield.
+- **Shields stop sneak attacks too.** A Dragon Knight that hasn't noticed you still has its shield up on the side it faces: a sneak attack from the front is turned aside three times in four ("Blocked!"), and it gives you away. Creep up on its side or back instead, where a sneak attack always lands.
+- **Dragon Knights are harder to cut down (Act 4 (beta)).** Their shields now block three blows in four from the front (it was half). And a knight now turns its shield to you the moment it notices you: before, it kept facing whichever way it had been facing through its startled pause, so your first blow often caught it from the side as a "Flanked!" critical, which is a lot of why so many went down in one hit. Flanks and spells still get past the shield.
 - **"Blocked!" when a shield stops your blow.** A Dragon Knight or Scale Captain whose shield turns your attack aside now shows "Blocked!" over it (it said "Shield!").
 - **Your Shadow's card speaks as yours.** Its skills are your own, so its card now gives their descriptions as your skill cards do ("Renders you invisible for a few seconds"), where other monsters' cards describe what the monster does.
 - **The damage on your card and your Shadow's includes your weapon.** Looking at yourself or your Shadow showed your bare-handed damage; it now shows the damage you deal, weapon and bonuses included.

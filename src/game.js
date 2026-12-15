@@ -2209,14 +2209,19 @@ export class Game {
     }
     if (def.has('sleep') || def.has('paralysis')) forced = true;
     if (att.has('preventBlock') || def.has('preventBlock')) forced = true;
-    // Act 4 (beta)'s Dragon Knights turn aside blows from in front, and
-    // can't turn in time for one from the side or behind: that one lands hard
-    if (!forced && !sneak && def.trait === 'shield') {
-      if (this.flanks(att, def)) {
+    // Act 4 (beta)'s Dragon Knights turn aside blows from in front, even a
+    // sneak attack, and can't turn in time for one from the side or behind
+    // once they're fighting: that one lands hard
+    if (!forced && def.trait === 'shield') {
+      if (!sneak && this.flanks(att, def)) {
         forced = true;
         opts = { ...opts, forceCrit: true };
         this.float(def, 'Flanked!', '#ffe140', true);
-      } else if (this.shieldBlocks(att, def)) return false;
+      } else if (this.shieldBlocks(att, def)) {
+        // a sneak attack turned aside gives you away
+        if (def.aware <= 0 && this.factionOf(att) === 'player') this.alert(def, att);
+        return false;
+      }
     }
     let missed = true;
     let dmg = 0;

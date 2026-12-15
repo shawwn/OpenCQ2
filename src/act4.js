@@ -66,7 +66,7 @@ const DESCRIPTIONS = {
 
 // What each new monster does differently, for the inspect card.
 const TRAIT_TEXT = {
-  shield: 'Shield: blocks three blows in four from the side it faces (toward you once it has noticed you, then the way it last moved or struck). A blow to its side or back always lands, and lands hard.',
+  shield: 'Shield: blocks three blows in four from the side it faces (toward you once it has noticed you, then the way it last moved or struck), sneak attacks included. Once it is fighting, a blow to its side or back always lands, and lands hard.',
   explode: 'When it dies it catches fire, and a turn later it bursts, burning everyone still next to it, friend or foe. Even the Ashmother.',
   banner: 'Rallies every monster that can see it: +2 attack and +2 defense. Keeps away from you.',
   thief: 'Steals gold when it hits you, then runs. Catch it to get the gold back with interest.',
@@ -330,7 +330,8 @@ export function installAct4(Game) {
   // caught unaware, it can't.
   P.shieldBlocks = function (att, def) {
     if (def.trait !== 'shield' || !def.alive || !def.faceDir) return false;
-    if (def.aware <= 0 || ['sleep', 'paralysis', 'blind', 'daze', 'fear', 'charm'].some((k) => def.has(k))) return false;
+    // (unaware or not: the shield is up on the side it faces)
+    if (['sleep', 'paralysis', 'blind', 'daze', 'fear', 'charm'].some((k) => def.has(k))) return false;
     const dx = att.x - def.x, dy = att.y - def.y;
     const [fx, fy] = def.faceDir;
     const along = dx * fx + dy * fy, across = Math.abs(dx * fy - dy * fx);
