@@ -19,6 +19,9 @@ Where the original's mobile and desktop builds differ (Configuration.shouldUseMo
 - It stays out of the play stats the original's achievements test (clears, deaths, streaks); kills and morale still count. Numbers are a first pass and will change.
 - Also ours in it: shields that block three blows in four from the front, sneak attacks included (a shield-bearer turns to you when it notices you), flanking (a blow to a shield-bearer's side or back always lands as a critical), one named champion per level from 2 to 6 (2.5x health, +2 attack and defense, a better drop), mimic chests from level 3 (hop a quarter tile every 2.4 seconds; opened, they spring up and you get the first move; drop two loot rolls), Your Shadow in the Ashen Court (an exact copy of the player: health, stats, gear, talents and the spells that can work against the player; drops an item), barks, the Ashmother's lines, altar blessings, and Zealots during her flights whose bursts hurt her.
 
+## Rules that are ours
+- Recruit: the price is half the original's getRecruitmentCost (rounded up to 5 gold), and a new recruit joins at full health (the original keeps its wounds). The formula is otherwise the original's, including the discount for being hurt and afflicted.
+
 ## Text and screens that are ours
 - Two saved runs side by side, the acts' and the Tower's, each with its own Continue and Delete on the title screen (the original keeps one run).
 - A skill's or item's name floats over whoever uses it (the original names nothing as it's cast, only items you pick up). The monsters' skills that the game's text never names (FLIGHT_SHORT and FLIGHT_LONG, the leaps of raptors, dragonlings and the dragon; FIREBREATH, BOSS_THROW, C1BOSS_MINIONS, C2SPIDER_MINIONS, POLYSELF, SUMMON_ELEMENTAL) float nothing.

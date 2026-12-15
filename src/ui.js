@@ -3083,7 +3083,7 @@ export class UI {
           const cost = a.has('charm') ? 0 : g.recruitmentCost(a);
           let line;
           if (a.has('charm')) line = 'Recruit: it already fights for you.';
-          else if (cost > 0) line = `Recruit: ${cost} gold now (you have ${p.gold}${cost > p.gold ? ', not enough' : ''}). Cheaper while it's hurt, afraid, blind, dazed, paralysed, poisoned, burning or bleeding.`;
+          else if (cost > 0) line = `Recruit: ${cost} gold now (you have ${p.gold}${cost > p.gold ? ', not enough' : ''}). Cheaper while it's hurt, afraid, blind, dazed, paralysed, poisoned, burning or bleeding; it joins you at full health.`;
           else if (a.has('sleep')) line = 'Recruit: not while it sleeps.';
           else line = 'Recruit: it can\'t be recruited (not clever or loyal enough).';
           put(box, h('p', { class: 'small', style: 'color:#c2ac30' }, line));
@@ -3252,7 +3252,8 @@ export class UI {
     }
     if (this.renderer.title || this.renderer.bossName || this.root.querySelector('.levelend')) this.avoidNotices();
     else this.renderer.noticeBottom = 0;
-    this.renderer.draw(this.game, dt, { snap: this.snapCam, targets: this.mode && this.mode.type !== 'inspect' ? this.validTargets() : null, range: this.rangeTiles(), pathGoal: this.autoPath ? this.autoPath.goal : null });
+    const aim = this.mode && this.mode.type === 'cast' && this.game.player.spells[this.mode.slot];
+    this.renderer.draw(this.game, dt, { snap: this.snapCam, targets: this.mode && this.mode.type !== 'inspect' ? this.validTargets() : null, range: this.rangeTiles(), pathGoal: this.autoPath ? this.autoPath.goal : null, recruit: !!(aim && aim.id === 'RECRUIT') });
     this.snapCam = false;
     requestAnimationFrame((tt) => this.frame(tt));
   }

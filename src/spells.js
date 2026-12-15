@@ -657,6 +657,8 @@ export function installSpells(Game) {
           if (cost > 0 && cost <= p.gold) {
             this.addTimer(target, { name: S.name, ticks: FOREVER, buffs: { charm: 1, permanentAlly: 1 }, isItem: !S.isSpell });
             this.float(target, this.db.str('POPUP_RECRUITED', 'Recruited'), '#ff8040');
+            // ours: a new recruit joins at full health
+            target.hp = target.maxHp;
             p.gold -= cost;
             this.float(p, this.goldText(-cost), '#c2881d');
             this.forceDropItem(target, true);
@@ -1058,6 +1060,8 @@ export function installSpells(Game) {
     if (t.buff('poison') > 0 || t.buff('fire') > 0 || t.buff('bleed') > 0) mood *= 0.7;
     let cost = 5 * Math.pow(offense * defense * magic * loyal * mood, 0.51);
     cost = 5 * Math.ceil(cost / 5);
+    // ours: half the original's price, still in fives
+    cost = 5 * Math.ceil(cost / 2 / 5);
     return Math.round(cost);
   };
 

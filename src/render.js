@@ -678,6 +678,28 @@ export class Renderer {
       }
       ctx.restore();
     }
+    // CqActor.showRecruitmentCost: while you aim Recruit, every monster in
+    // sight shows its price under it (yellow if you can pay, red if not), or
+    // a red x if it can't be hired
+    if (opts.recruit && p) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.font = `bold ${Math.max(10, Math.round(0.4 * T))}px system-ui, sans-serif`;
+      ctx.lineWidth = Math.max(2, T / 12);
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      for (const a of game.mobs) {
+        if (!a.alive || !inSight(a) || (a.has('invisible') && !game.hasSpy('', 'seeInvisible'))) continue;
+        const cost = game.recruitmentCost(a);
+        const text = cost > 0 ? `${cost}g` : 'x';
+        ctx.fillStyle = cost > 0 && cost <= p.gold ? '#f9dd43' : '#e34e4e';
+        const d = this.disp.get(a) || { x: a.x, y: a.y };
+        const X = ox + (d.x + 0.5) * T, Y = oy + (d.y + 0.45) * T;
+        ctx.strokeText(text, X, Y);
+        ctx.fillText(text, X, Y);
+      }
+      ctx.restore();
+    }
     this.drawFx(ctx, ox, oy, T, dt);
     // pickups: rise 48 px at 2x zoom and fade over a second, easing out
     this.pickups = this.pickups.filter((q) => (q.t += dt) < 1);
