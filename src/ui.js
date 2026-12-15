@@ -2221,9 +2221,11 @@ export class UI {
         const now = this.statValue(k, true);
         const before = now - (t.bush ? v : scale(k) * v);
         const show = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-        lines.push(h('div', { class: 'readout' }, h('span', { class: 'dull' }, `${k === 'life' ? 'Max HP' : name.charAt(0).toUpperCase() + name.slice(1)}: `), h('span', { class: 'val' }, `${show(before)} → ${show(now)}`)));
+        // the values in green for a boost, red for a curse
+        const vs = `color:${v > 0 ? '#4ee35c' : '#e34e4e'}`;
+        lines.push(h('div', { class: 'readout' }, h('span', { class: 'dull' }, `${k === 'life' ? 'Max HP' : name.charAt(0).toUpperCase() + name.slice(1)}: `), h('span', { class: 'val', style: vs }, `${show(before)} → ${show(now)}`)));
         const r0 = this.statReadout(k, before), r1 = this.statReadout(k, now);
-        if (r0 && r1) r0.forEach(([label, a], i) => lines.push(h('div', { class: 'readout' }, h('span', { class: 'dull' }, label + ': '), h('span', { class: 'val' }, `${a} → ${r1[i][1]}`))));
+        if (r0 && r1) r0.forEach(([label, a], i) => lines.push(h('div', { class: 'readout' }, h('span', { class: 'dull' }, label + ': '), h('span', { class: 'val', style: vs }, `${a} → ${r1[i][1]}`))));
       } else if (['poison', 'fire', 'bleed', 'vampiric'].includes(k) && v < 0) {
         // damage over time, as ongoing() deals it to you
         const n = -v * scale(k);
