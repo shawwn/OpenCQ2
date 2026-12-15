@@ -2170,15 +2170,14 @@ export class UI {
       const used = Math.max(0, Math.min(1, 1 - frac));
       // ours: a ring round the icon for the time left, bright on any icon
       // (the original's dark wedge alone is lost on a dark one): green, then
-      // yellow under half, red under a quarter, and blinking in its last
-      // two turns; a lasting effect has a full pale ring
+      // yellow under half, red under a quarter; a lasting effect has a full
+      // pale ring
       const lasting = !t || t.permanent || !(t.ticks < 1e8);
-      const turnsLeft = lasting ? Infinity : t.ticks / (60 / p.speedEff());
       const col = lasting ? 'rgba(230,230,240,0.55)' : frac > 0.5 ? '#4ee35c' : frac > 0.25 ? '#f0c848' : '#ff4e4e';
       const deg = lasting ? 360 : Math.max(0, Math.min(1, frac)) * 360;
       const ring = `background:conic-gradient(${col} 0 ${deg}deg, rgba(255,255,255,0.14) ${deg}deg 360deg)`;
       rows.push(h('div', { class: 'bf', onclick: insp ? () => this.inspectEffect(t || { name, buffs, bush: true, icon: sprite, isItem: sheet === 'items' }) : null },
-        h('div', { class: 'bficon' + (turnsLeft <= 2 ? ' ending' : ''), style: ring }, h('b', {}, sprite ? h('img', { src: this.atlas.iconUrl(sheet, sprite, 32) }) : null,
+        h('div', { class: 'bficon', style: ring }, h('b', {}, sprite ? h('img', { src: this.atlas.iconUrl(sheet, sprite, 32) }) : null,
           used > 0.005 ? h('i', { style: `background:conic-gradient(from ${360 * (1 - used)}deg, rgba(0,0,0,0.5) 0 ${360 * used}deg, transparent ${360 * used}deg 360deg)` }) : null)),
         h('div', { class: 'bftext' }, h('div', { class: 'bfname' }, name), ...Object.entries(buffs).map(([k, v]) => line(k, v)).filter(Boolean))));
     };
