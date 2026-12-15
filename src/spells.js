@@ -1043,7 +1043,8 @@ export function installSpells(Game) {
     if (t.has('sleep') || t.faction === 'player') return 0;
     const iF = Math.pow(1.15, intel - 10), fF = Math.pow(1.15, t.stat('faith') - 10);
     const offense = t.speedEff() * Math.pow(1.15, t.stat('attack') - 10) * 0.5 * (t.damageMin + t.damageMax);
-    let defense = (t.hp + t.maxHp + t.buff('life')) * Math.pow(1.15, t.stat('defense') - 10) * (1 + 0.2 * t.spellResist);
+    // (ours: as if unhurt; being hurt counts below, all at once at half health)
+    let defense = (t.maxHp + t.maxHp + t.buff('life')) * Math.pow(1.15, t.stat('defense') - 10) * (1 + 0.2 * t.spellResist);
     let magic = 2;
     for (const s of t.spells) {
       if (s.holy) magic += fF;
@@ -1060,8 +1061,11 @@ export function installSpells(Game) {
     if (t.buff('poison') > 0 || t.buff('fire') > 0 || t.buff('bleed') > 0) mood *= 0.7;
     let cost = 5 * Math.pow(offense * defense * magic * loyal * mood, 0.51);
     cost = 5 * Math.ceil(cost / 5);
-    // ours: half the original's price, still in fives
-    cost = 5 * Math.ceil(cost / 2 / 5);
+    // ours: half the original's price, and half that again once it's down
+    // to half its health or less; still in fives
+    const life = t.buff('life');
+    const hurt = t.hp + life <= 0.5 * (t.maxHp + life);
+    cost = 5 * Math.ceil((cost * (hurt ? 0.25 : 0.5)) / 5);
     return Math.round(cost);
   };
 

@@ -3083,7 +3083,7 @@ export class UI {
           const cost = a.has('charm') ? 0 : g.recruitmentCost(a);
           let line;
           if (a.has('charm')) line = 'Recruit: it already fights for you.';
-          else if (cost > 0) line = `Recruit: ${cost} gold now (you have ${p.gold}${cost > p.gold ? ', not enough' : ''}). Cheaper while it's hurt, afraid, blind, dazed, paralysed, poisoned, burning or bleeding; it joins you at full health.`;
+          else if (cost > 0) line = `Recruit: ${cost} gold now (you have ${p.gold}${cost > p.gold ? ', not enough' : ''}). Half price at half health or less, and cheaper while it's afraid, blind, dazed, paralysed, poisoned, burning or bleeding; it joins you at full health.`;
           else if (a.has('sleep')) line = 'Recruit: not while it sleeps.';
           else line = 'Recruit: it can\'t be recruited (not clever or loyal enough).';
           put(box, h('p', { class: 'small', style: 'color:#c2ac30' }, line));
