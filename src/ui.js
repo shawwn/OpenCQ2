@@ -436,6 +436,22 @@ export class UI {
         this.audio && this.audio.sfx('levelup');
         render();
       };
+      // ours: a random hero, from what you can play now: an act (not the
+      // Tower), a class, and its trait and starting kit; the look and the
+      // difficulty stay yours
+      const randomHero = () => {
+        const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
+        const acts = [...chapters, ACT4].filter(actOpen);
+        if (acts.length) sel.chapter = pick(acts);
+        const classes = db.classes.filter((c) => clsOpen(c.ID));
+        if (!classes.length) return render();
+        sel.classId = pick(classes).ID;
+        for (const slot of [0, 1]) {
+          const opts = db.perks.filter((r) => r.ClassID === sel.classId && String(r.Slot) === String(slot) && r.MoraleStatus !== 2 && perkOpen(r));
+          if (opts.length) sel.perkSel[sel.classId + ':' + slot] = pick(opts).ID;
+        }
+        render();
+      };
       const lockNote = (text, open) => h('p', { class: 'small locknote' }, open ? '🔓 Open by Unlock everything. On your own, ' + text : '🔒 ' + text[0].toUpperCase() + text.slice(1));
       const chosenPerks = [0, 1].map((slot) => {
         const opts = db.perks.filter((r) => r.ClassID === sel.classId && String(r.Slot) === String(slot) && r.MoraleStatus !== 2);
@@ -456,6 +472,7 @@ export class UI {
           h('button', { class: 'chip' + (sel.chapter === 4 ? ' on' : '') + (actOpen(4) ? '' : ' locked'), onclick: () => { sel.chapter = 4; render(); } }, mark(actOpen(4), actOwn(4)) + db.str('TOWER', 'The Tower'))),
         !actOwn(sel.chapter) ? lockNote(sel.chapter === 4 ? `it unlocks at 15 achievements (you have ${meta.countAchievements()}).` : sel.chapter === ACT4 ? 'clear Act 3 to unlock it.' : `complete Act ${sel.chapter - 1} to unlock it.`, actOpen(sel.chapter)) : null,
         sel.chapter === ACT4 ? h('p', { class: 'small' }, 'New for OpenCQ2: the Ashen Cult, with new monsters and a new boss, built from monster art the original never used. Still being balanced.') : null,
+        h('div', { class: 'row' }, h('button', { class: 'chip random', onclick: randomHero }, '🎲 Random hero')),
         h('div', { class: 'classes' }, ...db.classes.map((c) => {
           const f = playerFrame(c.Sprite, sel.female, sel.skin, '');
           // ChapterSelectCharacter2: the hardest difficulty this class has

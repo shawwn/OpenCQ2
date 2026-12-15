@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 14 December 2026
 
+- **Random hero.** A new 🎲 Random hero button on the New adventure screen picks an act, a class, and that class's trait and starting kit at random, from what you can play right now, so Begin is always ready. Your look and difficulty stay as you chose them, and it never picks the Tower.
 - **Status marks sit above the big monsters.** The sleeping "zz", the unaware dots and the other marks over the dragons (Xiatol and the Ashmother) and Shiroath now float just above them, instead of over the middle of their bodies.
 - **Your Shadow is you, exactly (Act 4 (beta)).** The copy waiting in the Ashen Court now has your full health and starts unhurt, and it has your stats, your gear and talents, your weapon's damage and your spells. It casts them the way monsters cast theirs: Shadow Walk and Shadow Mastery to vanish, Fireball, Berserk, Mirror and the rest. It leaves out only what would do nothing to you (charms, fear, polymorph, the life swap) and what only you can use (your dog, crafting, revealing the map). It holds your weapon now, and its mirror images look like you too. Before, it had about four fifths of your health and damage and no spells.
 
