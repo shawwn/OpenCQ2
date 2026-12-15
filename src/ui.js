@@ -2031,7 +2031,7 @@ export class UI {
         break;
       case 'aoe_blind': out.push(`Each enemy within 3 tiles has a ${v}% chance to be blinded for ${span(25, 49)}`); break;
       case 'wrath_of_god': out.push('Strikes every creature you can see, your allies included'); break;
-      case 'form_wisp': out.push('Summons a Wisp that fights for you until it dies'); break;
+      case 'form_wisp': out.push('Summons a Wisp that fights for you until it dies; each cast adds another'); break;
       case 'summon': out.push(`Summons an Elemental that fights for ${turns(v)}`); break;
       case 'elemental_pact': out.push(`Two Elementals fight for you for ${span(150, 250)} each, at ${v} gold apiece (you have ${p.gold})`); break;
       case 'craft_item': {

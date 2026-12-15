@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 15 December 2026
 
+- **Form Wisp says its Wisps add up.** Its card now ends "each cast adds another": every Wisp stays until it dies, so casting again gives you one more rather than replacing the last, as in the original.
 - **Curses read in red.** On an effect's page, the before and after values of a stat it lowers ("Speed: 4 → 0", "Turn time: 1.50s → 1.96s") are now red, and green only for a stat it raises.
 - **Poison and bleeding skills say how much they hurt.** A monster's card now gives the numbers for Acid (2 damage on about half of your turns), Venom (1 on about half, and -3 speed) and Flay (0, 1 or 2 a turn, and -4 speed), so you can see it's a coin flip each turn.
 - **Fixed: landing on an item without stepping there.** The pistol's recoil, a teleport, a charge, a dash or being thrown by a monster could put you on top of gear without opening its pickup screen (gold and health orbs weren't picked up either). Now any move that lands you on something deals with it as a step does, as in the original.
