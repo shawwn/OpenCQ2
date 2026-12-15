@@ -12,6 +12,20 @@ import { Meta } from './meta.js';
 import { ACT4, actName } from './act4.js';
 import { STAT_FORMAT } from './statformat.js';
 
+// Ours: names, and a line each, for the monster skills the original's text
+// never names (spells.txt has them; strings.txt doesn't), so a monster's
+// card shows these instead of their IDs. Read from their rows: target,
+// range, effect and what charges them.
+const MONSTER_SKILLS = {
+  FLIGHT_SHORT: ['Short Flight', 'Flies or leaps to a spot up to 4 tiles away.'],
+  FLIGHT_LONG: ['Long Flight', 'Takes to the air and lands up to 12 tiles away.'],
+  FIREBREATH: ['Fire Breath', 'Breathes fire at a foe up to 12 tiles away.'],
+  BOSS_THROW: ['Fling', 'Hurls a foe within 5 tiles to a spot 4 to 8 tiles from where it stood.'],
+  SUMMON_ELEMENTAL: ['Summon Elemental', 'Calls up an elemental to fight beside it for a while.'],
+  C1BOSS_MINIONS: ['Call Minions', 'Calls a band of monsters to its side as it takes wounds.'],
+  C2SPIDER_MINIONS: ['Brood', 'Spills out baby spiders as it takes wounds.'],
+};
+
 // Where the game lives, for links in shared scores
 const GAME_URL = 'https://shawwn.github.io/OpenCQ2/';
 
@@ -2975,6 +2989,13 @@ export class UI {
     else if (e.type === 'step' && !e.flying) A.sfx(e.bush ? ['movement_footstepbushes1', 'movement_footstepbushes2', 'movement_footstepbushes3'] : ['footstep1', 'footstep2', 'footstep3', 'footstep4', 'footstep5', 'footstep6'], 0.25); // ours: a quarter of the original's volume
   }
 
+  // A monster skill's name: the original's, or ours for the few it never
+  // names (null if neither, so no ID shows)
+  skillName(s) {
+    if (this.db.strings.has(s.id)) return s.name;
+    return MONSTER_SKILLS[s.id] ? MONSTER_SKILLS[s.id][0] : null;
+  }
+
   inspect(x, y, tapped = false) {
     const g = this.game;
     if (!g || !g.map.inb(x, y)) return;
@@ -2991,7 +3012,7 @@ export class UI {
         h('div', { class: 'card' }, h('img', { src: spr }), h('div', {}, h('div', { class: 'name' }, a.name || 'Unknown'),
           h('div', { class: 'line' }, a.kind === 'mob' ? (a.faction === 'monster' && !a.has('charm') ? (a.aware > 0 ? 'Hunting you' : 'Has not noticed you') : a.isMerchant ? 'Merchant' : 'Friendly') : a.kind === 'dog' ? 'Your loyal dog' : 'You'))),
         h('div', { class: 'statline' }, h('span', {}, h('b', {}, 'HP'), ` ${Math.max(0, a.totalHp)}/${a.totalMaxHp}`), st('attack', 'Atk'), st('defense', 'Def'), st('speed', 'Spd'), st('spellResist', 'Res'), h('span', {}, h('b', {}, 'Dmg'), ` ${a.damageMin}-${a.damageMax}`)),
-        a.spells && a.spells.length && !a.isPlayer ? h('p', {}, 'Skills: ' + a.spells.map((s) => s.name).join(', ')) : null);
+        a.spells && a.spells.some((s) => this.skillName(s)) && !a.isPlayer ? h('p', {}, 'Skills: ' + a.spells.map((s) => this.skillName(s)).filter(Boolean).join(', ')) : null);
       if (a.kind === 'mob' && a.faction === 'monster' && !a.isPlayer) {
         const p = g.player;
         put(box, h('p', { class: 'small' }, `Your chance to hit: ${Math.round(Math.min(100, hitChanceUi(p.stat('attack'), a.stat('defense'))))}%. Its chance to hit you: ${Math.round(hitChanceUi(a.stat('attack'), p.stat('defense')))}%.`));
@@ -3018,8 +3039,9 @@ export class UI {
       const trait = a.trait && g.traitText(a);
       if (trait) put(box, h('p', { class: 'small trait' }, trait));
       for (const s of a.spells) {
-        const d = this.db.descriptions.get(s.id);
-        if (d) put(box, h('p', { class: 'small' }, h('b', {}, s.name + ': '), d));
+        const d = this.db.descriptions.get(s.id) || (MONSTER_SKILLS[s.id] && MONSTER_SKILLS[s.id][1]);
+        const n = this.skillName(s);
+        if (d && n) put(box, h('p', { class: 'small' }, h('b', {}, n + ': '), d));
       }
     }
     put(box, h('button', { onclick: () => this.closeOverlay() }, 'Close'));
