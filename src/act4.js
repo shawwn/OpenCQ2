@@ -136,20 +136,20 @@ const PLOT_FIELDS = ['Level', 'Intro', 'MapCol', 'Generator', 'Tileset', 'Propse
 
 // MobID, sprite, name, behaviour, atk, def, res, spd, int, fth, hp min, hp max, dmg min, dmg max, xp, loyalty, spyglass group, outcome, spells, trait
 const MOBS = [
-  ['Zealot', 'walker_armed_1', 'ZEALOT', 'Normal', 10, 8, 0, 10, 6, 8, 3, 5, 1, 3, 10, 5, 'Cultist', 'attack', [], 'explode'],
-  ['FlamePriest', 'dragonpriest_1', 'FLAME_PRIEST', 'Ranged', 8, 8, 1, 8, 12, 10, 3, 5, 1, 2, 18, 5, 'Cultist', 'spellResist', ['FIREBALL'], ''],
-  ['AshPriest', 'dragonpriest_2', 'ASH_PRIEST', 'Cautious', 8, 9, 1, 8, 12, 12, 4, 6, 1, 2, 20, 5, 'Cultist', 'spellResist', ['HEAL_ALLY', 'ARMOR_ALLY'], ''],
-  ['BloodPriest', 'dragonpriest_3', 'BLOOD_PRIEST', 'Ranged', 10, 10, 2, 8, 14, 10, 6, 9, 1, 3, 32, 5, 'Cultist', 'spellResist', ['LIFESWAP', 'ENFEEBLE_MONSTER'], ''],
-  ['Martyr', 'dragonpriest_4', 'MARTYR_PRIEST', 'Cautious', 9, 10, 1, 8, 12, 12, 6, 8, 1, 3, 28, 5, 'Cultist', 'spellResist', ['ENFEEBLE_MONSTER'], 'martyr'],
+  ['Zealot', 'act4_zealot', 'ZEALOT', 'Normal', 10, 8, 0, 10, 6, 8, 3, 5, 1, 3, 10, 5, 'Cultist', 'attack', [], 'explode'],
+  ['FlamePriest', 'act4_flame_priest', 'FLAME_PRIEST', 'Ranged', 8, 8, 1, 8, 12, 10, 3, 5, 1, 2, 18, 5, 'Cultist', 'spellResist', ['FIREBALL'], ''],
+  ['AshPriest', 'act4_ash_priest', 'ASH_PRIEST', 'Cautious', 8, 9, 1, 8, 12, 12, 4, 6, 1, 2, 20, 5, 'Cultist', 'spellResist', ['HEAL_ALLY', 'ARMOR_ALLY'], ''],
+  ['BloodPriest', 'act4_blood_priest', 'BLOOD_PRIEST', 'Ranged', 10, 10, 2, 8, 14, 10, 6, 9, 1, 3, 32, 5, 'Cultist', 'spellResist', ['LIFESWAP', 'ENFEEBLE_MONSTER'], ''],
+  ['Martyr', 'act4_martyr', 'MARTYR_PRIEST', 'Cautious', 9, 10, 1, 8, 12, 12, 6, 8, 1, 3, 28, 5, 'Cultist', 'spellResist', ['ENFEEBLE_MONSTER'], 'martyr'],
   ['DragonKnight', 'dragonknight_1', 'DRAGON_KNIGHT', 'Normal', 12, 12, 1, 8, 8, 10, 9, 12, 2, 5, 40, 15, 'DragonKnight', 'critBoost', [], 'shield'],
   ['DragonKnight', 'dragonknight_2', 'DRAGON_KNIGHT', 'Normal', 12, 12, 1, 8, 8, 10, 9, 12, 2, 5, 40, 15, 'DragonKnight', 'critBoost', [], 'shield'],
   ['DragonKnight', 'dragonknight_3', 'DRAGON_KNIGHT', 'Normal', 12, 12, 1, 8, 8, 10, 9, 12, 2, 5, 40, 15, 'DragonKnight', 'critBoost', [], 'shield'],
-  ['ScaleCaptain', 'dragonknight_4', 'SCALE_CAPTAIN', 'Normal', 13, 13, 1, 8, 9, 10, 12, 16, 3, 6, 60, 15, 'DragonKnight', 'critBoost', ['CHARGE'], 'shield'],
-  ['StandardBearer', 'palaceguard_4', 'STANDARD_BEARER', 'Ranged', 8, 11, 1, 9, 8, 10, 6, 9, 1, 3, 30, 10, 'Cultist', 'attack', [], 'banner'],
-  ['Cutpurse', 'goblin_dark', 'CUTPURSE', 'Normal', 11, 10, 0, 13, 9, 8, 3, 5, 1, 2, 12, 0, 'Cutpurse', 'speed', [], 'thief'],
-  ['MagmaSlime', 'blob_red', 'MAGMA_SLIME', 'Normal', 12, 9, 0, 7, 2, 10, 10, 13, 2, 4, 40, 0, 'MagmaSlime', 'critImmunity', [], 'split'],
+  ['ScaleCaptain', 'act4_scale_captain', 'SCALE_CAPTAIN', 'Normal', 13, 13, 1, 8, 9, 10, 12, 16, 3, 6, 60, 15, 'DragonKnight', 'critBoost', ['CHARGE'], 'shield'],
+  ['StandardBearer', 'act4_standard_bearer', 'STANDARD_BEARER', 'Ranged', 8, 11, 1, 9, 8, 10, 6, 9, 1, 3, 30, 10, 'Cultist', 'attack', [], 'banner'],
+  ['Cutpurse', 'act4_cutpurse', 'CUTPURSE', 'Normal', 11, 10, 0, 13, 9, 8, 3, 5, 1, 2, 12, 0, 'Cutpurse', 'speed', [], 'thief'],
+  ['MagmaSlime', 'act4_magma_slime', 'MAGMA_SLIME', 'Normal', 12, 9, 0, 7, 2, 10, 10, 13, 2, 4, 40, 0, 'MagmaSlime', 'critImmunity', [], 'split'],
   ['DragonEgg', 'act4_egg', 'DRAGON_EGG', 'Trap', 0, 4, 0, 6, 1, 1, 5, 7, 0, 0, 8, 0, 'DragonEgg', 'none', [], 'egg'],
-  ['Wyrmling', 'dragonling_1', 'WYRMLING', 'Normal', 11, 9, 1, 11, 10, 10, 7, 10, 2, 4, 30, 5, 'Dragonling', 'critImmunity', ['FLIGHT_SHORT'], ''],
+  ['Wyrmling', 'dragonling_ash', 'WYRMLING', 'Normal', 11, 9, 1, 11, 10, 10, 7, 10, 2, 4, 30, 5, 'Dragonling', 'critImmunity', ['FLIGHT_SHORT'], ''],
   ['AltarFlame', 'dragonpriest_1', 'ALTAR_PRIEST', 'Trap', 0, 11, 2, 8, 13, 12, 9, 12, 0, 0, 40, 5, 'Cultist', 'spellResist', ['FIREBALL'], 'channel'],
   ['AltarAsh', 'dragonpriest_2', 'ALTAR_PRIEST', 'Trap', 0, 11, 2, 8, 13, 12, 9, 12, 0, 0, 40, 5, 'Cultist', 'spellResist', ['ARMOR_ALLY', 'HASTE_ALLY'], 'channel'],
   ['Mimic', 'chest_1', 'MIMIC', 'Normal', 12, 11, 1, 9, 4, 10, 12, 16, 2, 5, 40, 0, 'Mimic', 'attack', [], 'mimic'],
@@ -562,7 +562,8 @@ export function installAct4(Game) {
     this.removeLoot(l);
     const m = this.spawnMob('Mimic', x, y, this.lrng || R, 'exact');
     if (!m) return;
-    m.sprite = l.sprite;
+    // the chest it was, gone red: it no longer looks like any chest
+    m.sprite = /^chest_[1-6]$/.test(l.sprite) ? 'mimic_' + l.sprite.slice(6) : l.sprite;
     // stronger the deeper you are
     const k = Math.max(0, (this.levelIndex || 0) - 2);
     m.maxHp = m.hp = m.maxHp + 4 * k;
@@ -592,7 +593,7 @@ export function installAct4(Game) {
     const p = this.player;
     m.sprite = null;
     const held = p.equip && p.equip.WEAPON && !(p.buff('refuse_weapon') > 0) ? weaponKindFor(p.equip.WEAPON.sprite) : '';
-    m.playerLook = { sprite: p.sprite, female: p.female, skin: p.skin, weapon: held };
+    m.playerLook = { sprite: p.sprite, female: p.female, skin: p.skin, weapon: held, shade: 'shadow' };
     m.name = 'Your Shadow';
     // you, exactly: your numbers, your health, your gear and talents, your spells
     for (const k of ['attack', 'defense', 'speed', 'stealth', 'intelligence', 'faith', 'spellResist']) m[k] = p[k] || 0;

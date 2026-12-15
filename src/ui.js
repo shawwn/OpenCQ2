@@ -1416,7 +1416,8 @@ export class UI {
     let src;
     if (t.isPlayer || t.playerLook) {
       const l = t.playerLook || t;
-      src = this.atlas.iconUrl('player', playerFrame(l.sprite, l.female, l.skin, ''), 48);
+      const sheet = l.shade === 'shadow' && this.atlas.has('player_png__shadow') ? 'player_shadow' : 'player';
+      src = this.atlas.iconUrl(sheet, playerFrame(l.sprite, l.female, l.skin, l.weapon || ''), 48);
     } else src = this.atlas.iconUrl('monsters', t.has('polymorph') && t.polySprite ? t.polySprite : t.sprite, 48);
     const box = h('div', { class: 'panel prompt spyglass' },
       h('h3', {}, info.name),

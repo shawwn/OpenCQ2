@@ -96,6 +96,11 @@ export const SHEETS = {
   // sheet of small sprites drawn in code (act4.js)
   dragon_ash: { img: 'dragon_png__ash', size: 64, cols: 5, index: indexRows(['dragon_u dragon_d dragon_l dragon_r dragon_hidden'], 5) },
   custom: { img: 'act4_custom', size: 16, cols: 4, index: indexRows(['act4_egg act4_egg_cracked'], 4) },
+  // Act 4's own monsters, recoloured from sprites the original uses (or from
+  // near twins of them), so no new kind looks like an old one
+  recolour: { img: 'act4_recolour', size: 16, cols: 8, index: null },
+  // your Shadow: the hero sheet, darkened to violet
+  player_shadow: { img: 'player_png__shadow', size: 16, cols: 16, index: null },
 };
 
 // Pixel art for the custom sheet: one character per pixel, '.' clear.
@@ -178,6 +183,122 @@ function ashDragon(img) {
   return c;
 }
 
+// ---------- Act 4 (beta): recoloured monsters ----------
+function rgb2hsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function hsl2rgb(h, s, l) {
+  h = (((h % 360) + 360) % 360) / 360;
+  if (!s) return [l * 255, l * 255, l * 255];
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  const f = (t) => {
+    t = t < 0 ? t + 1 : t > 1 ? t - 1 : t;
+    return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p;
+  };
+  return [f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255];
+}
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const hueIn = (h, a, b) => (a <= b ? h >= a && h <= b : h >= a || h <= b);
+// One recipe: which pixels (a hue range, with some colour to them) and what
+// to do to them; the dark outline is always kept.
+function recolourPixel(r, g, b, ops) {
+  if (Math.max(r, g, b) < 40) return null;
+  let [h, s, l] = rgb2hsl(r, g, b);
+  for (const o of ops) {
+    if (o.hues && !(s >= (o.minSat ?? 0.15) && hueIn(h, o.hues[0], o.hues[1]))) continue;
+    if (o.grey && !(s < o.grey)) continue;
+    if (o.invert) {
+      const c = [255 - r, 255 - g, 255 - b];
+      [h, s, l] = rgb2hsl(c[0], c[1], c[2]);
+    }
+    if (o.hue != null) h = o.setHue ? o.hue : h + o.hue;
+    if (o.setHue != null) h = o.setHue;
+    if (o.sat != null) s = clamp01(s * o.sat);
+    if (o.setSat != null) s = o.setSat;
+    if (o.light != null) l = clamp01(l * o.light + (o.lift || 0));
+    break;
+  }
+  return hsl2rgb(h, s, l);
+}
+export const RECOLOURS = {
+  // Ash Zealots: the armed walker set alight
+  act4_zealot: ['monsters', 'walker_armed_1', [{ hues: [0, 70], setHue: 18, sat: 2.4, light: 1.15 }, { grey: 0.15, setHue: 10, setSat: 0.35, light: 0.9 }]],
+  // the four priests: the cult's purple turned to each one's colour
+  act4_flame_priest: ['monsters', 'dragonpriest_1', [{ hues: [240, 330], hue: 100, sat: 1.2, light: 1.05 }]],
+  act4_ash_priest: ['monsters', 'dragonpriest_2', [{ hues: [240, 330], setSat: 0.06, light: 1.3, lift: 0.05 }]],
+  act4_blood_priest: ['monsters', 'dragonpriest_3', [{ hues: [240, 330], setHue: 352, sat: 1.3, light: 0.85 }]],
+  act4_martyr: ['monsters', 'dragonpriest_4', [{ hues: [240, 330], setHue: 45, sat: 1.1, light: 1.35, lift: 0.05 }]],
+  // the Scale Captain in bronze, over the knights' teal
+  act4_scale_captain: ['monsters', 'dragonknight_4', [{ hues: [140, 210], setHue: 36, sat: 1.4, light: 1.1 }]],
+  // the Standard Bearer: a palace guard in the cult's violet
+  act4_standard_bearer: ['monsters', 'palaceguard_4', [{ hues: [100, 220], setHue: 285, sat: 1.2, light: 1.0 }]],
+  // the Cutpurse: the dark goblin in a thief's green
+  act4_cutpurse: ['monsters', 'goblin_dark', [{ grey: 0.2, setHue: 135, setSat: 0.45, light: 0.95 }, { hues: [330, 30], setHue: 50, sat: 1.0, light: 1.1 }]],
+  // Magma Slimes: the red blob glowing orange
+  act4_magma_slime: ['monsters', 'blob_red', [{ hues: [320, 60], setHue: 26, sat: 1.25, light: 1.3, lift: 0.04 }]],
+  // Wyrmlings: the dragonling in their mother's violet (still "dragonling")
+  dragonling_ash: ['monsters', 'dragonling_1', [{ hues: [330, 40], setHue: 275, sat: 1.0, light: 1.05 }]],
+  // a sprung Mimic: the chest it was, gone a raw, fleshy red
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => ['mimic_' + n, ['items', 'chest_' + n, [{ setHue: 348, setSat: 0.75, light: 1.2, lift: 0.04 }]]])),
+};
+SHEETS.recolour.index = new Map(Object.keys(RECOLOURS).map((n, k) => [n, k]));
+
+function drawRecolourSheet(images) {
+  const names = Object.keys(RECOLOURS);
+  const cols = SHEETS.recolour.cols;
+  const c = document.createElement('canvas');
+  c.width = 16 * cols;
+  c.height = 16 * Math.ceil(names.length / cols);
+  const g = c.getContext('2d', { willReadFrequently: true });
+  names.forEach((n, k) => {
+    const [sheetKey, base, ops] = RECOLOURS[n];
+    const sh = SHEETS[sheetKey];
+    const img = images[sh.img];
+    const f = sh.index.get(base);
+    if (!img || f == null) return;
+    const dx = 16 * (k % cols), dy = 16 * Math.floor(k / cols);
+    g.drawImage(img, (f % sh.cols) * sh.size, Math.floor(f / sh.cols) * sh.size, sh.size, sh.size, dx, dy, 16, 16);
+    const d = g.getImageData(dx, dy, 16, 16);
+    const px = d.data;
+    for (let i = 0; i < px.length; i += 4) {
+      if (!px[i + 3]) continue;
+      const out = recolourPixel(px[i], px[i + 1], px[i + 2], ops);
+      if (!out) continue;
+      px[i] = Math.round(out[0]);
+      px[i + 1] = Math.round(out[1]);
+      px[i + 2] = Math.round(out[2]);
+    }
+    g.putImageData(d, dx, dy);
+  });
+  return c;
+}
+
+// Your Shadow: every hero frame darkened to a deep violet, the outline kept.
+function shadowPlayer(img) {
+  const c = document.createElement('canvas');
+  c.width = img.width;
+  c.height = img.height;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height);
+  const px = d.data;
+  for (let i = 0; i < px.length; i += 4) {
+    if (!px[i + 3]) continue;
+    const [, , l] = rgb2hsl(px[i], px[i + 1], px[i + 2]);
+    const out = hsl2rgb(268, 0.55, 0.1 + 0.5 * l);
+    px[i] = Math.round(out[0]);
+    px[i + 1] = Math.round(out[1]);
+    px[i + 2] = Math.round(out[2]);
+  }
+  g.putImageData(d, 0, 0);
+  return c;
+}
+
 const PLAYER_CLASSES = ['ranger', 'cleric', 'pugilist', 'fighter', 'wizard', 'thief', 'alchemist', 'carapace'];
 const PLAYER_WEAPONS = ['', '_long_sword', '_short_sword', '_staff', '_dagger', '_axe', '_mace'];
 
@@ -223,6 +344,8 @@ export class Atlas {
     try {
       if (this.images.dragon_png) this.images.dragon_png__ash = ashDragon(this.images.dragon_png);
       this.images.act4_custom = drawCustomSheet();
+      this.images.act4_recolour = drawRecolourSheet(this.images);
+      if (this.images.player_png) this.images.player_png__shadow = shadowPlayer(this.images.player_png);
     } catch (e) {
       /* the stand-in glyphs cover for them */
     }
@@ -258,6 +381,7 @@ export class Atlas {
     if (sheetKey === 'monsters' && !SHEETS.monsters.index.has(name)) {
       // (ours: Act 4 (beta)'s egg, drawn in code, and its mimics, which are chests)
       if (SHEETS.custom.index.has(name)) sheetKey = 'custom';
+      else if (SHEETS.recolour.index.has(name)) sheetKey = 'recolour';
       else if (SHEETS.items.index.has(name)) sheetKey = 'items';
     }
     const sh = SHEETS[sheetKey];
@@ -274,7 +398,7 @@ export class Atlas {
     c.width = c.height = px;
     const g = c.getContext('2d');
     g.imageSmoothingEnabled = false;
-    if (sheetKey === 'player') this.drawFrame(g, 'player', name, 0, 0, px);
+    if (sheetKey === 'player' || sheetKey === 'player_shadow') this.drawFrame(g, sheetKey, name, 0, 0, px);
     else this.drawNamed(g, sheetKey, name, 0, 0, px);
     const url = c.toDataURL();
     this._icons.set(key, url);

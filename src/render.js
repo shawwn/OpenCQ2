@@ -1260,7 +1260,8 @@ export class Renderer {
         this.atlas.drawNamed(c, 'monsters', a.polySprite, X, Y, S, { flip, alpha, color: '#f8f' });
       } else if (a.playerLook) {
         const f = playerFrame(a.playerLook.sprite, a.playerLook.female, a.playerLook.skin, a.playerLook.weapon || '');
-        this.atlas.drawFrame(c, 'player', f, X, Y, S, { flip, alpha: alpha * 0.7, glyph: '@', color: '#9cf' });
+        const sheet = a.playerLook.shade === 'shadow' && this.atlas.has('player_png__shadow') ? 'player_shadow' : 'player';
+        this.atlas.drawFrame(c, sheet, f, X, Y, S, { flip, alpha: alpha * 0.7, glyph: '@', color: '#9cf' });
       } else if (a.isPlayer) {
         const w = a.equip && a.equip.WEAPON;
         const f = playerFrame(a.sprite, a.female, a.skin, w && !(a.buff('refuse_weapon') > 0) ? weaponKindFor(w.sprite) : '');
