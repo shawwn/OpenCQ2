@@ -41,8 +41,8 @@ const MONSTER_SKILLS = {
   HOWL: [null, 'Howls to bring its pack to where it last saw you.'],
   MAGIC_ARMOR: [null, 'A holy aura: +3 defense for a while, and its attackers are hurt by its Faith.'],
   BERSERK: [null, 'Flies into a rage: +3 attack and +3 speed for a while.'],
-  VENOM: [null, 'Poisons a foe up to 2 tiles away and slows it (-3 speed) for a while.'],
-  ACID: [null, 'Burns a foe beside it with acid, poisoning it for a while.'],
+  VENOM: [null, 'Poisons a foe up to 2 tiles away: 1 damage on about half of its turns, and -3 speed, for a while.'],
+  ACID: [null, 'Burns a foe beside it with acid: 2 damage on about half of its turns for a while.'],
   PETRIFY: [null, 'Stiffens a foe up to 12 tiles away: -4 speed for a while.'],
   ARMOR_ALLY: [null, 'Shields an ally: +3 defense for a while.'],
   HASTE_ALLY: [null, 'Speeds up an ally: +5 speed for a while.'],
@@ -58,7 +58,7 @@ const MONSTER_SKILLS = {
   MIND_BLAST: [null, 'Strikes a foe up to 12 tiles away with raw force of will, dazing it.'],
   THROW: [null, 'Flings the foe beside it to a spot 2 to 4 tiles away.'],
   BLESS_WEAPON: [null, 'Blesses its weapon: +5 attack for a while.'],
-  CRIPPLE: [null, 'Flays a foe up to 12 tiles away: bleeding and -4 speed for a while.'],
+  CRIPPLE: [null, 'Flays a foe up to 12 tiles away: it bleeds 0, 1 or 2 damage a turn, and has -4 speed, for a while.'],
   LIFESWAP: [null, 'Swaps health with a foe, up to each one\'s max health.'],
 };
 

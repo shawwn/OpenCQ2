@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 15 December 2026
 
+- **Poison and bleeding skills say how much they hurt.** A monster's card now gives the numbers for Acid (2 damage on about half of your turns), Venom (1 on about half, and -3 speed) and Flay (0, 1 or 2 a turn, and -4 speed), so you can see it's a coin flip each turn.
 - **Fixed: landing on an item without stepping there.** The pistol's recoil, a teleport, a charge, a dash or being thrown by a monster could put you on top of gear without opening its pickup screen (gold and health orbs weren't picked up either). Now any move that lands you on something deals with it as a step does, as in the original.
 - **Effects show their time left at a glance.** Each effect in the list under your bars now has a coloured ring round its icon that empties as it runs down: green, yellow under half, red under a quarter. Effects that last have a full pale ring. Dark icons like the Potion of Reflection's sit on a lighter tile so you can see them.
 - **Read your effects with the lens.** Tap 🔍, then an effect in the list under your bars (Stone Skin, Haste, poison, standing in bushes...), to open its page: what it is, how many turns it has left, and what each change does to you now, your value without it and with it and what that means ("Defense: 10 → 16, To Block: 63% → 82%", "Speed: 8 → 7, Turn time: 1.14s → 1.22s"). Poison, bleeding, burning and life drain also say how much they hurt and about how much more they'll do before they end.
