@@ -338,7 +338,7 @@ export function installAct4(Game) {
     if (R.next() >= 0.5) return false;
     this.events.push({ type: 'swing', a: att, d: def, hard: false });
     this.events.push({ type: 'block', a: att, d: def });
-    this.float(def, 'Blocked!', '#c8d8ff', true);
+    this.float(def, 'Shield!', '#c8d8ff', true);
     // it turns toward whoever it fends off
     def.faceDir = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
     if (def.faceDir[0]) def.facing = def.faceDir[0];

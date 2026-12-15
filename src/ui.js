@@ -17,8 +17,8 @@ import { STAT_FORMAT } from './statformat.js';
 // you invisible"). Each is read from the skill's row in spells.txt (target,
 // range, buffs, effect) and our port of its effect; durations are left as
 // "for a while". A name is given for the seven skills strings.txt never
-// names; the rest keep the original's. A skill with no line here (your
-// Shadow's copies of your own) shows its name only.
+// names; the rest keep the original's. Your Shadow's card uses the
+// original's lines, as if it were you.
 const MONSTER_SKILLS = {
   FLIGHT_SHORT: ['Short Leap', 'Leaps to a spot up to 4 tiles away.'],
   FLIGHT_LONG: ['Long Leap', 'Leaps to a spot up to 12 tiles away.'],
@@ -3047,7 +3047,7 @@ export class UI {
       put(box, 
         h('div', { class: 'card' }, h('img', { src: spr }), h('div', {}, h('div', { class: 'name' }, a.name || 'Unknown'),
           h('div', { class: 'line' }, a.kind === 'mob' ? (a.faction === 'monster' && !a.has('charm') ? (a.aware > 0 ? 'Hunting you' : 'Has not noticed you') : a.isMerchant ? 'Merchant' : 'Friendly') : a.kind === 'dog' ? 'Your loyal dog' : 'You'))),
-        h('div', { class: 'statline' }, h('span', {}, h('b', {}, 'HP'), ` ${Math.max(0, a.totalHp)}/${a.totalMaxHp}`), st('attack', 'Atk'), st('defense', 'Def'), st('speed', 'Spd'), st('spellResist', 'Res'), h('span', {}, h('b', {}, 'Dmg'), ` ${a.damageMin}-${a.damageMax}`)),
+        h('div', { class: 'statline' }, h('span', {}, h('b', {}, 'HP'), ` ${Math.max(0, a.totalHp)}/${a.totalMaxHp}`), st('attack', 'Atk'), st('defense', 'Def'), st('speed', 'Spd'), st('spellResist', 'Res'), h('span', {}, h('b', {}, 'Dmg'), ` ${(a.equip ? g.weaponDamageRange(a) : [a.damageMin, a.damageMax]).join('-')}`)),
         a.spells && a.spells.some((s) => this.skillName(s)) && !a.isPlayer ? h('p', {}, 'Skills: ' + a.spells.map((s) => this.skillName(s)).filter(Boolean).join(', ')) : null);
       if (a.kind === 'mob' && a.faction === 'monster' && !a.isPlayer) {
         const p = g.player;
@@ -3075,8 +3075,10 @@ export class UI {
       const trait = a.trait && g.traitText(a);
       if (trait) put(box, h('p', { class: 'small trait' }, trait));
       for (const s of a.spells) {
-        // (said of the monster: the original's own lines speak to the caster as you)
-        const d = MONSTER_SKILLS[s.id] && MONSTER_SKILLS[s.id][1];
+        // (said of the monster: the original's own lines speak to the caster
+        // as you; your Shadow, being you, keeps them)
+        const mine = a.trait === 'shadow' || a.shadowEcho;
+        const d = mine ? this.db.descriptions.get(s.id) : MONSTER_SKILLS[s.id] && MONSTER_SKILLS[s.id][1];
         const n = this.skillName(s);
         if (d && n) put(box, h('p', { class: 'small' }, h('b', {}, n + ': '), d));
       }
