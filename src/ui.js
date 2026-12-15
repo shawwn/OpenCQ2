@@ -3077,6 +3077,17 @@ export class UI {
       if (a.kind === 'mob' && a.faction === 'monster' && !a.isPlayer) {
         const p = g.player;
         put(box, h('p', { class: 'small' }, `Your chance to hit: ${Math.round(Math.min(100, hitChanceUi(p.stat('attack'), a.stat('defense'))))}%. Its chance to hit you: ${Math.round(hitChanceUi(a.stat('attack'), p.stat('defense')))}%.`));
+        // with Recruit: what hiring it would cost you now (recruitmentCost,
+        // as the skill charges it), or why it can't be hired
+        if (p.spells.some((s) => s && s.id === 'RECRUIT')) {
+          const cost = a.has('charm') ? 0 : g.recruitmentCost(a);
+          let line;
+          if (a.has('charm')) line = 'Recruit: it already fights for you.';
+          else if (cost > 0) line = `Recruit: ${cost} gold now (you have ${p.gold}${cost > p.gold ? ', not enough' : ''}). Cheaper while it's hurt, afraid, blind, dazed, paralysed, poisoned, burning or bleeding.`;
+          else if (a.has('sleep')) line = 'Recruit: not while it sleeps.';
+          else line = 'Recruit: it can\'t be recruited (not clever or loyal enough).';
+          put(box, h('p', { class: 'small', style: 'color:#c2ac30' }, line));
+        }
       }
     } else if (l && l.kind === 'item') put(box, this.itemCard(l.item));
     else if (l) put(box, h('p', {}, l.kind === 'chest' ? (l.sprite === 'chest_legendary' ? 'A gilded chest. Something legendary is inside. Bump it to break it open.' : 'A chest. Bump it to break it open.') : l.kind === 'gold' ? `${l.amount} gold` : `A health orb. Restores ${g.orbHeal ? g.orbHeal(l) : ''} health when you or your dog step on it.`));

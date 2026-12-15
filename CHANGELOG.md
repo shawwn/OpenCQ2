@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 15 December 2026
 
+- **With Recruit, a monster's card gives its price.** Looking at a monster while you have Recruit now shows what hiring it would cost right now and how much gold you have ("Recruit: 155 gold now (you have 90, not enough)"), that it gets cheaper while it's hurt or afflicted, or why it can't be hired (asleep, or not clever or loyal enough).
 - **The Altar's Blessing is shorter and doesn't stack (Act 4 (beta)).** Stepping on a fallen altar priest's burning altar still heals you and blesses you with +3 attack and defense, but the blessing now lasts 15 of your turns. It was meant to last 12 and by mistake lasted about 120 at normal speed, and with four altars you could stack four at once (+12). A second altar now renews the blessing instead of adding to it.
 
 ## 14 December 2026
