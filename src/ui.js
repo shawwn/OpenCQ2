@@ -12,18 +12,54 @@ import { Meta } from './meta.js';
 import { ACT4, actName } from './act4.js';
 import { STAT_FORMAT } from './statformat.js';
 
-// Ours: names, and a line each, for the monster skills the original's text
-// never names (spells.txt has them; strings.txt doesn't), so a monster's
-// card shows these instead of their IDs. Read from their rows: target,
-// range, effect and what charges them.
+// Ours: what a monster's skills do, said of the monster ("it", "a foe"), for
+// its card; the original's descriptions speak to you as the caster ("renders
+// you invisible"). Each is read from the skill's row in spells.txt (target,
+// range, buffs, effect) and our port of its effect; durations are left as
+// "for a while". A name is given for the seven skills strings.txt never
+// names; the rest keep the original's. A skill with no line here (your
+// Shadow's copies of your own) shows its name only.
 const MONSTER_SKILLS = {
-  FLIGHT_SHORT: ['Short Flight', 'Flies or leaps to a spot up to 4 tiles away.'],
-  FLIGHT_LONG: ['Long Flight', 'Takes to the air and lands up to 12 tiles away.'],
+  FLIGHT_SHORT: ['Short Leap', 'Leaps to a spot up to 4 tiles away.'],
+  FLIGHT_LONG: ['Long Leap', 'Leaps to a spot up to 12 tiles away.'],
   FIREBREATH: ['Fire Breath', 'Breathes fire at a foe up to 12 tiles away.'],
   BOSS_THROW: ['Fling', 'Hurls a foe within 5 tiles to a spot 4 to 8 tiles from where it stood.'],
   SUMMON_ELEMENTAL: ['Summon Elemental', 'Calls up an elemental to fight beside it for a while.'],
   C1BOSS_MINIONS: ['Call Minions', 'Calls a band of monsters to its side as it takes wounds.'],
   C2SPIDER_MINIONS: ['Brood', 'Spills out baby spiders as it takes wounds.'],
+  SHADOW_WALK: [null, 'Turns it invisible for a while.'],
+  ELEMENTAL_PACT: [null, 'Calls up two elementals to fight for it for a while.'],
+  CHARGE: [null, 'Rushes at a foe up to 3 tiles away for a sure hit.'],
+  BOW: [null, 'Shoots arrows at foes up to 12 tiles away.'],
+  TELEPORT: [null, 'Teleports it to a spot up to 12 tiles away.'],
+  ENFEEBLE_MONSTER: [null, 'Weakens a foe up to 12 tiles away: -3 attack for a while.'],
+  FIREBALL: [null, 'Hurls a ball of fire at a foe up to 12 tiles away.'],
+  STONE_SKIN: [null, 'Hardens its skin: +6 defense and -1 speed for a while.'],
+  STONE_SKIN_FAIL: [null, 'Hardens its skin: +9 defense and -5 speed for a while.'],
+  MAGIC_MIRROR: [null, 'Makes a copy of itself to draw its foes away, for a while.'],
+  HASTE: [null, 'Makes it faster: +6 speed for a while.'],
+  HOWL: [null, 'Howls to bring its pack to where it last saw you.'],
+  MAGIC_ARMOR: [null, 'A holy aura: +3 defense for a while, and its attackers are hurt by its Faith.'],
+  BERSERK: [null, 'Flies into a rage: +3 attack and +3 speed for a while.'],
+  VENOM: [null, 'Poisons a foe up to 2 tiles away and slows it (-3 speed) for a while.'],
+  ACID: [null, 'Burns a foe beside it with acid, poisoning it for a while.'],
+  PETRIFY: [null, 'Stiffens a foe up to 12 tiles away: -4 speed for a while.'],
+  ARMOR_ALLY: [null, 'Shields an ally: +3 defense for a while.'],
+  HASTE_ALLY: [null, 'Speeds up an ally: +5 speed for a while.'],
+  HEAL_ALLY: [null, 'Heals an ally by half its health.'],
+  HEAL: [null, 'Heals itself fully, then has -3 defense for a while.'],
+  FREEZE: [null, 'Slows a foe up to 12 tiles away: -6 speed for a while.'],
+  WOLF_BITE: [null, 'A crippling bite: the foe beside it gets -4 speed for a while.'],
+  DISPEL: [null, 'Ends a foe\'s magical effects, shows it if invisible, and can drain its magic skills.'],
+  TELEPORT_AWAY: [null, 'Sends a foe up to 12 tiles away to a random spot 5 to 10 tiles off.'],
+  DASH: [null, 'Leaps to a spot up to 3 tiles away.'],
+  UPPERCUT: [null, 'Uppercuts the foe beside it, knocking it back a square. Charged by its blows.'],
+  FROSTBREATH: [null, 'Breathes frost at a foe up to 12 tiles away, slowing it (-4 speed) for a while.'],
+  MIND_BLAST: [null, 'Strikes a foe up to 12 tiles away with raw force of will, dazing it.'],
+  THROW: [null, 'Flings the foe beside it to a spot 2 to 4 tiles away.'],
+  BLESS_WEAPON: [null, 'Blesses its weapon: +5 attack for a while.'],
+  CRIPPLE: [null, 'Flays a foe up to 12 tiles away: bleeding and -4 speed for a while.'],
+  LIFESWAP: [null, 'Swaps health with a foe, up to each one\'s max health.'],
 };
 
 // Where the game lives, for links in shared scores
@@ -2993,7 +3029,7 @@ export class UI {
   // names (null if neither, so no ID shows)
   skillName(s) {
     if (this.db.strings.has(s.id)) return s.name;
-    return MONSTER_SKILLS[s.id] ? MONSTER_SKILLS[s.id][0] : null;
+    return (MONSTER_SKILLS[s.id] && MONSTER_SKILLS[s.id][0]) || null;
   }
 
   inspect(x, y, tapped = false) {
@@ -3039,7 +3075,8 @@ export class UI {
       const trait = a.trait && g.traitText(a);
       if (trait) put(box, h('p', { class: 'small trait' }, trait));
       for (const s of a.spells) {
-        const d = this.db.descriptions.get(s.id) || (MONSTER_SKILLS[s.id] && MONSTER_SKILLS[s.id][1]);
+        // (said of the monster: the original's own lines speak to the caster as you)
+        const d = MONSTER_SKILLS[s.id] && MONSTER_SKILLS[s.id][1];
         const n = this.skillName(s);
         if (d && n) put(box, h('p', { class: 'small' }, h('b', {}, n + ': '), d));
       }
