@@ -2,7 +2,7 @@
 import { Renderer } from './render.js';
 import { bumpActorIds, Game, Actor } from './game.js';
 import { getJson, setJson } from './store.js';
-import { xpForNext, xpForLevel, DIFFICULTY, EQUIP_SLOTS, hitChance as hitChanceUi, critChance, resistChance, effectiveSpeed } from './rules.js';
+import { xpForNext, xpForLevel, DIFFICULTY, EQUIP_SLOTS, hitChance as hitChanceUi, critChance, resistChance, effectiveSpeed, statFactor as statFactorUi } from './rules.js';
 import { CHANGELOG } from './changelog.js';
 import { prettify } from './tables.js';
 import { playerFrame } from './sprites.js';
@@ -2103,6 +2103,54 @@ export class UI {
     return out;
   }
 
+  // Ours: how a skill recharges, in numbers at your stats now (the original
+  // only names what it charges from): turns for a timed one, the share of a
+  // level's experience for one charged by XP (gainXp gives 3200 points a
+  // level's worth, times 1.15 per point of Faith or Intellect over 10),
+  // damaging turns for one charged by hits, damage taken for pain, rests
+  // for the pistol.
+  rechargeLines(s) {
+    const g = this.game, p = g.player;
+    const owned = p.spells.includes(s);
+    const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    const togo = (full, left) => (owned && left > 0 && left < full ? ` (${left} to go)` : '');
+    switch (s.chargeStat) {
+      case 'xp': {
+        const f = s.holy ? Math.pow(1.15, p.stat('faith') - 10) : s.unholy ? Math.pow(1.15, p.stat('intelligence') - 10) : 1;
+        // your XP counts difficulty and XP bonuses; the charge doesn't
+        const share = (s.required / (3200 * f)) * g.diff.xp * ((100 + p.buff('xp')) / 100);
+        const span = xpForNext(p.level) - xpForLevel(p.level);
+        const need = Math.ceil(share * span);
+        const left = Math.ceil(((s.required - s.points) / s.required) * need);
+        const pct = share >= 0.095 ? Math.round(100 * share) : Math.round(1000 * share) / 10;
+        return [`Recharges as you gain experience: a full charge takes ${pct}% of a level's worth (${need} XP at your level now${f !== 1 ? `, with your ${s.holy ? 'Faith' : 'Intellect'}` : ''})` + (owned && left > 0 && left < need ? `; ${left} XP to go` : '')];
+      }
+      case 'hits': {
+        const f = s.holy && s.unholy ? (statFactorUi(p.stat('faith')) + statFactorUi(p.stat('intelligence'))) / 20 : s.holy ? statFactorUi(p.stat('faith')) / 10 : s.unholy ? statFactorUi(p.stat('intelligence')) / 10 : 1;
+        const per = 100 * f;
+        const full = Math.ceil(s.required / per - 1e-9), left = Math.max(0, Math.ceil((s.required - s.points) / per - 1e-9));
+        return [`Recharges as you deal damage: a full charge takes ${plural(full, 'turn')} in which you hurt something${togo(full, left)}`];
+      }
+      case 'pain': {
+        const left = Math.max(0, Math.ceil(s.required - s.points));
+        return [`Recharges as you take damage: a full charge takes ${s.required} damage${togo(s.required, left)}`];
+      }
+      case 'rest': {
+        const rate = 60 * (s.id === 'PISTOL' ? (100 + p.buff('gun_reload')) / 100 : 1);
+        const full = Math.ceil(s.required / rate);
+        const left = Math.max(0, Math.ceil((s.required - s.points) / rate));
+        return [`Reloads as you rest: ${plural(full, 'rest')}${togo(full, left)}`];
+      }
+      default: {
+        const rate = g.chargeRate(p, s);
+        if (!(rate > 0)) return owned ? ['Not recharging right now'] : [];
+        const full = Math.ceil(s.required / rate - 1e-9);
+        const left = Math.max(0, Math.ceil((s.required - s.points) / rate - 1e-9));
+        return [`Full recharge: ${plural(full, 'turn')} at your stats now${togo(full, left)}`];
+      }
+    }
+  }
+
   inspectSpell(s, slot = null) {
     const g = this.game;
     const r = s.row;
@@ -2127,20 +2175,7 @@ export class UI {
       lines.push(`MP cost: ${m.cost} (you have ${m.have}` + (m.turns === null ? m.cost > m.max ? `, and at most ${m.max})` : ')' : m.turns > 0 ? `: enough in ${m.turns} turn${m.turns === 1 ? '' : 's'})` : ')'));
       if (s.chargeStat === 'xp') lines.push('Casting it lowers your max MP by as much, until you gain XP');
       else lines.push(`MP refills about ${m.perTurn < 1 ? m.perTurn.toFixed(2).replace(/0$/, '') : m.perTurn.toFixed(1)} a turn (more with Intellect)`);
-    } else if (['hits', 'pain', 'xp'].includes(s.chargeStat)) lines.push(s.chargeStat === 'hits' ? 'Recharges when you deal damage' : s.chargeStat === 'pain' ? 'Recharges as you take damage' : 'Recharges as you gain experience');
-    else if (s.chargeStat === 'rest' && g.player.spells.includes(s)) {
-      const rate = 60 * (s.id === 'PISTOL' ? (100 + g.player.buff('gun_reload')) / 100 : 1);
-      const full = Math.ceil(s.required / rate);
-      const left = Math.max(0, Math.ceil((s.required - s.points) / rate));
-      lines.push(`Reloads as you rest: ${full} rest${full === 1 ? '' : 's'}` + (left > 0 && left < full ? ` (${left} to go)` : ''));
-    } else if (g.player.spells.includes(s)) {
-      const rate = g.chargeRate(g.player, s);
-      if (rate > 0) {
-        const full = Math.ceil(s.required / rate - 1e-9);
-        const left = Math.max(0, Math.ceil((s.required - s.points) / rate - 1e-9));
-        lines.push(`Full recharge: ${full} turn${full === 1 ? '' : 's'}` + (left > 0 && left < full ? ` (${left} to go)` : ''));
-      } else lines.push('Not recharging right now');
-    }
+    } else lines.push(...this.rechargeLines(s));
     const box = h('div', { class: 'panel' },
       h('div', { class: 'card' }, h('img', { src: this.atlas.iconUrl('spells', s.sprite, 48) }), h('div', {}, h('div', { class: 'name' }, s.name),
         ...lines.slice(0, d ? 2 : 1).map((l) => h('div', { class: 'line' }, l)),
@@ -2481,6 +2516,7 @@ export class UI {
       const T = r.Target;
       lines.push(T === 0 ? 'Cast on yourself' : T === 2 ? `Target an empty spot within ${r.Range}` : T === 4 ? 'Target an adjacent enemy' : T === 5 ? `Target an ally within ${r.Range}` : `Range ${r.Range}`);
       if (sp.magical) lines.push('Magical: can be resisted and dispelled');
+      lines.push(...this.rechargeLines(sp));
     }
     const req = [];
     req.push(`Ranks ${have}/${g.talentTiers(t) >= 99 ? '∞' : g.talentTiers(t)}`);

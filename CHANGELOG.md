@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 15 December 2026
 
+- **Every skill says how it recharges, in numbers.** A skill's card and a talent that teaches one now give: turns for a full recharge at your stats now; for one that charges with experience, the share of a level's worth and how many XP that is at your level ("76% of a level's worth, 63 XP at your level now, with your Intellect"); for one charged by your blows, how many turns of hurting something; damage taken for one charged by pain; rests for the pistol. A skill you have that's part charged also says how much is left to go.
 - **Form Wisp says its Wisps add up.** Its card now ends "each cast adds another": every Wisp stays until it dies, so casting again gives you one more rather than replacing the last, as in the original.
 - **Curses read in red.** On an effect's page, the before and after values of a stat it lowers ("Speed: 4 → 0", "Turn time: 1.50s → 1.96s") are now red, and green only for a stat it raises.
 - **Poison and bleeding skills say how much they hurt.** A monster's card now gives the numbers for Acid (2 damage on about half of your turns), Venom (1 on about half, and -3 speed) and Flay (0, 1 or 2 a turn, and -4 speed), so you can see it's a coin flip each turn.
