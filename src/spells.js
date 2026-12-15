@@ -1062,10 +1062,11 @@ export function installSpells(Game) {
     let cost = 5 * Math.pow(offense * defense * magic * loyal * mood, 0.51);
     cost = 5 * Math.ceil(cost / 5);
     // ours: half the original's price, and half that again once it's down
-    // to half its health or less; still in fives
+    // to half its health or less, each halving dropping any half a gold
     const life = t.buff('life');
     const hurt = t.hp + life <= 0.5 * (t.maxHp + life);
-    cost = 5 * Math.ceil((cost * (hurt ? 0.25 : 0.5)) / 5);
+    cost = Math.floor(cost / 2);
+    if (hurt) cost = Math.floor(cost / 2);
     return Math.round(cost);
   };
 
