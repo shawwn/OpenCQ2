@@ -538,6 +538,9 @@ export class UI {
   }
 
   startRun(sel) {
+    // a fresh log, as when a run starts from the title (Restart used to keep
+    // the last run's lines)
+    this.logEl.innerHTML = '';
     const g = new Game(this.db);
     this.game = g;
     // kept for Restart (HighScoreState's UI_RESTART: the same hero again)
@@ -1034,6 +1037,12 @@ export class UI {
 
   afterLoad() {
     this.closeOverlay();
+    // a new run, a load or a continue: the HUD and the pad come back (a death
+    // or a won act hides them, and a run started after one used to begin
+    // without them), and no cutscene is left over
+    this.hudTop.style.visibility = this.hudBottom.style.visibility = this.pad.style.visibility = '';
+    this.cutscene = false;
+    this.renderer.camFocus = null;
     this.renderer.clearFloats();
     this.snapCam = true;
     this.flushEvents();
