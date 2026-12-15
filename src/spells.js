@@ -270,6 +270,8 @@ export function installSpells(Game) {
   P.rollImpact = function (user, S, victim, a, range) {
     const im = { target: a, resisted: false, damage: 0, crit: false };
     let res = a.stat('spellResist') - user.buff('antiSpellResist');
+    // ours: your Willpower carries to the Wisps you've formed
+    if (user.kind === 'mob' && user.mobId === 'Wisp' && this.player && user !== this.player && this.factionOf(user) === this.factionOf(this.player)) res -= this.player.buff('antiSpellResist');
     if (a.isPlayer && this.hasSpy(this.spyGroup(user), 'spellResist')) res += 2;
     let pct = resistChance(res);
     if (a.kind === 'mob') pct += this.diff.enemyResist;

@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 15 December 2026
 
+- **Willpower helps your Wisps.** The Wizard's Willpower talent now also lowers enemies' magic resistance against the spells your Wisps cast (their Fireball and Teleport Away), and its talent page says so. Against a monster with 4 resistance, Willpower 2 cut its resists of a Wisp's spells from about 58% to 35%.
 - **Every skill says how it recharges, in numbers.** A skill's card and a talent that teaches one now give: turns for a full recharge at your stats now; for one that charges with experience, the share of a level's worth and how many XP that is at your level ("76% of a level's worth, 63 XP at your level now, with your Intellect"); for one charged by your blows, how many turns of hurting something; damage taken for one charged by pain; rests for the pistol. A skill you have that's part charged also says how much is left to go.
 - **Form Wisp says its Wisps add up.** Its card now ends "each cast adds another": every Wisp stays until it dies, so casting again gives you one more rather than replacing the last, as in the original.
 - **Curses read in red.** On an effect's page, the before and after values of a stat it lowers ("Speed: 4 → 0", "Turn time: 1.50s → 1.96s") are now red, and green only for a stat it raises.

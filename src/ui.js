@@ -2506,6 +2506,7 @@ export class UI {
     if (d) lines.push(d);
     // stat gains per rank (a taught skill is described below instead)
     lines.push(...this.talentRanks(t));
+    if (t.Talent === 'T_WILLPOWER') lines.push('Your Wisps\' spells get past resistance the same way.');
     // the skill it teaches: only what the description doesn't already say
     const sp = t.NewSkill ? g.makeSpell(t.NewSkill) : null;
     if (sp) {
