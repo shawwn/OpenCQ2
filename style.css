@@ -167,6 +167,8 @@ button.subtle { background: transparent; color: var(--muted); }
 .card .line.req { color: #9b9b96; font-size: 14px; margin-top: 4px; }
 
 .bflist { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; pointer-events: none; }
+.bflist.inspecting { pointer-events: auto; }
+.bflist.inspecting .bf { cursor: pointer; border-radius: 6px; outline: 1px dashed rgba(240,200,80,0.55); outline-offset: 1px; }
 .bf { display: flex; align-items: flex-start; gap: 5px; }
 .bficon { position: relative; width: 24px; height: 24px; flex: none; background: rgba(20,16,28,0.75); border-radius: 4px; }
 .bficon img { width: 24px; height: 24px; image-rendering: pixelated; display: block; }

@@ -28,6 +28,7 @@ Where the original's mobile and desktop builds differ (Configuration.shouldUseMo
 - Title, help, death and victory screens are our own layout. Continue follows the original (respawn at level start) but is free for now: FREE_CONTINUES in ui.js. The original costs 2000/3500/5000 morale by difficulty, +50% per continue.
 - High score list is our own layout (same fields as HighScoreState: class, level, perks, progress, kills, gold, time, killer, spells and belt).
 - Two floats are ours by choice: "+N stat" when a spell changes a stat (in showBuff's wording), and "Carapace!" when transforming.
+- The lens on the effect list under your bars (a page per effect: its source's description, turns left, and each stat change with its readouts) is ours.
 - The Hero tab's inspect lens and stat explanations are ours; the original has no drop or unequip for worn gear, so neither do we.
 - Item cards show a few stats the original hides (STAT_FORMAT HIDE), such as the Consecrate marker.
 - Consumables also list what they do in plain words (effect, buffs with their duration in turns, damage, how they're used). That text is ours: the original's popup shows the description and each buff as a stat line only. Special effects on gear show their descriptions.txt line instead of just the stat's name.

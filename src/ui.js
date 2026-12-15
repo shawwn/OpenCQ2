@@ -2164,9 +2164,11 @@ export class UI {
       const col = isFlagStat(k) || v === 0 ? '#fff' : v > 0 ? '#4ee35c' : '#e34e4e';
       return h('div', { class: 'bfx', style: `color:${col}` }, txt);
     };
-    const entry = (sheet, sprite, frac, name, buffs) => {
+    // inspecting: tap an effect to read about it
+    const insp = this.mode && this.mode.type === 'inspect';
+    const entry = (sheet, sprite, frac, name, buffs, t) => {
       const used = Math.max(0, Math.min(1, 1 - frac));
-      rows.push(h('div', { class: 'bf' },
+      rows.push(h('div', { class: 'bf', onclick: insp ? () => this.inspectEffect(t || { name, buffs, bush: true, icon: sprite, isItem: sheet === 'items' }) : null },
         h('div', { class: 'bficon' }, sprite ? h('img', { src: this.atlas.iconUrl(sheet, sprite, 32) }) : null,
           used > 0.005 ? h('i', { style: `background:conic-gradient(from ${360 * (1 - used)}deg, rgba(0,0,0,0.5) 0 ${360 * used}deg, transparent ${360 * used}deg 360deg)` }) : null),
         h('div', { class: 'bftext' }, h('div', { class: 'bfname' }, name), ...Object.entries(buffs).map(([k, v]) => line(k, v)).filter(Boolean))));
@@ -2179,11 +2181,65 @@ export class UI {
         const s = g.makeSpell(t.spellId);
         if (s) sprite = s.sprite;
       }
-      entry(sheet, sprite, frac, t.name || '', t.buffs);
+      entry(sheet, sprite, frac, t.name || '', t.buffs, t);
     }
     // standing in bushes is shown as an effect too
     if (g.map && g.map.get(p.x, p.y) === 'bush' && !g.overTerrain(p)) entry('items', 'boots', 1, this.db.str('Bushes', 'Bushes'), { stealth: 2, defense: -2 });
-    return h('div', { class: 'bflist' }, ...rows);
+    return h('div', { class: 'bflist' + (insp ? ' inspecting' : '') }, ...rows);
+  }
+
+  // Ours: an effect on you, read with the lens: what made it, how long it
+  // has left, and what each of its stat changes means now (as the Hero
+  // tab's stat pages: your value without it and with it, and the readouts,
+  // such as the chance to block, against this level's monsters).
+  inspectEffect(t) {
+    const g = this.game, p = g.player;
+    this.cancelMode();
+    const spell = t.spellId ? g.makeSpell(t.spellId) : null;
+    const sprite = t.icon || (spell && spell.sprite) || null;
+    const desc = t.bush ? '' : (t.spellId && this.db.descriptions.get(t.spellId)) || '';
+    const perTurn = 60 / p.speedEff();
+    const left = t.permanent || !Number.isFinite(t.ticks) || t.ticks > 1e8 ? null : Math.max(1, Math.ceil(t.ticks / perTurn));
+    const total = left == null || !t.total ? null : Math.max(left, Math.ceil(t.total / perTurn));
+    const lines = [];
+    const scale = (k) => (k === 'metabolic' ? 1 : 1 + p.buff('metabolic'));
+    for (const [k, v] of Object.entries(t.buffs || {})) {
+      if (!this.db.strings.has(k) && !t.bush) continue; // as the panel: unnamed stats stay hidden
+      const name = this.statName(k);
+      const col = isFlagStat(k) || v === 0 ? '#fff' : v > 0 ? '#4ee35c' : '#e34e4e';
+      lines.push(h('div', { class: 'readout', style: `color:${col};font-weight:600` }, isFlagStat(k) ? name : `${v > 0 ? '+' : ''}${v}${isPercentStat(k) ? '%' : ''} ${name}`));
+      if (!isFlagStat(k) && (this.statReadout(k, 0) || k === 'life')) {
+        // your value with every effect, and without this one
+        const now = this.statValue(k, true);
+        const before = now - (t.bush ? v : scale(k) * v);
+        const show = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+        lines.push(h('div', { class: 'readout' }, h('span', { class: 'dull' }, `${k === 'life' ? 'Max HP' : name.charAt(0).toUpperCase() + name.slice(1)}: `), h('span', { class: 'val' }, `${show(before)} → ${show(now)}`)));
+        const r0 = this.statReadout(k, before), r1 = this.statReadout(k, now);
+        if (r0 && r1) r0.forEach(([label, a], i) => lines.push(h('div', { class: 'readout' }, h('span', { class: 'dull' }, label + ': '), h('span', { class: 'val' }, `${a} → ${r1[i][1]}`))));
+      } else if (['poison', 'fire', 'bleed', 'vampiric'].includes(k) && v < 0) {
+        // damage over time, as ongoing() deals it to you
+        const n = -v * scale(k);
+        const [how, share] = {
+          poison: [`${n} damage on about half of your turns`, 0.5],
+          fire: [`${n} damage each turn`, 1],
+          bleed: [`${n} damage on a third of your turns, ${2 * n} on another third, none on the rest`, 1],
+          vampiric: [`${n} damage on about one turn in six`, 0.17],
+        }[k];
+        lines.push(h('p', { class: 'small' }, how + (left ? `: about ${Math.round(n * share * left)} more before it ends.` : '.')));
+      } else {
+        const d = this.db.descriptions.get(k);
+        if (d) lines.push(h('p', { class: 'small' }, d.replace(/^[A-Z_ ]+:\s*/, '')));
+      }
+    }
+    const box = h('div', { class: 'panel' },
+      h('div', { class: 'row', style: 'align-items:center;gap:10px' },
+        sprite ? h('img', { src: this.atlas.iconUrl(t.isItem ? 'items' : 'spells', sprite, 40), style: 'width:40px;height:40px;image-rendering:pixelated' }) : null,
+        h('h3', { style: 'margin:0' }, t.name || 'Effect')),
+      desc ? h('p', { class: 'desc' }, h('i', {}, desc)) : null,
+      h('p', { class: 'small' }, t.bush ? 'While you stand in bushes.' : left == null ? 'Lasts until it\'s taken away.' : `${left} turn${left === 1 ? '' : 's'} left${total && total > left ? ` of ${total}` : ''} (at your speed now).`),
+      ...lines,
+      h('button', { onclick: () => this.closeOverlay() }, 'Close'));
+    this.openOverlay(box);
   }
 
 
