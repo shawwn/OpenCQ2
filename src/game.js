@@ -2674,6 +2674,12 @@ export class Game {
     if (this.metaRun) this.metaRun.numEnemiesAlerted++;
     if (m.behaviour !== 'Trap' && m.behaviour !== 'Tentacle') m.skipNextTurn = true;
     m.alertedAt = Date.now();
+    // Act 4 (beta): a shield-bearer turns its shield to you as it notices
+    // you, before its startled pause (or your first blow is a flank)
+    if (m.trait === 'shield') {
+      const t = src && src.x != null ? src : this.player;
+      this.faceToward(m, t.x, t.y);
+    }
     if (m.behaviour !== 'Trap' && m.behaviour !== 'Tentacle') {
       this.events.push({ type: 'startle', a: m });
       // CqMob.setAware: its cry, however it noticed you, seen or not

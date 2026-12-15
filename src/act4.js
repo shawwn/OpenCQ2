@@ -66,7 +66,7 @@ const DESCRIPTIONS = {
 
 // What each new monster does differently, for the inspect card.
 const TRAIT_TEXT = {
-  shield: 'Shield: blocks half the blows from the side it faces (the way it last moved or struck). A blow to its side or back always lands, and lands hard.',
+  shield: 'Shield: blocks three blows in four from the side it faces (toward you once it has noticed you, then the way it last moved or struck). A blow to its side or back always lands, and lands hard.',
   explode: 'When it dies it catches fire, and a turn later it bursts, burning everyone still next to it, friend or foe. Even the Ashmother.',
   banner: 'Rallies every monster that can see it: +2 attack and +2 defense. Keeps away from you.',
   thief: 'Steals gold when it hits you, then runs. Catch it to get the gold back with interest.',
@@ -335,7 +335,7 @@ export function installAct4(Game) {
     const [fx, fy] = def.faceDir;
     const along = dx * fx + dy * fy, across = Math.abs(dx * fy - dy * fx);
     if (along <= 0 || across > along) return false;
-    if (R.next() >= 0.5) return false;
+    if (R.next() >= 0.75) return false;
     this.events.push({ type: 'swing', a: att, d: def, hard: false });
     this.events.push({ type: 'block', a: att, d: def });
     this.float(def, 'Blocked!', '#c8d8ff', true);
