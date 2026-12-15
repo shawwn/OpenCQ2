@@ -2,6 +2,10 @@
 
 What changed in OpenCQ2, newest first. The game shows this under **What's new** on the title screen. Differences from the original that remain, and the original's bugs we fixed on purpose, are listed in docs/todo.md; docs/worklog.md has the fuller story of each day's work.
 
+## 15 December 2026
+
+- **The Altar's Blessing is shorter and doesn't stack (Act 4 (beta)).** Stepping on a fallen altar priest's burning altar still heals you and blesses you with +3 attack and defense, but the blessing now lasts 15 of your turns. It was meant to last 12 and by mistake lasted about 120 at normal speed, and with four altars you could stack four at once (+12). A second altar now renews the blessing instead of adding to it.
+
 ## 14 December 2026
 
 - **Bleedstrike and poison strike say how much they hurt.** Gear with them now gives the numbers on its card and in "If you equip it": bleeding deals 0, 1 or 2 damage on each of the victim's turns for 4 to 9 turns (about 7 in all to a speed 10 monster), poison 1 damage on about half its turns for 5 to 11 turns (about 4 in all). A new one replaces the old rather than stacking. The "If you equip it" line also no longer repeats the stat's name in capitals ("bleedstrike 0% → 50%: BLEEDSTRIKE: ...").
