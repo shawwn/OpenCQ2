@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 14 December 2026
 
+- **"Blocked!" when a shield stops your blow.** A Dragon Knight or Scale Captain whose shield turns your attack aside now shows "Blocked!" over it (it said "Shield!").
 - **Your Shadow's card speaks as yours.** Its skills are your own, so its card now gives their descriptions as your skill cards do ("Renders you invisible for a few seconds"), where other monsters' cards describe what the monster does.
 - **The damage on your card and your Shadow's includes your weapon.** Looking at yourself or your Shadow showed your bare-handed damage; it now shows the damage you deal, weapon and bonuses included.
 - **No more skill IDs on monster cards.** Looking at a Wyrmling or a Dragonling listed "FLIGHT_SHORT" among its skills. The original game never names seven monster skills, so they now have names and a line each of our own: Short Leap and Long Leap (Dragonlings, Wyrmlings, Raptors, Xiatol), Fire Breath (Dragonlings), Fling (Shiurath), Summon Elemental (Conjurors), Call Minions (Asterion) and Brood (the Spider Queen). They name the skill only on the card. Using one still floats nothing, as in the original.
