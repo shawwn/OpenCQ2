@@ -397,6 +397,7 @@ export class Game {
       const p = this.player;
       p.x = map.start[0];
       p.y = map.start[1];
+      this.lootCheckedAt = null;
       p.ap = AP_TURN;
       // buffs, their countdowns and spell charges all carry over, as in the original
       for (const s of p.spells) if (s) s.points = Math.max(s.points, 0);
@@ -1060,6 +1061,8 @@ export class Game {
     else if (cmd.type === 'useLoot') used = this.playerUseLoot(cmd.loot, cmd.x, cmd.y);
     else if (cmd.type === 'descend') used = this.tryDescend();
     else if (cmd.type === 'combine') used = this.combineItems(cmd.a, cmd.b);
+    // a skill or item that moved you onto something
+    if (used && !this.prompt) this.checkLandedOn();
     if (used) this.endPlayerTurn();
     this.inPlayerAct = false;
     return used;
@@ -1396,7 +1399,21 @@ export class Game {
     if (p.buff('classicist') > 0 && p.mana < p.manaMax) this.adjustMana(p, p.manaMax - p.mana);
   }
 
+  // GameState adds GameUI.checkTileItems to your onMove: every move that
+  // puts you on a new tile (a step, but also a teleport, a charge, a dash,
+  // a gun's recoil, being thrown) looks at what lies there. Steps already
+  // do; this catches the rest, once per tile you land on.
+  checkLandedOn() {
+    const p = this.player;
+    if (!p || !p.alive || this.state === 'dead') return;
+    const at = p.x + ',' + p.y;
+    if (this.lootCheckedAt === at) return;
+    this.lootCheckedAt = at;
+    if (this.lootAt(p.x, p.y)) this.pickupHere(false);
+  }
+
   pickupHere(explicit) {
+    this.lootCheckedAt = this.player.x + ',' + this.player.y;
     const l = this.lootAt(this.player.x, this.player.y);
     if (!l) return;
     // something you just put down stays down while you wait on it; walking
@@ -1983,6 +2000,8 @@ export class Game {
         this.finalBossCheck();
         this.updateFov();
         this.state = 'ready';
+        // a monster that moved you onto something (thrown, sent away)
+        if (!this.prompt) this.checkLandedOn();
         this.checkShop();
         return;
       }
