@@ -3142,6 +3142,8 @@ export class Game {
     // as the original's actInDirection: a wall is a dead end unless someone to hit stands in it
     if (!this.map.passable(x, y) && !door && !(occ && occ !== m && this.canAttack(m, occ))) return false;
     if (dx) m.facing = dx;
+    // Act 4 (beta): a shield-bearer turns its shield the way it steps
+    if (m.trait === 'shield') this.faceToward(m, x, y);
     if (occ && occ !== m) {
       if (!occ.isMerchant) {
         if (!this.canAttack(m, occ)) return false;
