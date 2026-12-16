@@ -2,6 +2,10 @@
 
 What changed in OpenCQ2, newest first. The game shows this under **What's new** on the title screen. Differences from the original that remain, and the original's bugs we fixed on purpose, are listed in docs/todo.md; docs/worklog.md has the fuller story of each day's work.
 
+## 16 December 2026
+
+- **No more stray lines above items on iPhone.** Safari could pick up the edge of the next picture on the art sheet when it drew a small, scaled sprite, so a blue glove on the floor showed two short lines of the cape drawn above it on the sheet, made bright by the glow of a magic item. Each sprite is now cut out with a clear border before it's drawn, so nothing from its neighbours can show.
+
 ## 15 December 2026
 
 - **Shield-bearers turn their shield the way they walk.** In Act 4 (beta), a shield guard's ordinary step didn't turn its shield, so one could walk toward you with its shield still facing the way it was before. Now every step turns it (the steel bar on its guarded side follows), as it already did when the guard struck or noticed you.

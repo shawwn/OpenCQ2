@@ -365,16 +365,36 @@ export class Atlas {
     }
     const sx = (frame % sh.cols) * sh.size;
     const sy = Math.floor(frame / sh.cols) * sh.size;
+    const cut = this.cutOut(img, sx, sy, sh.size);
     ctx.save();
     if (opts.alpha != null) ctx.globalAlpha = opts.alpha;
     if (opts.flip) {
       ctx.translate(dx + dsize, dy);
       ctx.scale(-1, 1);
-      ctx.drawImage(img, sx, sy, sh.size, sh.size, 0, 0, dsize, dsize);
+      ctx.drawImage(cut, 1, 1, sh.size, sh.size, 0, 0, dsize, dsize);
     } else {
-      ctx.drawImage(img, sx, sy, sh.size, sh.size, dx, dy, dsize, dsize);
+      ctx.drawImage(cut, 1, 1, sh.size, sh.size, dx, dy, dsize, dsize);
     }
     ctx.restore();
+  }
+
+  // One frame cut out of its sheet onto a canvas of its own with a clear
+  // pixel all round. Drawn scaled by a fraction, Safari reads a little past
+  // a sub-rectangle of a sheet and smears in the edge of the sprite next to
+  // it (an item's glow then turns that sliver into a bright line).
+  cutOut(img, sx, sy, size) {
+    this._cuts = this._cuts || new WeakMap();
+    let m = this._cuts.get(img);
+    if (!m) this._cuts.set(img, (m = new Map()));
+    const k = sx + ',' + sy + ',' + size;
+    let c = m.get(k);
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = c.height = size + 2;
+      c.getContext('2d').drawImage(img, sx, sy, size, size, 1, 1, size, size);
+      m.set(k, c);
+    }
+    return c;
   }
 
   drawNamed(ctx, sheetKey, name, dx, dy, dsize, opts = {}) {
