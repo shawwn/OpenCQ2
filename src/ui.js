@@ -526,16 +526,16 @@ export class UI {
         h('div', { class: 'classes' }, ...db.classes.map((c) => {
           const f = playerFrame(c.Sprite, sel.female, sel.skin, '');
           // ChapterSelectCharacter2: the hardest difficulty this class has
-          // cleared the chosen act on, as its icon in the portrait's corner,
-          // and the continue icon if that clear used continues
+          // cleared the chosen act on, as its icon in the portrait's corner
           // (HighScoreSystem.getHighestDifficultyClear: the first record of the
-          // highest difficulty)
+          // highest difficulty). Ours: only clears made without a continue
+          // count (the original counts any, and adds the continue icon to
+          // one that used them)
           let best = null;
-          if (clsOpen(c.ID)) for (const r of scores) if (r.finished && !r.tower && r.chapter === sel.chapter && r.classId === c.ID && (!best || (r.difficulty || 0) > (best.difficulty || 0))) best = r;
-          return h('button', { class: 'cls' + (sel.classId === c.ID ? ' on' : '') + (clsOpen(c.ID) ? '' : ' locked'), title: best ? `Cleared on ${DIFFICULTY[best.difficulty || 0].name}` : '', onclick: () => { sel.classId = c.ID; render(); } },
+          if (clsOpen(c.ID)) for (const r of scores) if (r.finished && !r.tower && !(r.continues > 0) && r.chapter === sel.chapter && r.classId === c.ID && (!best || (r.difficulty || 0) > (best.difficulty || 0))) best = r;
+          return h('button', { class: 'cls' + (sel.classId === c.ID ? ' on' : '') + (clsOpen(c.ID) ? '' : ' locked'), title: best ? `Cleared on ${DIFFICULTY[best.difficulty || 0].name} without continues` : '', onclick: () => { sel.classId = c.ID; render(); } },
             h('span', { class: 'cls-pic' }, h('img', { src: this.atlas.iconUrl('player', f, 48) }),
-              best ? h('img', { class: 'cleared', alt: `Cleared on ${DIFFICULTY[best.difficulty || 0].name}`, src: this.imgUrl(`menu_difficulty_${(best.difficulty || 0) + 1}_png`, 32) }) : null,
-              best && best.continues > 0 ? h('img', { class: 'continued', alt: 'with continues', src: this.imgUrl('continue_png', 32) }) : null),
+              best ? h('img', { class: 'cleared', alt: `Cleared on ${DIFFICULTY[best.difficulty || 0].name} without continues`, src: this.imgUrl(`menu_difficulty_${(best.difficulty || 0) + 1}_png`, 32) }) : null),
             h('span', {}, mark(clsOpen(c.ID), clsOwn(c.ID)) + db.str(c.ID, prettify(c.ID))));
         })),
         !clsOwn(sel.classId) ? (clsRow(sel.classId).MoraleUnlock === 1
