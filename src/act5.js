@@ -1086,7 +1086,7 @@ export function installAct5(Game) {
     if (def.isPlayer && def.guard === 'blow') {
       this.float(def, 'Parried!', '#d8e4f0', true);
       this.events.push({ type: 'block', a: att, d: def });
-      if (adjacent) this.riposte(def, att);
+      if (adjacent) this.a5Riposte(def, att);
       else if (att.stance) this.stagger(att);
       this.a5Guarded(def, att);
       return true;
@@ -1095,7 +1095,7 @@ export function installAct5(Game) {
       def.guardHit = true;
       this.float(def, 'Parried!', '#d8e4f0', true);
       this.events.push({ type: 'block', a: att, d: def });
-      this.riposte(def, att);
+      this.a5Riposte(def, att);
       return true;
     }
     return false;
@@ -1103,7 +1103,8 @@ export function installAct5(Game) {
 
   // The parried striker reels back a step and the parrier follows it in;
   // if something stands behind it they crash together, and both lose a turn.
-  P.riposte = function (by, att) {
+  // (a5Riposte, not riposte: that name is Vital Strike's, in spells.js)
+  P.a5Riposte = function (by, att) {
     this.stagger(att);
     if (att.big || (att.a5 && att.a5.heavy)) return;
     if (by.isPlayer && this.a5Mode === 'styles' && by.classId !== 'FIGHTER' && this.styleRiposte(by, att)) return;

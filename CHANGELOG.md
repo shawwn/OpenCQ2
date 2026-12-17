@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 17 December 2026
 
+- **Fixed: Vital Strike did no damage.** Since Act 5's first build earlier today, it ran Act 5's parry riposte instead of its own strike, in every act and with any weapon: the target only reeled back a step, with no blow, no bleeding or crippling from a blade, no sleep or daze from a mace or staff, and no throw unarmed. It strikes as it should again. (The two had been given the same name in the code; the parry's is now its own.)
 - **Act 5 (experimental), build 5G "The Champion's Stance".**
   - Act 5 is fuller: a new level, The Barracks (on the original's town fort), and more of the Order on every level. It now has as many monsters as any of Acts 1 to 3: 154 over its six levels, against 130, 129 and 145 in their plot rows.
   - The Champion fights differently. Her stance turns aside every blow and spell unless she's open: staggered by a guard you made in full, off balance after a move that missed, or left open after a guard you waited out. While she's open your blows can't miss. A gold shield over her head shows the stance; it reads OPEN when she is.
