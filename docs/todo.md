@@ -19,6 +19,12 @@ Where the original's mobile and desktop builds differ (Configuration.shouldUseMo
 - It stays out of the play stats the original's achievements test (clears, deaths, streaks); kills and morale still count. Numbers are a first pass and will change.
 - Also ours in it: shields that block three blows in four from the front, sneak attacks included (a shield-bearer turns to you when it notices you, and turns its shield the way it steps or strikes), flanking (a blow to a shield-bearer's side or back always lands as a critical), one named champion per level from 2 to 6 (2.5x health, +2 attack and defense, a better drop), mimic chests from level 3 (hop a quarter tile every 2.4 seconds; opened, they spring up and you get the first move; drop two loot rolls), Your Shadow in the Ashen Court (an exact copy of the player: health, stats, gear, talents and the spells that can work against the player; drops an item), barks, the Ashmother's lines, altar blessings, and Zealots during her flights whose bursts hurt her.
 
+## Act 5 (experimental): ours entirely
+- A fifth act the original doesn't have: the Proving Grounds (src/act5.js, src/levelgen/arena.js). It plays as chapter 6 and shows as "Act 5 (experimental)"; it opens with Act 4, once Act 3 is cleared. It exists to try out guarding, and each playtest build is named (ACT5_BUILD, shown on the New adventure screen). The first is 5A "Marked Tiles".
+- Its rules are all ours: Parry and Absorb (actions that last until your next turn), monsters that only attack with wound-up moves that mark the tiles they will hit and land on whoever stands there (friendly fire included), the riposte (stagger, a step back and you following, crashes into whoever stands behind), reflected bolts and arrows, and spells charging by a third per guard that works.
+- Its monsters are recolours of art the original uses (guard_2, mage_blue, bandit_archer, bandit_long_swords, ogre_mace, mage_purple, knight_shield, darkpaladin_2, guard_captain); the first three levels use the original's generators (MonasteryExt, MonasteryInt, Palace1) and the arena is our own script.
+- It stays out of the play stats the original's achievements test, as Act 4 does. Numbers are a first pass.
+
 ## Rules that are ours
 - The difficulty icon on each class at New adventure counts only wins made without a continue (the original's getHighestDifficultyClear counts any win and marks one that used continues).
 - Willpower (antiSpellResist) also counts for the spells of Wisps on your side; the original counts only the caster's own.

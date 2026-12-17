@@ -501,9 +501,20 @@ export class Renderer {
       const col = { breath: '255,110,30', ember: '255,170,40', land: '120,40,160', lava: '255,60,20' };
       for (const dz of game.danger) {
         if (!m.seen[m.i(dz.x, dz.y)]) continue;
-        ctx.fillStyle = `rgba(${col[dz.src] || '255,80,30'},${pulse})`;
+        const c = col[dz.src] || (dz.kind ? { blow: '235,60,45', spell: '50,125,245', slam: '155,80,238', mixed: '235,60,45' }[dz.kind] : '255,80,30');
+        ctx.fillStyle = `rgba(${c},${pulse})`;
         ctx.fillRect(ox + dz.x * T, oy + dz.y * T, T, T);
-        ctx.strokeStyle = `rgba(${col[dz.src] || '255,80,30'},0.8)`;
+        // Act 5 (experimental): a blow and a spell at once, red over blue
+        if (dz.kind === 'mixed') {
+          ctx.fillStyle = `rgba(50,125,245,${pulse + 0.1})`;
+          ctx.beginPath();
+          ctx.moveTo(ox + (dz.x + 1) * T, oy + dz.y * T);
+          ctx.lineTo(ox + (dz.x + 1) * T, oy + (dz.y + 1) * T);
+          ctx.lineTo(ox + dz.x * T, oy + (dz.y + 1) * T);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.strokeStyle = `rgba(${c},0.8)`;
         ctx.lineWidth = 1;
         ctx.strokeRect(ox + dz.x * T + 1.5, oy + dz.y * T + 1.5, T - 3, T - 3);
       }
@@ -1403,6 +1414,11 @@ export class Renderer {
         }
       }
     }
+    // Act 5 (experimental): a wound-up move's badge over its head (red: a
+    // blow, Parry it; blue: a spell, Absorb it; violet: a slam, get clear),
+    // with how many moves you have before it lands; a raised guard shows as
+    // a silver shield
+    if (a.alive && (a.windup || a.guardUp) && game.a5Eta) this.drawA5Badge(game, a, dx, dy, T, alpha * fade);
     const hpFrac = a.totalHp / a.totalMaxHp;
     // CqActor.updateHealthBar: an invisible enemy's bar would give it away
     const hidden = a.faction !== 'player' && !a.isPlayer && a.buff('invisible') > 0;
@@ -1422,5 +1438,57 @@ export class Renderer {
       ctx.fillRect(bx, by, bw * Math.max(0, hpFrac), bh);
       ctx.restore();
     }
+  }
+
+  drawA5Badge(game, a, dx, dy, T, alpha) {
+    const ctx = this.ctx;
+    const cx = dx + T / 2, cy = dy - T * 0.2, r = T * 0.27;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (a.windup) {
+      const col = { blow: '#e0402f', spell: '#2f7cf0', slam: '#9b50ee', mixed: '#e0402f' }[a.windup.kind] || '#e0402f';
+      const n = game.a5Eta(a);
+      const now = n === 1;
+      const rr = r * (now ? 1.08 + 0.1 * Math.sin(performance.now() / 90) : 1);
+      ctx.beginPath();
+      ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+      ctx.fillStyle = col;
+      ctx.fill();
+      if (a.windup.kind === 'mixed') {
+        // half red, half blue
+        ctx.beginPath();
+        ctx.arc(cx, cy, rr, -Math.PI / 4, (3 * Math.PI) / 4);
+        ctx.closePath();
+        ctx.fillStyle = '#2f7cf0';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+      }
+      ctx.lineWidth = Math.max(1.5, T / 16);
+      ctx.strokeStyle = now ? '#ffffff' : 'rgba(0,0,0,0.75)';
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `bold ${Math.round(T * 0.36)}px sans-serif`;
+      ctx.fillText(n == null ? '…' : now ? '!' : String(n), cx, cy + T * 0.02);
+    } else if (a.guardUp) {
+      const w = r * 1.6, h = r * 1.9, x0 = cx - w / 2, y0 = cy - h / 2;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x0 + w, y0);
+      ctx.lineTo(x0 + w, y0 + h * 0.45);
+      ctx.quadraticCurveTo(x0 + w, y0 + h * 0.85, cx, y0 + h);
+      ctx.quadraticCurveTo(x0, y0 + h * 0.85, x0, y0 + h * 0.45);
+      ctx.closePath();
+      ctx.fillStyle = '#c9d6e3';
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.5, T / 16);
+      ctx.strokeStyle = '#3a4656';
+      ctx.stroke();
+      ctx.fillStyle = '#3a4656';
+      ctx.fillRect(cx - T * 0.03, y0 + h * 0.15, T * 0.06, h * 0.6);
+    }
+    ctx.restore();
   }
 }

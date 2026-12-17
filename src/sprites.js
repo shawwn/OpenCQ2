@@ -245,6 +245,16 @@ export const RECOLOURS = {
   dragonling_ash: ['monsters', 'dragonling_1', [{ hues: [330, 40], setHue: 275, sat: 1.0, light: 1.05 }]],
   // a sprung Mimic: the chest it was, gone a raw, fleshy red
   ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => ['mimic_' + n, ['items', 'chest_' + n, [{ setHue: 348, setSat: 0.75, light: 1.2, lift: 0.04 }]]])),
+  // Act 5 (experimental): the Silver Order, in silver and royal blue
+  act5_initiate: ['monsters', 'guard_2', [{ hues: [140, 220], setSat: 0.06, light: 1.45, lift: 0.04 }, { hues: [221, 300], setHue: 222, sat: 1.3, light: 1.1 }]],
+  act5_adept: ['monsters', 'mage_blue', [{ hues: [180, 270], setSat: 0.05, light: 1.55, lift: 0.08 }]],
+  act5_bowman: ['monsters', 'bandit_archer', [{ hues: [345, 12], minSat: 0.45, setHue: 218, sat: 1.1, light: 1.15 }, { grey: 0.12, light: 1.5, lift: 0.04 }]],
+  act5_duelist: ['monsters', 'bandit_long_swords', [{ hues: [190, 270], setSat: 0.05, light: 1.6, lift: 0.06 }, { hues: [345, 12], minSat: 0.45, setHue: 222, sat: 1.2, light: 1.1 }]],
+  act5_brute: ['monsters', 'ogre_mace', [{ setHue: 212, setSat: 0.16, light: 1.25, lift: 0.03 }]],
+  act5_battlemage: ['monsters', 'mage_purple', [{ hues: [250, 330], setHue: 186, sat: 1.25, light: 0.85 }]],
+  act5_warden: ['monsters', 'knight_shield', [{ hues: [345, 12], minSat: 0.45, setHue: 222, sat: 1.1, light: 1.2 }, { grey: 0.15, light: 2.1, lift: 0.08 }]],
+  act5_spellblade: ['monsters', 'darkpaladin_2', [{ hues: [345, 12], minSat: 0.45, setHue: 268, sat: 1.1, light: 1.3 }, { grey: 0.15, light: 1.9, lift: 0.06 }]],
+  act5_champion: ['monsters', 'guard_captain', [{ hues: [180, 280], setSat: 0.04, light: 1.65, lift: 0.08 }, { hues: [30, 70], setHue: 46, sat: 1.3, light: 1.15 }]],
 };
 SHEETS.recolour.index = new Map(Object.keys(RECOLOURS).map((n, k) => [n, k]));
 

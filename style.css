@@ -141,6 +141,10 @@ button.subtle { background: transparent; color: var(--muted); }
 .padbtn.down { grid-area: 3 / 2; }
 .padbtn.center { grid-area: 2 / 2; font-size: 12px; border-radius: 50%; }
 .padbtn.center.descend { background: #1d4d2bdd; border-color: #4cd964; }
+.padbtn.guardbtn { font-size: 11px; border-radius: 10px; }
+.padbtn.parry { grid-area: 3 / 1; border-color: #c8d4e0; color: #e8eef5; }
+.padbtn.absorb { grid-area: 3 / 3; border-color: #4f9dff; color: #bcdcff; }
+.padbtn.guardbtn.hidden { display: none; }
 .hud-bottom .actions { display: none; }
 .pad-off .hud-bottom .actions { display: flex; }
 

@@ -20,6 +20,7 @@ import { installEffects, installNotices, installScore, installRespawn } from './
 import { installMetaHooks } from './metahooks.js';
 import { Meta } from './meta.js';
 import { installAct4 } from './act4.js';
+import { installAct5 } from './act5.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const AP_TURN = 60;
@@ -417,6 +418,8 @@ export class Game {
       else this.populate(row, lrng, isLast);
       // Act 4 (beta)'s roost: the boss and her altar priests
       if (this.isAct4()) this.act4Level(isLast, lrng);
+      // Act 5 (experimental)'s arena: the Champion
+      if (this.isAct5()) this.act5Level(isLast, lrng);
       // CqWorld.runRouteToExitFailsafe, Act 1's last level: at least two
       // minotaurs must have a way to you
       if (this.chapter === 1 && !this.isTower && isLast && attempt < 10) {
@@ -440,6 +443,7 @@ export class Game {
     this.freshRun = false;
     this.msg(this.levelTitle());
     if (this.isAct4()) this.act4Arrive();
+    if (this.isAct5()) this.act5Arrive();
     this.saveCheckpoint();
   }
 
@@ -1056,7 +1060,8 @@ export class Game {
       this.waitTick = !this.waitTick;
       this.pickupHere(true);
       this.restCharge(p);
-    } else if (cmd.type === 'cast') used = this.playerCast(cmd.slot, cmd.x, cmd.y);
+    } else if (cmd.type === 'guard') used = this.raiseGuard(cmd.kind);
+    else if (cmd.type === 'cast') used = this.playerCast(cmd.slot, cmd.x, cmd.y);
     else if (cmd.type === 'use') used = this.playerUse(cmd.slot, cmd.x, cmd.y);
     else if (cmd.type === 'useLoot') used = this.playerUseLoot(cmd.loot, cmd.x, cmd.y);
     else if (cmd.type === 'descend') used = this.tryDescend();
@@ -1992,6 +1997,15 @@ export class Game {
         return;
       }
       if (p.ap >= AP_TURN) {
+        // Act 5 (experimental): a raised guard lasts until your next turn;
+        // a blow you swung into a raised guard costs you this one
+        p.guard = null;
+        if (p.a5Stagger) {
+          p.a5Stagger = false;
+          p.ap -= AP_TURN;
+          this.playerTickDue = true;
+          continue;
+        }
         if (p.has('sleep') || p.has('paralysis')) {
           p.ap -= AP_TURN;
           this.playerTickDue = true;
@@ -2180,6 +2194,9 @@ export class Game {
   // (and counts as a sneak attack on unaware monsters); opts.forceCrit.
   attack(att, def, opts = {}) {
     if (!att.alive || !def.alive) return false;
+    // Act 5 (experimental): the Silver Order only strikes with moves it has
+    // wound up where you can see them
+    if (att.trait === 'a5' && !opts.a5) return false;
     att.justActed = true;
     // a shield-bearer faces whoever it strikes (Act 4 (beta))
     if (att.trait === 'shield') this.faceToward(att, def.x, def.y);
@@ -2226,6 +2243,8 @@ export class Game {
         }
       }
     }
+    // Act 5 (experimental): a raised guard turns the blow aside
+    if (this.guardBlocks(att, def)) return false;
     if (def.has('sleep') || def.has('paralysis')) forced = true;
     if (att.has('preventBlock') || def.has('preventBlock')) forced = true;
     // Act 4 (beta)'s Dragon Knights turn aside blows from in front, even a
@@ -2326,6 +2345,8 @@ export class Game {
       if (def.buff('reduceDamage') > 0) mult *= (100 - def.buff('reduceDamage')) / 100;
       // the Ashmother's ward (Act 4 (beta))
       if (def.ashmother) mult *= this.wardMult(def);
+      // Act 5 (experimental): a wound-up blow
+      if (opts.mult) mult *= opts.mult;
       if (def.has('frenzyResistFlag')) mult *= (100 - compoundPct(def.buff('frenzyResist'))) / 100;
       dmg = biasedRange(Math.floor(lo * mult), Math.floor(hi * mult), 2, () => R.next());
       // CqActor.attackOther: the blow's sound, as soon as the roll succeeds
@@ -4128,6 +4149,7 @@ installScore(Game);
 installRespawn(Game);
 installMetaHooks(Game);
 installAct4(Game);
+installAct5(Game);
 installSave(Game, { Actor, LevelMap, Rng }, TILESETS);
 Game.prototype.diffTable = DIFFICULTY;
 // after loading a save, new actors must not reuse saved ids

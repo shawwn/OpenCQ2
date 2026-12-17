@@ -8,13 +8,14 @@
 // players see it as "Act 4 (beta)".
 import { R } from './rng.js';
 import { weaponKindFor } from './sprites.js';
+import { ACT5, ACT5_LABEL } from './act5.js';
 
 export const ACT4 = 5;
 export const ACT4_LABEL = 'Act 4 (beta)';
 
 // The name of an act for players: "Act 2", "Act 4 (beta)".
 export function actName(chapter) {
-  return chapter === ACT4 ? ACT4_LABEL : `Act ${chapter}`;
+  return chapter === ACT4 ? ACT4_LABEL : chapter === ACT5 ? ACT5_LABEL : `Act ${chapter}`;
 }
 
 const STRINGS = {

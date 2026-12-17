@@ -10,6 +10,7 @@ import { isFlagStat, isPercentStat } from './loot.js';
 import { scoreOf } from './effects.js';
 import { Meta } from './meta.js';
 import { ACT4, actName } from './act4.js';
+import { ACT5, ACT5_BUILD } from './act5.js';
 import { STAT_FORMAT } from './statformat.js';
 
 // Ours: what a monster's skills do, said of the monster ("it", "a foe"), for
@@ -201,6 +202,17 @@ export class UI {
       else this.doCmd({ type: 'wait' }, false, false, true);
     });
     pad.append(this.padCenter);
+    // Act 5 (experimental): Parry and Absorb, in the pad's bottom corners
+    this.padGuards = [['blow', 'Parry', 'parry'], ['spell', 'Absorb', 'absorb']].map(([kind, label, cls]) => {
+      const b = h('button', { class: 'padbtn guardbtn ' + cls + ' hidden', 'aria-label': label }, label);
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (this.mode) this.cancelMode();
+        this.doCmd({ type: 'guard', kind }, false, false, true);
+      });
+      pad.append(b);
+      return b;
+    });
     return pad;
   }
 
@@ -473,7 +485,7 @@ export class UI {
       // open: playable now (the switch counts); own: by your own progress alone
       // (ours: Act 4 (beta) opens once you've cleared Act 3)
       const act3Cleared = () => getJson('highscores', []).some((r) => r.finished && !r.tower && r.chapter === 3);
-      const actOwn = (c, strict = true) => c === 1 || (c === ACT4 ? act3Cleared() || (!strict && meta.unlockAll) : meta.isUnlocked(c === 4 ? 'TOWER' : 'ACT' + c, strict));
+      const actOwn = (c, strict = true) => c === 1 || (c === ACT4 || c === ACT5 ? act3Cleared() || (!strict && meta.unlockAll) : meta.isUnlocked(c === 4 ? 'TOWER' : 'ACT' + c, strict));
       const clsRow = (id) => db.classes.find((c) => c.ID === id) || {};
       const clsOwn = (id, strict = true) => clsRow(id).Cost === 0 || meta.isUnlocked(id, strict);
       const perkOwn = (r, strict = true) => !(r.Cost > 0) || meta.isUnlocked(r.ID, strict);
@@ -519,9 +531,11 @@ export class UI {
           ' Unlock everything', h('span', { class: 'small' }, meta.unlockAll ? ' (your own progress still counts; turn off to see it)' : ' (your progress still counts)')),
         h('div', { class: 'row' }, ...chapters.map((c) => h('button', { class: 'chip' + (sel.chapter === c ? ' on' : '') + (actOpen(c) ? '' : ' locked'), onclick: () => { sel.chapter = c; render(); } }, mark(actOpen(c), actOwn(c)) + db.str('ACT' + c, 'Act ' + c))),
           h('button', { class: 'chip' + (sel.chapter === ACT4 ? ' on' : '') + (actOpen(ACT4) ? '' : ' locked'), onclick: () => { sel.chapter = ACT4; render(); } }, mark(actOpen(ACT4), actOwn(ACT4)) + actName(ACT4)),
+          h('button', { class: 'chip' + (sel.chapter === ACT5 ? ' on' : '') + (actOpen(ACT5) ? '' : ' locked'), onclick: () => { sel.chapter = ACT5; render(); } }, mark(actOpen(ACT5), actOwn(ACT5)) + actName(ACT5)),
           h('button', { class: 'chip' + (sel.chapter === 4 ? ' on' : '') + (actOpen(4) ? '' : ' locked'), onclick: () => { sel.chapter = 4; render(); } }, mark(actOpen(4), actOwn(4)) + db.str('TOWER', 'The Tower'))),
-        !actOwn(sel.chapter) ? lockNote(sel.chapter === 4 ? `it unlocks at 15 achievements (you have ${meta.countAchievements()}).` : sel.chapter === ACT4 ? 'clear Act 3 to unlock it.' : `complete Act ${sel.chapter - 1} to unlock it.`, actOpen(sel.chapter)) : null,
+        !actOwn(sel.chapter) ? lockNote(sel.chapter === 4 ? `it unlocks at 15 achievements (you have ${meta.countAchievements()}).` : sel.chapter === ACT4 || sel.chapter === ACT5 ? 'clear Act 3 to unlock it.' : `complete Act ${sel.chapter - 1} to unlock it.`, actOpen(sel.chapter)) : null,
         sel.chapter === ACT4 ? h('p', { class: 'small' }, 'New for OpenCQ2: the Ashen Cult, with new monsters and a new boss, built from monster art the original never used. Still being balanced.') : null,
+        sel.chapter === ACT5 ? h('p', { class: 'small' }, `An experiment: the Silver Order wind up their big moves where you can see them, and mark the tiles they will hit. Dodge, Parry blows (Q), Absorb spells (E), or let them hit each other. Build ${ACT5_BUILD}.`) : null,
         h('div', { class: 'row' }, h('button', { class: 'chip random', onclick: randomHero }, '🎲 Random hero')),
         h('div', { class: 'classes' }, ...db.classes.map((c) => {
           const f = playerFrame(c.Sprite, sel.female, sel.skin, '');
@@ -1020,10 +1034,10 @@ export class UI {
     const icon = (sheet, name, px = 20) => (name != null && name !== '' ? h('img', { src: this.atlas.iconUrl(sheet, name, px) }) : null);
     const box = h('div', { class: 'panel hiscores' },
       h('h2', {}, 'High scores'),
-      h('div', { class: 'row tabs' }, ...[1, 2, 3, ACT4, 4].map((t) => h('button', { class: 'chip' + (t === tab ? ' on' : ''), onclick: () => this.showHighScores(latest, t) }, t === 4 ? 'The Tower' : t === ACT4 ? 'Act 4β' : 'Act ' + t))),
+      h('div', { class: 'row tabs' }, ...[1, 2, 3, ACT4, ACT5, 4].map((t) => h('button', { class: 'chip' + (t === tab ? ' on' : ''), onclick: () => this.showHighScores(latest, t) }, t === 4 ? 'The Tower' : t === ACT4 ? 'Act 4β' : t === ACT5 ? 'Act 5x' : 'Act ' + t))),
       rows.length ? h('p', { class: 'sub hs-tip' }, 'Tap a score to share it.') : null,
       rows.length ? h('ol', { class: 'hs' }, ...rows.map((r, i) => {
-        const where = r.finished ? 'Cleared Act' : `${r.explore}% of ${r.tower ? 'Twr' : r.chapter === ACT4 ? '4β' : r.chapter}-${r.area}`;
+        const where = r.finished ? 'Cleared Act' : `${r.explore}% of ${r.tower ? 'Twr' : r.chapter === ACT4 ? '4β' : r.chapter === ACT5 ? '5x' : r.chapter}-${r.area}`;
         const cause = r.finished ? '' : r.cause === 'Alive' ? 'Alive' : 'Killed by';
         // any score can be shared by tapping it
         return h('li', { class: r.date === latest ? 'latest' : '', onclick: () => this.shareScore(r) },
@@ -1764,10 +1778,10 @@ export class UI {
     setJson(this.saveSlot(), undefined);
     if (this.game) this.game.metaChapterWon();
     const at = this.game ? this.recordHighScore(this.game, true) : null;
-    const boss = { 1: 'C1BOSS', 2: 'DRAGONBOSS', 3: 'FINALBOSS', [ACT4]: 'ASHMOTHER' }[chapter];
-    const text = (chapter === 1 && this.db.descriptions.get('AsterionDefeated')) || (chapter === ACT4 ? this.db.descriptions.get('AshmotherDefeated') + ` You have completed ${actName(ACT4)}.` : '') || `${this.db.str(boss, 'The boss')} is defeated! You have completed ${this.db.str('ACT' + chapter, 'Act ' + chapter)}.`;
+    const boss = { 1: 'C1BOSS', 2: 'DRAGONBOSS', 3: 'FINALBOSS', [ACT4]: 'ASHMOTHER', [ACT5]: 'A5_CHAMPION' }[chapter];
+    const text = (chapter === 1 && this.db.descriptions.get('AsterionDefeated')) || (chapter === ACT4 ? this.db.descriptions.get('AshmotherDefeated') + ` You have completed ${actName(ACT4)}.` : chapter === ACT5 ? this.db.descriptions.get('ChampionDefeated') + ` You have completed ${actName(ACT5)}.` : '') || `${this.db.str(boss, 'The boss')} is defeated! You have completed ${this.db.str('ACT' + chapter, 'Act ' + chapter)}.`;
     // ChapterCompleteState's banner
-    const clear = { 1: ['ACT 1 CLEAR', 'MINOTAUR DEFEATED -- LOWLANDS LIBERATED'], 2: ['ACT 2 CLEAR', 'DRAGON VANQUISHED -- MOUNTAINS LIBERATED'], 3: ['ACT 3 CLEAR', 'BEAST DESTROYED -- THE WORLD IS SAFE'], [ACT4]: ['ACT 4 CLEAR', 'ASHMOTHER SLAIN -- THE ROOST GOES COLD'] }[chapter] || ['VICTORY', ''];
+    const clear = { 1: ['ACT 1 CLEAR', 'MINOTAUR DEFEATED -- LOWLANDS LIBERATED'], 2: ['ACT 2 CLEAR', 'DRAGON VANQUISHED -- MOUNTAINS LIBERATED'], 3: ['ACT 3 CLEAR', 'BEAST DESTROYED -- THE WORLD IS SAFE'], [ACT4]: ['ACT 4 CLEAR', 'ASHMOTHER SLAIN -- THE ROOST GOES COLD'], [ACT5]: ['ACT 5 CLEAR', 'CHAMPION BESTED -- THE ORDER BOWS'] }[chapter] || ['VICTORY', ''];
     const g = this.game;
     const box = h('div', { class: 'panel' },
       h('div', { class: 'actclear' }, g ? h('img', { class: 'diffmark', src: this.imgUrl('menu_difficulty_' + ((g.difficulty || 0) + 1) + '_png', 64) }) : null, h('div', { class: 'big' }, clear[0]), h('div', { class: 'sub' }, clear[1])),
@@ -1862,7 +1876,11 @@ export class UI {
     const onStairs = g.atExit();
     const actions = h('div', { class: 'actions' },
       onStairs ? h('button', { class: 'act descend', onclick: () => this.descend() }, g.isTower ? 'Climb ▲' : 'Descend ▼') : null,
-      h('button', { class: 'act', onclick: () => this.doCmd({ type: 'wait' }) }, 'Wait'));
+      h('button', { class: 'act', onclick: () => this.doCmd({ type: 'wait' }) }, 'Wait'),
+      g.isAct5() ? h('button', { class: 'act', onclick: () => this.doCmd({ type: 'guard', kind: 'blow' }) }, 'Parry') : null,
+      g.isAct5() ? h('button', { class: 'act', onclick: () => this.doCmd({ type: 'guard', kind: 'spell' }) }, 'Absorb') : null);
+    // Act 5 (experimental): Parry and Absorb on the pad
+    for (const b of this.padGuards || []) b.classList.toggle('hidden', !g.isAct5());
     this.hudBottom.append(spells, belt, actions);
     this.pad.classList.remove('hidden');
     this.padCenter.textContent = onStairs ? (g.isTower ? 'Up' : 'Down') : 'Wait';
@@ -2753,6 +2771,9 @@ export class UI {
       } else if (k === ' ' || k === '.') {
         e.preventDefault();
         this.doCmd({ type: 'wait' }, false, false, !e.repeat);
+      } else if ((k === 'q' || k === 'e') && this.game.isAct5()) {
+        e.preventDefault();
+        this.doCmd({ type: 'guard', kind: k === 'q' ? 'blow' : 'spell' }, false, false, !e.repeat);
       } else if (k === 'Enter' || k === '>') this.descend();
       else if (/^[1-5]$/.test(k)) this.tapSpell(+k - 1);
       else if ('zxcvbn'.includes(k) && k.length === 1) this.tapBelt('zxcvbn'.indexOf(k));
@@ -2912,6 +2933,7 @@ export class UI {
       else if (e.type === 'injured') this.renderer.injure(e.a);
       else if (e.type === 'actorBurst') this.renderer.actorBurst(g, e.a);
       else if (e.type === 'sparks') this.renderer.shootBall(e.from, e.to, SPARK_COLORS, null);
+      else if (e.type === 'ball') this.renderer.shootBall(e.from, e.to, e.colors, null);
       else if (e.type === 'pickupFx') this.renderer.addPickup(e.x, e.y, e.sheet, e.sprite);
       else if (e.type === 'sparkle') this.renderer.particles(e.x, e.y, e.n, 0.2, 'chest');
       else if (e.type === 'smoke') this.renderer.smoke(e.x, e.y, e.n);

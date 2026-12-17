@@ -2,6 +2,15 @@
 
 What changed in OpenCQ2, newest first. The game shows this under **What's new** on the title screen. Differences from the original that remain, and the original's bugs we fixed on purpose, are listed in docs/todo.md; docs/worklog.md has the fuller story of each day's work.
 
+## 17 December 2026
+
+- **Act 5 (experimental): The Proving Grounds.** A short new act (three levels and an arena) for trying out guarding. Build 5A "Marked Tiles". It opens with Act 4, once you've cleared Act 3.
+  - The Silver Order winds up every attack before it lands. Each wind-up marks the tiles it will hit (red for blows, blue for spells, violet for slams that nothing stops), and a badge over the attacker counts the moves you have left: ! means it lands before your next one.
+  - You can Parry (Q, or the pad's bottom-left button) to turn aside blows and arrows, or Absorb (E, bottom-right) to draw in spells, each until your next move.
+  - A parried blow staggers its striker and drives it back a step, and you follow it in. If something stands behind it they crash together, and both lose a turn. A parried arrow or absorbed spell flies back the way it came. Every guard that works also charges your spells by a third.
+  - Attacks hit whoever stands in the marked tiles when they land, so you can step out of the way, or let the Order hit each other.
+  - Eight new fighters, recoloured from art the original already has: Initiates, Adepts, Bowmen, Duelists, Brutes, Battlemages, Wardens and Spellblades. At the end waits the Champion, who fights in three bouts.
+
 ## 16 December 2026
 
 - **No more stray lines above items on iPhone.** Safari could pick up the edge of the next picture on the art sheet when it drew a small, scaled sprite, so a blue glove on the floor showed two short lines of the cape drawn above it on the sheet, made bright by the glow of a magic item. Each sprite is now cut out with a clear border before it's drawn, so nothing from its neighbours can show.
