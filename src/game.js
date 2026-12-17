@@ -2199,9 +2199,9 @@ export class Game {
   // (and counts as a sneak attack on unaware monsters); opts.forceCrit.
   attack(att, def, opts = {}) {
     if (!att.alive || !def.alive) return false;
-    // Act 5 (experimental): the Silver Order only strikes with moves it has
-    // wound up where you can see them
-    if (att.trait === 'a5' && !opts.a5) return false;
+    // Act 5 (experimental): whatever fights you there only strikes with
+    // moves it has wound up where you can see them
+    if (!opts.a5 && att.a5 && this.isAct5() && this.factionOf(att) !== 'player') return false;
     att.justActed = true;
     // a shield-bearer faces whoever it strikes (Act 4 (beta))
     if (att.trait === 'shield') this.faceToward(att, def.x, def.y);
@@ -2944,6 +2944,9 @@ export class Game {
 
   mobTurnCore(m) {
     if (m.trait && this.traitTurn(m)) return;
+    // Act 5 (experimental): anything else that turns on you (a merchant, say)
+    // fights the Order's way too, with wound-up attacks
+    if (!m.trait && this.isAct5() && this.a5Adopt(m) && this.a5Turn(m)) return;
     if (m.sprite === 'dragon_boss') return this.dragonTurn(m);
     if (m.sprite === 'final_boss') return this.finalBossTurn(m);
     const p = this.player;
@@ -3180,7 +3183,8 @@ export class Game {
     if (!this.map.inb(x, y)) return false;
     // Act 5 (experimental): a fighter won't step where it would leave you
     // no way through its friends' wound-up attacks unhurt
-    if (m.trait === 'a5' && this.danger && this.danger.length && !this.actorAt(x, y) && this.map.passable(x, y)) {
+    // (unless you'd already walked into trouble yourself)
+    if (m.a5 && this.isAct5() && this.danger && this.danger.length && !this.actorAt(x, y) && this.map.passable(x, y) && this.a5Avoidable()) {
       const [ox, oy] = [m.x, m.y];
       m.x = x;
       m.y = y;

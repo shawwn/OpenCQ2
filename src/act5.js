@@ -14,13 +14,14 @@ export const ACT5 = 6;
 export const ACT5_LABEL = 'Act 5 (experimental)';
 // Each playtest build of the act has a name, shown on the New adventure
 // screen, so it can be talked about.
-export const ACT5_BUILD = '5E "Own Pace"';
+export const ACT5_BUILD = '5F "Countdown"';
 
 // The rule sets to try, picked on the New adventure screen.
 export const ACT5_MODES = [
   ['tiles', 'Marked Tiles', 'The core: watch the marks, then dodge, guard, or let them hit each other.'],
   ['bubbles', 'Bubbles', 'Guarding takes a quick tap-and-slide pattern, its beat set by the attacks coming at you. All of it: a perfect guard. Less: part of the hit gets through.'],
   ['bell', 'Bell', 'A bell tolls every third move, and every marked attack lands at once on the toll. Between tolls you read the whole board and set it up: get clear, guard, or drag them into each other\'s marks.'],
+  ['count', 'Countdown', 'Like Bell, but each fighter keeps its own time: every attack is wound up for three of your moves, counting down from 3 when it begins, and lands after your third.'],
   ['tech', 'Techniques', 'Each class has a technique of its own on a fourth button (T, or the pad\'s top left), to move the fight around: a Fighter\'s chain ball, a Pugilist\'s throw, a Wizard\'s blink and more. It recharges as you move, faster when you guard well.'],
   ['styles', 'Styles', 'Each class guards its own way: Fighters drive foes back, Thieves slip behind, Pugilists throw, Rangers vault away, Paladins stagger everyone round them, Wizards double what they reflect, Alchemists make it burst.'],
 ];
@@ -164,6 +165,11 @@ export const KINDS = {
   // the Champion, in three bouts as she tires (see a5Champion)
   A5Champion: { moves: ['cut', 'smash', 'lunge', 'guard', 'seek'], mult: 2, seek: 'Champion\'s Mark' },
 };
+// anyone else who turns on you in this act (a merchant, say)
+const ADOPTED = { moves: ['cut', 'smash', 'cut', 'seek'], mult: 2, seek: 'Wild Lunge' };
+// statuses that stop a wind-up (and the Countdown rules' count)
+const DISABLES = ['sleep', 'paralysis', 'fear', 'daze', 'blind', 'charm', 'polymorph', 'freeze_time', 'calm_enemy'];
+const COUNT_FROM = 3;
 const CHAMPION_BOUTS = [
   { moves: ['cut', 'smash', 'lunge', 'guard', 'seek'], mult: 2, seek: 'Champion\'s Mark' },
   { moves: ['cleave', 'bolt', 'sweep', 'guard', 'seek', 'lunge'], mult: 2, range: 5, seek: 'Champion\'s Mark' },
@@ -285,7 +291,7 @@ export function installAct5(Game) {
     return this.a5Turn(m);
   };
   P.traitText = function (m) {
-    if (m.trait !== 'a5') return baseText.call(this, m);
+    if (m.trait !== 'a5' && !(m.a5 && this.isAct5())) return baseText.call(this, m);
     const k = m.a5 || KINDS[m.mobId];
     if (!k) return '';
     const parts = k.moves.map((mv) => MOVE_TEXT[mv]);
@@ -464,14 +470,52 @@ export function installAct5(Game) {
   // time, until they don't. The monster hesitates: its turn was wasted.
   P.a5Settle = function () {
     if (!this.isAct5()) return;
+    this.a5Sweep();
+    // only ones begun since your last move: one that began with a way out
+    // stands, even if you've since walked into trouble
     for (let guard = 0; guard < 12 && !this.a5Avoidable(); guard++) {
-      const list = this.mobs.filter((m) => m.alive && m.windup).sort((a, b) => (b.windup.seq || 0) - (a.windup.seq || 0));
+      const list = this.mobs.filter((m) => m.alive && m.windup && m.windup.at >= this.turns).sort((a, b) => (b.windup.seq || 0) - (a.windup.seq || 0));
       const m = list[0];
       if (!m) break;
       this.a5Drop(m);
       if (this.visible(m.x, m.y)) this.float(m, 'Hesitates', '#c0c0c0');
       this.a5Hesitated = (this.a5Hesitated || 0) + 1;
     }
+  };
+
+  // Act 5: a monster that isn't one of the Order (a merchant turned on you)
+  // takes up a routine. False for anything on your side.
+  P.a5Adopt = function (m) {
+    if (m.kind !== 'mob' || !m.alive || m.big || m.isBoss) return false;
+    if (this.factionOf(m) === 'player' || (m.isMerchant && !m.hostileMerchant)) return false;
+    if (!m.a5) {
+      m.a5 = KINDS[m.mobId] || ADOPTED;
+      m.a5i = 0;
+    }
+    return true;
+  };
+
+  // Whether something stops it winding up (asleep, scared, stunned,
+  // charmed and so on).
+  P.a5Disabled = function (m) {
+    return !m.alive || DISABLES.some((k) => m.has(k)) || this.factionOf(m) === 'player';
+  };
+
+  // Calls off wind-ups that can't happen any more: their owner was put to
+  // sleep, scared, stunned, charmed, or moved off the spot it wound up on
+  // (knocked back, teleported); and clears the marks of the dead.
+  P.a5Sweep = function () {
+    for (const m of this.mobs) {
+      const w = m.windup;
+      if (!w) continue;
+      const moved = w.ox != null && (m.x !== w.ox || m.y !== w.oy);
+      if (this.a5Disabled(m) || moved) {
+        this.a5Drop(m);
+        if (m.alive && this.visible(m.x, m.y)) this.float(m, 'Interrupted', '#c0c0c0');
+      }
+    }
+    const live = new Set(this.mobs.filter((m) => m.alive && m.windup).map((m) => 'a5w' + m.id));
+    if (this.danger && this.danger.some((d) => String(d.src).startsWith('a5w') && !live.has(d.src))) this.danger = this.danger.filter((d) => !String(d.src).startsWith('a5w') || live.has(d.src));
   };
 
   // A tile some wound-up attack (or a flask) is marked on: riposte steps and
@@ -513,8 +557,8 @@ export function installAct5(Game) {
     if (m.windup) {
       const w = m.windup;
       this.perceive(m);
-      // Bell: it holds it for the toll
-      if (this.a5Mode === 'bell') return true;
+      // Bell and Countdown: it holds it for the toll, or its count
+      if (this.a5Mode === 'bell' || this.a5Mode === 'count') return true;
       // a fast fighter still lets you see it coming: it holds its wind-up
       // until you've had a move since it began
       if (this.turns <= w.at) return true;
@@ -541,7 +585,7 @@ export function installAct5(Game) {
       // never one that would leave you no way through unhurt
       if (tiles && move !== 'guard' && move !== 'ward' && t.isPlayer) {
         const kind = MOVE_KIND[move];
-        m.windup = { move, kind, left: (k.winds && k.winds[move]) || k.wind || (kind === 'heavy' ? 2 : 1), at: this.turns, tiles, target: kind === 'seek' ? t : null };
+        m.windup = { move, kind, left: (k.winds && k.winds[move]) || k.wind || (kind === 'heavy' ? 2 : 1), at: this.turns, tiles, target: kind === 'seek' ? t : null, cd: COUNT_FROM };
         const ok = this.a5Avoidable();
         m.windup = null;
         if (!ok) tiles = null;
@@ -571,7 +615,8 @@ export function installAct5(Game) {
     }
     const kind = MOVE_KIND[move];
     const wind = (k.winds && k.winds[move]) || k.wind || (kind === 'heavy' ? 2 : 1);
-    m.windup = { move, kind, left: wind, mult: k.mult || 2, at: this.turns, tiles, seq: (this.a5Seq = (this.a5Seq || 0) + 1) };
+    m.windup = { move, kind, left: wind, mult: k.mult || 2, at: this.turns, tiles, seq: (this.a5Seq = (this.a5Seq || 0) + 1), ox: m.x, oy: m.y };
+    if (this.a5Mode === 'count') m.windup.cd = COUNT_FROM;
     // a purple move follows whoever it's aimed at
     if (kind === 'seek') {
       m.windup.target = t;
@@ -671,6 +716,7 @@ export function installAct5(Game) {
 
   // The wound-up move lands on its marked tiles, on whoever stands there now.
   P.a5Release = function (m) {
+    if (this.a5Disabled(m)) return this.a5Drop(m);
     const w = m.windup;
     this.clearDanger('a5w' + m.id);
     m.windup = null;
@@ -978,6 +1024,7 @@ export function installAct5(Game) {
     const w = m.windup;
     if (!w) return null;
     if (this.a5Mode === 'bell') return Math.max(1, this.bell || 1);
+    if (this.a5Mode === 'count') return Math.max(1, w.cd || COUNT_FROM);
     const p = this.player;
     const ps = p.speedEff(), ms = m.speedEff();
     const ready = this.state === 'ready';
@@ -1038,7 +1085,19 @@ export function installAct5(Game) {
   P.a5AfterMove = function () {
     if (!this.isAct5()) return;
     const p = this.player;
+    this.a5Sweep();
     if (this.a5Mode === 'tech') this.a5TechTick();
+    if (this.a5Mode === 'count') {
+      // Countdown: each wind-up's own count, landing after your third move
+      const due = [];
+      for (const m of this.mobs) if (m.alive && m.windup) {
+        m.windup.cd = (m.windup.cd || COUNT_FROM) - 1;
+        if (m.windup.cd <= 0) due.push(m);
+      }
+      due.sort((a, b) => a.windup.seq - b.windup.seq);
+      for (const m of due) if (m.alive && m.windup) this.a5Release(m);
+      return;
+    }
     if (this.a5Mode !== 'bell') return;
     this.bell = (this.bell || BELL_EVERY) - 1;
     if (this.bell > 0) return;
@@ -1046,7 +1105,8 @@ export function installAct5(Game) {
     this.bell = fast ? 2 : BELL_EVERY;
     this.float(p, 'Bell!', '#ffe080', true);
     this.events.push({ type: 'sfx', name: 'fortressgate', vol: 0.5 });
-    const ready = this.mobs.filter((m) => m.alive && m.windup).sort((a, b) => a.windup.at - b.windup.at);
+    this.a5Sweep();
+    const ready = this.mobs.filter((m) => m.alive && m.windup).sort((a, b) => a.windup.seq - b.windup.seq);
     for (const m of ready) if (m.alive && m.windup) this.a5Release(m);
   };
 
@@ -1232,6 +1292,7 @@ export function installAct5(Game) {
       const T = TECHS[this.player.classId] || TECHS.FIGHTER;
       this.msg(`Technique: ${T.name} (T, or the pad's top left). ${T.text}`);
     }
+    if (this.levelIndex === 0 && this.a5Mode === 'count') this.msg('Countdown: every attack lands after three of your moves; the number over its owner counts them down.');
     if (this.levelIndex === 0 && this.a5Mode === 'bell') this.msg('Bell: every marked attack lands at once when the bell tolls, every third move. The count over their heads is the moves you have left.');
     if (this.levelIndex === 0 && this.a5Mode === 'styles') this.msg(`Styles: ${STYLE_TEXT[this.player.classId] || STYLE_TEXT.FIGHTER}`);
     if (this.levelIndex === 0 && this.a5Mode === 'bubbles') this.msg('Bubbles: when you guard, tap each circle as its ring closes, and trace each slide from its numbered end to the other, at your own pace.');

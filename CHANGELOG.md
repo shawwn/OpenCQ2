@@ -4,6 +4,12 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 17 December 2026
 
+- **Act 5 (experimental), build 5F "Countdown".**
+  - New way to play, Countdown: like Bell, but each fighter keeps its own time. Every attack counts down from 3 when it begins and lands after your third move.
+  - Anything that turns on you in Act 5, a merchant included, now fights with wound-up attacks too, instead of plain blows.
+  - Putting an attacker to sleep, scaring, stunning, paralysing, blinding or charming it, or knocking or teleporting it off its spot, calls off what it was winding up ("Interrupted"). Its marks vanish after your move, and in Bell nothing it wound up lands on the toll.
+  - The no-way-out rule only calls off attacks begun since your last move. One that began with a way out goes ahead, even if you've walked into trouble since.
+- **A merchant shows when it's asleep, scared or charmed** (OpenCQ2's addition; the original shows no marks over merchants).
 - **An Act 5 run's Continue button names its rules** (Marked Tiles, Bubbles, Bell, Techniques or Styles), saved runs from before this included. Bubbles slides on Hard now let you stray as far from the path as on Suicide, or further.
 - **Act 5 (experimental), build 5E "Own Pace": Bubbles slides are much kinder.** You no longer chase a ball: press a slide's numbered end, then trace it to the other end at any speed, faster than before if you like. It counts the moment you reach the end. You have half again the slide's time and a bit more to finish, the start accepts a later press, and you can stray further from the path. A green trail shows how far you've got. A guard's pattern also ends as soon as you've finished it, instead of waiting out its time.
 - **Act 5 (experimental), build 5D "Always a Way": no attack is ever guaranteed to hit you.** Perfect play now takes no damage at all.

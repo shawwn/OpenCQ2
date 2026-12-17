@@ -3319,7 +3319,7 @@ export class UI {
       const beh = { Normal: 'Charges straight at its foes.', Cautious: 'Keeps its distance until it has the upper hand.', Ranged: 'Keeps its distance and attacks from afar.', Boss: 'A boss. Waits in its lair until disturbed.', Trap: 'Stays put and strikes whatever comes near.', Tentacle: 'Rooted in place; lashes out at anything adjacent.', Civilian: 'Harmless; runs away from trouble.' }[a.behaviour];
       if (beh) put(box, h('p', { class: 'small' }, beh));
       // Act 4 (beta)'s monsters' own tricks
-      const trait = a.trait && g.traitText(a);
+      const trait = (a.trait || (a.a5 && g.isAct5())) && g.traitText(a);
       if (trait) put(box, h('p', { class: 'small trait' }, trait));
       for (const s of a.spells) {
         // (said of the monster: the original's own lines speak to the caster

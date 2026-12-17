@@ -1372,7 +1372,8 @@ export class Renderer {
     // adds a '?' once it half-suspects you),
     // '!' flashing for a moment when it notices you, and charm, fear and
     // sleep markers at the top right.
-    if ((a.kind === 'mob' && !a.isMerchant || a.kind === 'dog' || a.isPlayer) && a.alive) {
+    // (ours: a merchant shows its status marks too, but none of the alert ones)
+    if ((a.kind === 'mob' || a.kind === 'dog' || a.isPlayer) && a.alive) {
       let icon = null, centred = false, ia = alpha;
       // CqDog.draw: the charm mark while charmed or turned into something;
       // CqPlayer.draw: the fear mark while dazed
@@ -1381,6 +1382,7 @@ export class Renderer {
       else if (a.has('charm')) icon = 'status_charm_png';
       else if (a.has('fear') || a.has('paralysis') || a.has('blind') || a.has('daze')) icon = 'status_fear_png';
       else if (a.has('sleep')) icon = 'status_sleep_png';
+      else if (a.isMerchant) icon = null;
       else {
         const since = a.alertedAt ? (Date.now() - a.alertedAt) / 1000 : 99;
         const flash = Math.max(0, Math.min(1, 2 - 2 * since));
