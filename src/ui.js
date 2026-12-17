@@ -258,7 +258,7 @@ export class UI {
     const unlocked = getJson('unlocked', 1);
     // NewMainMenuState's resume line: hero, level, and where they are
     const resume = (sv, key) => sv ? h('div', { class: 'row resume' },
-      h('button', { class: 'big', onclick: () => this.continueRun(sv) }, `Continue: ${key === 'saveTower' ? `The Tower, ${this.db.str('UI_FLOOR', 'Floor').toLowerCase()} ${sv.levelIndex + 1}` : `${actName(sv.chapter)}, ${this.db.str('UI_LEVEL', 'Level').toLowerCase()} ${sv.levelIndex + 1}`} (${this.db.str(sv.player.classId, sv.player.classId)}${sv.player.level ? `, lv ${sv.player.level}` : ''})`),
+      h('button', { class: 'big', onclick: () => this.continueRun(sv) }, `Continue: ${key === 'saveTower' ? `The Tower, ${this.db.str('UI_FLOOR', 'Floor').toLowerCase()} ${sv.levelIndex + 1}` : `${actName(sv.chapter)}, ${this.db.str('UI_LEVEL', 'Level').toLowerCase()} ${sv.levelIndex + 1}`} (${this.db.str(sv.player.classId, sv.player.classId)}${sv.player.level ? `, lv ${sv.player.level}` : ''}${sv.chapter === ACT5 ? `, ${this.a5ModeName(sv)}` : ''})`),
       h('button', { class: 'subtle', onclick: () => this.confirmDelete(key) }, this.db.str('UI_CLEARDATA', 'Delete'))) : null;
     this.hudTop.innerHTML = '';
     this.hudBottom.innerHTML = '';
@@ -1113,7 +1113,7 @@ export class UI {
       const g = this.game;
       if (!g || !g.player || !g.player.alive || g.won || g.state === 'over' || g.state === 'dead') return;
       try {
-        setJson(this.saveSlot(g), { v: 2, chapter: g.chapter, isTower: !!g.isTower, levelIndex: g.levelIndex, player: { classId: g.player.classId, level: g.player.level }, full: g.saveState() });
+        setJson(this.saveSlot(g), { v: 2, chapter: g.chapter, isTower: !!g.isTower, levelIndex: g.levelIndex, a5Mode: g.a5Mode || null, player: { classId: g.player.classId, level: g.player.level }, full: g.saveState() });
       } catch (e) {
         console.error('save failed', e);
       }
@@ -2887,6 +2887,18 @@ export class UI {
 
   // `tap` marks a fresh press: it acts at once, so two quick taps give two
   // turns; only holding is paced at one action per MIN_ACTION_MS.
+  // Act 5 (experimental): the rule set a saved run was started with, by name
+  // (older saves keep it only inside the full state)
+  a5ModeName(sv) {
+    let id = sv.a5Mode;
+    if (!id && sv.full) {
+      const m = JSON.stringify(sv.full).match(/"a5Mode":"(\w+)"/);
+      id = m ? m[1] : 'tiles';
+    }
+    const row = ACT5_MODES.find(([k]) => k === (id || 'tiles'));
+    return row ? row[1] : 'Marked Tiles';
+  }
+
   // Techniques: the button arms it (aim with an arrow or a tile); again cancels
   toggleTech() {
     const g = this.game;

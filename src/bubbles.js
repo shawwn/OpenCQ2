@@ -16,7 +16,7 @@
 // finger (in radii).
 export const BUBBLE_DIFF = [
   { beat: 540, approach: 1000, window: 300, r: 44, follow: 2.8 },
-  { beat: 420, approach: 650, window: 140, r: 28, follow: 2.1 },
+  { beat: 420, approach: 650, window: 140, r: 28, follow: 2.4 },
   { beat: 330, approach: 500, window: 120, r: 26, follow: 2.2 },
 ];
 // a moment after you guard before the first circle's moment, to get your
