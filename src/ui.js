@@ -191,6 +191,13 @@ export class UI {
           this.mode = null;
           return this.doCmd({ type: 'tech', dx, dy }, true, false, true);
         }
+        // Act 5 (experimental), Facing: an arrow turns a guard that way
+        if (this.mode && this.mode.type === 'guard') {
+          const [dx, dy] = PAD_DIRS[dir];
+          const kind = this.mode.kind;
+          this.mode = null;
+          return this.doCmd({ type: 'guard', kind, dx, dy }, false, false, true);
+        }
         if (this.mode) this.cancelMode();
         this.held = PAD_DIRS[dir];
         this.doCmd({ type: 'move', dx: this.held[0], dy: this.held[1] }, false, false, true);
@@ -221,8 +228,7 @@ export class UI {
       const b = h('button', { class: 'padbtn guardbtn ' + cls + ' hidden', 'aria-label': label }, label);
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
-        if (this.mode) this.cancelMode();
-        this.doCmd({ type: 'guard', kind }, false, false, true);
+        this.guardTap(kind);
       });
       pad.append(b);
       return b;
@@ -1902,10 +1908,11 @@ export class UI {
     const actions = h('div', { class: 'actions' },
       onStairs ? h('button', { class: 'act descend', onclick: () => this.descend() }, g.isTower ? 'Climb ▲' : 'Descend ▼') : null,
       h('button', { class: 'act', onclick: () => this.doCmd({ type: 'wait' }) }, 'Wait'),
-      g.isAct5() ? h('button', { class: 'act', onclick: () => this.doCmd({ type: 'guard', kind: 'blow' }) }, 'Parry') : null,
-      g.isAct5() ? h('button', { class: 'act', onclick: () => this.doCmd({ type: 'guard', kind: 'spell' }) }, 'Absorb') : null);
+      g.isAct5() ? h('button', { class: 'act', onclick: () => this.guardTap('blow') }, 'Parry') : null,
+      g.isAct5() ? h('button', { class: 'act', onclick: () => this.guardTap('spell') }, 'Absorb') : null);
     // Act 5 (experimental): Parry and Absorb on the pad, and a technique
     for (const b of this.padGuards || []) b.classList.toggle('hidden', !g.isAct5());
+    (this.padGuards || []).forEach((b, i) => b.classList.toggle('active', !!(this.mode && this.mode.type === 'guard' && this.mode.kind === (i ? 'spell' : 'blow'))));
     if (this.padTech) {
       const on = g.isAct5() && g.a5Mode === 'tech';
       this.padTech.classList.toggle('hidden', !on);
@@ -2804,6 +2811,11 @@ export class UI {
           this.mode = null;
           return this.doCmd({ type: 'tech', dx: moves[k][0], dy: moves[k][1] }, true, false, true);
         }
+        if (this.mode && this.mode.type === 'guard') {
+          const kind = this.mode.kind;
+          this.mode = null;
+          return this.doCmd({ type: 'guard', kind, dx: moves[k][0], dy: moves[k][1] }, false, false, true);
+        }
         if (this.mode) this.cancelMode();
         this.doCmd({ type: 'move', dx: moves[k][0], dy: moves[k][1] }, false, false, !e.repeat);
       } else if (k === ' ' || k === '.') {
@@ -2814,7 +2826,7 @@ export class UI {
         this.toggleTech();
       } else if ((k === 'q' || k === 'e') && this.game.isAct5()) {
         e.preventDefault();
-        this.doCmd({ type: 'guard', kind: k === 'q' ? 'blow' : 'spell' }, false, false, !e.repeat);
+        if (!e.repeat) this.guardTap(k === 'q' ? 'blow' : 'spell');
       } else if (k === 'Enter' || k === '>') this.descend();
       else if (/^[1-5]$/.test(k)) this.tapSpell(+k - 1);
       else if ('zxcvbn'.includes(k) && k.length === 1) this.tapBelt('zxcvbn'.indexOf(k));
@@ -2832,6 +2844,12 @@ export class UI {
     if (this.mode && x === p.x && y === p.y && !this.targetsSelf()) return this.cancelMode();
     if (this.mode) {
       if (this.mode.type === 'tech') this.doCmd({ type: 'tech', x, y }, true);
+      else if (this.mode.type === 'guard') {
+        const f = g.a5FaceToward(x - p.x, y - p.y);
+        const kind = this.mode.kind;
+        this.mode = null;
+        this.doCmd({ type: 'guard', kind, dx: f[0], dy: f[1] });
+      }
       else if (this.mode.type === 'cast') this.doCmd({ type: 'cast', slot: this.mode.slot, x, y }, true);
       else if (this.mode.type === 'useLoot') this.doCmd({ type: 'useLoot', loot: this.mode.loot, x, y }, true);
       else this.doCmd({ type: 'use', slot: this.mode.slot, x, y }, true);
@@ -2897,6 +2915,25 @@ export class UI {
     }
     const row = ACT5_MODES.find(([k]) => k === (id || 'tiles'));
     return row ? row[1] : 'Marked Tiles';
+  }
+
+  // Parry and Absorb. Facing: the button arms it, an arrow or a tile picks
+  // the way to guard, and the button again guards the way you face.
+  guardTap(kind) {
+    const g = this.game;
+    if (!g || !g.isAct5()) return;
+    if (!g.a5Facing()) {
+      if (this.mode) this.cancelMode();
+      return this.doCmd({ type: 'guard', kind }, false, false, true);
+    }
+    if (this.mode && this.mode.type === 'guard' && this.mode.kind === kind) {
+      this.mode = null;
+      return this.doCmd({ type: 'guard', kind }, false, false, true);
+    }
+    if (this.mode) this.mode = null;
+    const name = kind === 'blow' ? 'Parry' : 'Absorb';
+    this.mode = { type: 'guard', kind, hint: `${name}: which way? An arrow or a tile (${name} again: the way you face)` };
+    this.updateHud();
   }
 
   // Techniques: the button arms it (aim with an arrow or a tile); again cancels

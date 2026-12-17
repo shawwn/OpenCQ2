@@ -4,6 +4,11 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 17 December 2026
 
+- **Act 5 (experimental), build 5H "Facing".** A new way to play the act, Facing, on the New adventure screen.
+  - You face one way (the white wedge at your feet): a step or a blow turns you. Parry and Absorb now guard only the three tiles in front of you, diagonals included, so each one takes a direction: tap it, then an arrow or a tile (tap it again to guard the way you already face). Your sides and back are open, and a blow from behind is a critical.
+  - Wedges on your tile show which side each attack on you comes from. Initiates, Duelists, Spellblades and Brutes have a side step: they move to the outlined tile beside you and strike from there, so guard toward where they'll be, not where they are.
+  - The Order turns to face you whenever it's free. Winding up, guarding or reeling, it can't (an orange wedge shows its front): catch it from its side or back then, and your blow can't miss and lands hard. A raised guard only covers its front, and the Champion's stance gives way to a blow from her side or back mid-move.
+- **Act 5 (experimental): a guard that catches nothing leaves you off balance,** in every way to play the act. Parry or Absorb when nothing of that kind is about to land on you (in Facing, nothing in front of you) and you lose your next turn, as a monster does when it misses. Swinging into a raised guard already cost you your next turn; it now says so the first times.
 - **Fixed: Vital Strike did no damage.** Since Act 5's first build earlier today, it ran Act 5's parry riposte instead of its own strike, in every act and with any weapon: the target only reeled back a step, with no blow, no bleeding or crippling from a blade, no sleep or daze from a mace or staff, and no throw unarmed. It strikes as it should again. (The two had been given the same name in the code; the parry's is now its own.)
 - **Act 5 (experimental), build 5G "The Champion's Stance".**
   - Act 5 is fuller: a new level, The Barracks (on the original's town fort), and more of the Order on every level. It now has as many monsters as any of Acts 1 to 3: 154 over its six levels, against 130, 129 and 145 in their plot rows.

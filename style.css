@@ -148,6 +148,7 @@ button.subtle { background: transparent; color: var(--muted); }
 .padbtn.tech { grid-area: 1 / 1; border-color: #ffd060; color: #ffe080; }
 .padbtn.tech.cooling { opacity: 0.55; }
 .padbtn.tech.active { background: #5a4a1ccc; }
+.padbtn.guardbtn.active { background: #4a5a6acc; box-shadow: 0 0 0 2px #d8e4f0 inset; }
 .hud-bottom .actions { display: none; }
 .pad-off .hud-bottom .actions { display: flex; }
 

@@ -1043,10 +1043,13 @@ export class Game {
       // GameState's move: dazed, you stumble a random way two times in three
       if (p.has('daze') && R.next() < 0.67) [dx, dy] = [[-1, 0], [1, 0], [0, -1], [0, 1]][R.int(0, 3)];
       used = this.playerMoveTracked(dx, dy);
+      // Act 5 (experimental), Facing: a step or a blow turns you that way
+      if (used && this.isAct5()) p.a5Face = [Math.sign(dx), Math.sign(dy)];
       // pushing into a wall slides you along it toward the nearest opening
       if (!used && this.state === 'ready' && !this.prompt) {
         const s = this.pickBestSlide(dx, dy, cmd.hint || null);
         if (s) used = this.playerMoveTracked(s[0], s[1]);
+        if (used && this.isAct5()) p.a5Face = [Math.sign(s[0]), Math.sign(s[1])];
       }
     }
     else if (cmd.type === 'wait') {
@@ -1060,7 +1063,7 @@ export class Game {
       this.waitTick = !this.waitTick;
       this.pickupHere(true);
       this.restCharge(p);
-    } else if (cmd.type === 'guard') used = this.raiseGuard(cmd.kind, cmd.quality);
+    } else if (cmd.type === 'guard') used = this.raiseGuard(cmd.kind, cmd.quality, cmd.dx != null && (cmd.dx || cmd.dy) ? [Math.sign(cmd.dx), Math.sign(cmd.dy)] : null);
     else if (cmd.type === 'tech') used = this.a5Tech(cmd);
     else if (cmd.type === 'cast') used = this.playerCast(cmd.slot, cmd.x, cmd.y);
     else if (cmd.type === 'use') used = this.playerUse(cmd.slot, cmd.x, cmd.y);
@@ -2250,12 +2253,25 @@ export class Game {
     }
     // Act 5 (experimental): a raised guard turns the blow aside (Bubbles: a
     // guard played partly lets the rest of the blow through)
-    const guarded = this.guardBlocks(att, def);
+    const guarded = this.guardBlocks(att, def, opts.a5From);
     if (guarded === true) return false;
     // Act 5 (experimental): the Champion's stance, closed, turns it aside
     if (this.a5Stance && this.a5Stance(att, def)) return false;
     // (open, your blows can't miss)
     if (def.stance && att.isPlayer) forced = true;
+    // Act 5 (experimental), Facing: a blow from behind you is a critical;
+    // yours on a committed monster's side or back can't miss and lands hard
+    if (this.a5Facing && this.a5Facing()) {
+      const [sx, sy] = opts.a5From || [att.x, att.y];
+      if (def.isPlayer && this.a5Behind(def, sx, sy)) {
+        opts = { ...opts, forceCrit: true };
+        this.float(def, 'From behind!', '#ff8060', true);
+      } else if (this.a5Flanks(att, def)) {
+        forced = true;
+        opts = { ...opts, forceCrit: true };
+        this.float(def, 'Flanked!', '#ffe140', true);
+      }
+    }
     const guardLeft = typeof guarded === 'number' ? guarded : 1;
     if (def.has('sleep') || def.has('paralysis')) forced = true;
     if (att.has('preventBlock') || def.has('preventBlock')) forced = true;

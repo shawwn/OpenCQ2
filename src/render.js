@@ -678,6 +678,10 @@ export class Renderer {
         this.curFade = 1;
       }
     }
+    // Act 5 (experimental), Facing: which way you face, what your guard
+    // covers, where each attack on you comes from, and which way a
+    // committed monster faces
+    if (game.a5Facing && game.a5Facing() && p && p.alive) this.drawFacing(game, ox, oy, T, m);
     // the Ashmother climbing away into the smoke (ours): up and fading over a second
     if (this.flyOuts && this.flyOuts.length) {
       this.flyOuts = this.flyOuts.filter((f) => now - f.t0 < 1000);
@@ -1462,6 +1466,76 @@ export class Renderer {
       ctx.fillRect(bx, by, bw * Math.max(0, hpFrac), bh);
       ctx.restore();
     }
+  }
+
+  drawFacing(game, ox, oy, T, m) {
+    const ctx = this.ctx, p = game.player;
+    const at = (a) => {
+      const d = this.disp.get(a) || a;
+      return [ox + d.x * T, oy + d.y * T];
+    };
+    // a wedge on a tile's edge, pointing out along (fx, fy) (or in, if inward)
+    const wedge = (x0, y0, fx, fy, col, size, inward) => {
+      const cx = x0 + T / 2 + fx * T * 0.42, cy = y0 + T / 2 + fy * T * 0.42;
+      const len = Math.hypot(fx, fy) || 1, ux = fx / len, uy = fy / len;
+      const tip = inward ? -1 : 1, s = T * size;
+      ctx.beginPath();
+      ctx.moveTo(cx + ux * s * tip, cy + uy * s * tip);
+      ctx.lineTo(cx - uy * s * 0.8, cy + ux * s * 0.8);
+      ctx.lineTo(cx + uy * s * 0.8, cy - ux * s * 0.8);
+      ctx.closePath();
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, T / 24);
+      ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+      ctx.stroke();
+    };
+    ctx.save();
+    const [px, py] = at(p);
+    const face = p.a5Face || [0, -1];
+    // your guard: the three tiles in front of you
+    if (p.guard) {
+      const g = p.guardFace || face;
+      const col = p.guard === 'spell' ? '120,180,255' : '235,240,250';
+      for (const k of [-1, 0, 1]) {
+        const tx = p.x + g[0] + k * g[1], ty = p.y + g[1] + k * g[0];
+        ctx.fillStyle = `rgba(${col},0.22)`;
+        ctx.fillRect(ox + tx * T, oy + ty * T, T, T);
+        ctx.strokeStyle = `rgba(${col},0.95)`;
+        ctx.lineWidth = Math.max(1.5, T / 16);
+        ctx.strokeRect(ox + tx * T + 2, oy + ty * T + 2, T - 4, T - 4);
+      }
+    }
+    wedge(px, py, face[0], face[1], '#f4f4f4', 0.16, false);
+    // each wound-up attack on you, from the side it comes
+    const kcol = { blow: '#f0c020', spell: '#4f9dff', mixed: '#f0c020', seek: '#c070ff', heavy: '#ff4a3a' };
+    for (const o of game.mobs) {
+      const w = o.alive && o.windup;
+      if (!w) continue;
+      // a side step's landing tile, outlined
+      if (w.from && m.seen[m.i(w.from[0], w.from[1])]) {
+        ctx.setLineDash([T / 6, T / 8]);
+        ctx.strokeStyle = 'rgba(240,192,32,0.95)';
+        ctx.lineWidth = Math.max(1.5, T / 14);
+        ctx.strokeRect(ox + w.from[0] * T + 3, oy + w.from[1] * T + 3, T - 6, T - 6);
+        ctx.setLineDash([]);
+      }
+      const onYou = w.kind === 'seek' ? w.target === p : w.tiles.some(([x, y]) => x === p.x && y === p.y);
+      if (!onYou || w.kind === 'heavy') continue;
+      const [sx, sy] = w.from || [o.x, o.y];
+      const dx = Math.sign(sx - p.x), dy = Math.sign(sy - p.y);
+      if (!dx && !dy) continue;
+      ctx.globalAlpha = game.a5Eta(o) <= 1 ? 1 : 0.5;
+      wedge(px, py, dx, dy, kcol[w.kind] || '#fff', 0.15, true);
+      ctx.globalAlpha = 1;
+    }
+    // a committed monster can't turn: its front, marked
+    for (const o of game.mobs) {
+      if (!o.alive || !o.a5Face || !game.a5Committed(o) || !m.vis[m.i(o.x, o.y)]) continue;
+      const [qx, qy] = at(o);
+      wedge(qx, qy, o.a5Face[0], o.a5Face[1], '#ffb040', 0.13, false);
+    }
+    ctx.restore();
   }
 
   drawA5Badge(game, a, dx, dy, T, alpha) {
