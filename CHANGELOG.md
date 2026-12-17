@@ -4,6 +4,13 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 17 December 2026
 
+- **Act 5 (experimental), build 5C "Bells and Lances".** Two more levels, five more monsters, two more ways to play, and no more attacks you can't avoid.
+  - Nothing unavoidable: before a monster winds up an attack, or steps somewhere, the game checks that you would still have a way through every marked attack unhurt (by moving, staying or guarding). If you wouldn't, it does something else. You can still walk into trouble yourself.
+  - Bursts are an X now (your tile and two out along each diagonal), so one straight step always gets you out.
+  - Purple is explained on the first level, and the first few purple attacks say "Can't dodge: guard!".
+  - New levels: The Lists, an open jousting field, and The Vaults, under the arena. The act is now five levels and the arena.
+  - New monsters: Lancers charge down whole lines and stop at the first one in the way. Sentries never move, and their volleys go through everyone in a row. Mirror Knights strike with whatever your last guard couldn't stop. Hexers curse you (purple) and ward their friends' guards. Juggernauts quake in a cross, and are too heavy to drive back.
+  - New ways to play: Bell, where a bell tolls every third move and every marked attack lands at once on the toll. Techniques, where each class gets a button of its own (T, or the pad's top left) that recharges as you move: the Fighter's Chain Ball hits in front and then, after your next move, behind you; the Thief's Shadow Swap, the Pugilist's Hip Throw, the Ranger's Pinning Shot, the Paladin's Shield Bash, the Wizard's Blink and the Alchemist's Fire Flask.
 - **Act 5 (experimental), build 5B "Four Colours".** The marks now tell you what to do, and every fighter's routine mixes them.
   - Yellow is a blow: Parry it. Blue is a spell: Absorb it. Red is a heavy attack nothing stops: get off those tiles. Purple can't be dodged (a fighter dashes to you, a bolt or arrow homes in): either guard stops it.
   - The number over an attacker's head is always a number now: the moves you have before it lands (1: just this one). Red attacks take two turns to wind up.

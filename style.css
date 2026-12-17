@@ -145,6 +145,9 @@ button.subtle { background: transparent; color: var(--muted); }
 .padbtn.parry { grid-area: 3 / 1; border-color: #c8d4e0; color: #e8eef5; }
 .padbtn.absorb { grid-area: 3 / 3; border-color: #4f9dff; color: #bcdcff; }
 .padbtn.guardbtn.hidden { display: none; }
+.padbtn.tech { grid-area: 1 / 1; border-color: #ffd060; color: #ffe080; }
+.padbtn.tech.cooling { opacity: 0.55; }
+.padbtn.tech.active { background: #5a4a1ccc; }
 .hud-bottom .actions { display: none; }
 .pad-off .hud-bottom .actions { display: flex; }
 

@@ -10,7 +10,7 @@ import { isFlagStat, isPercentStat } from './loot.js';
 import { scoreOf } from './effects.js';
 import { Meta } from './meta.js';
 import { ACT4, actName } from './act4.js';
-import { ACT5, ACT5_BUILD, ACT5_MODES, STYLE_TEXT } from './act5.js';
+import { ACT5, ACT5_BUILD, ACT5_MODES, STYLE_TEXT, TECHS } from './act5.js';
 import { BubbleRunner, buildBubbles } from './bubbles.js';
 import { STAT_FORMAT } from './statformat.js';
 
@@ -185,6 +185,12 @@ export class UI {
         e.preventDefault();
         b.setPointerCapture && b.setPointerCapture(e.pointerId);
         this.autoPath = null;
+        // Act 5 (experimental), Techniques: an arrow aims it
+        if (this.mode && this.mode.type === 'tech') {
+          const [dx, dy] = PAD_DIRS[dir];
+          this.mode = null;
+          return this.doCmd({ type: 'tech', dx, dy }, true, false, true);
+        }
         if (this.mode) this.cancelMode();
         this.held = PAD_DIRS[dir];
         this.doCmd({ type: 'move', dx: this.held[0], dy: this.held[1] }, false, false, true);
@@ -203,6 +209,13 @@ export class UI {
       else this.doCmd({ type: 'wait' }, false, false, true);
     });
     pad.append(this.padCenter);
+    // Act 5 (experimental), Techniques: the class's own, top left
+    this.padTech = h('button', { class: 'padbtn guardbtn tech hidden', 'aria-label': 'Technique' }, 'Tech');
+    this.padTech.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.toggleTech();
+    });
+    pad.append(this.padTech);
     // Act 5 (experimental): Parry and Absorb, in the pad's bottom corners
     this.padGuards = [['blow', 'Parry', 'parry'], ['spell', 'Absorb', 'absorb']].map(([kind, label, cls]) => {
       const b = h('button', { class: 'padbtn guardbtn ' + cls + ' hidden', 'aria-label': label }, label);
@@ -1847,7 +1860,9 @@ export class UI {
         h('div', { class: 'where' }, g.isTower ? `Tower · floor ${g.levelIndex + 1}` : `${g.db.str('ACT' + g.chapter, 'Act ' + g.chapter)} · ${g.levelIndex + 1}/${g.plotRows.length}`,
           // every enemy on this level is dead
           g.levelEnemiesLeft() === 0 ? h('span', { class: 'cleared', title: 'Every enemy here is dead', 'aria-label': 'Level cleared' }, ' ✓') : null,
-          h('span', { class: 'gold' }, ` ${p.gold}g`), h('span', { class: 'score' }, ` ${g.score()} pts`)),
+          h('span', { class: 'gold' }, ` ${p.gold}g`), h('span', { class: 'score' }, ` ${g.score()} pts`),
+          // Act 5 (experimental), Bell: moves until the toll
+          g.isAct5() && g.a5Mode === 'bell' ? h('span', { class: 'bell' }, ` 🔔 ${g.bell || 3}`) : null),
         this.buffList(p)),
       h('div', { class: 'topbtns' },
         // the map button is now the minimap itself
@@ -1889,14 +1904,23 @@ export class UI {
       h('button', { class: 'act', onclick: () => this.doCmd({ type: 'wait' }) }, 'Wait'),
       g.isAct5() ? h('button', { class: 'act', onclick: () => this.doCmd({ type: 'guard', kind: 'blow' }) }, 'Parry') : null,
       g.isAct5() ? h('button', { class: 'act', onclick: () => this.doCmd({ type: 'guard', kind: 'spell' }) }, 'Absorb') : null);
-    // Act 5 (experimental): Parry and Absorb on the pad
+    // Act 5 (experimental): Parry and Absorb on the pad, and a technique
     for (const b of this.padGuards || []) b.classList.toggle('hidden', !g.isAct5());
+    if (this.padTech) {
+      const on = g.isAct5() && g.a5Mode === 'tech';
+      this.padTech.classList.toggle('hidden', !on);
+      const cd = g.player.a5TechCd || 0;
+      this.padTech.textContent = cd > 0 ? `Tech ${cd}` : 'Tech';
+      this.padTech.classList.toggle('cooling', cd > 0);
+      this.padTech.classList.toggle('active', !!(this.mode && this.mode.type === 'tech'));
+    }
     this.hudBottom.append(spells, belt, actions);
     this.pad.classList.remove('hidden');
     this.padCenter.textContent = onStairs ? (g.isTower ? 'Up' : 'Down') : 'Wait';
     this.padCenter.classList.toggle('descend', onStairs);
     // while choosing a target the arrows step aside so the map can be tapped
-    this.root.classList.toggle('targeting', !!this.mode);
+    // (a technique is aimed with the pad's arrows, so the pad stays live)
+    this.root.classList.toggle('targeting', !!this.mode && this.mode.type !== 'tech');
     // the banner lets taps through to whatever is under it; a second tap on
     // the skill, item or magnifier that started it cancels (or, for a find
     // used where it lies, a tap on yourself)
@@ -2776,11 +2800,18 @@ export class UI {
         e.preventDefault();
         if (e.repeat && performance.now() < this.nextActionAt) return;
         this.autoPath = null;
+        if (this.mode && this.mode.type === 'tech') {
+          this.mode = null;
+          return this.doCmd({ type: 'tech', dx: moves[k][0], dy: moves[k][1] }, true, false, true);
+        }
         if (this.mode) this.cancelMode();
         this.doCmd({ type: 'move', dx: moves[k][0], dy: moves[k][1] }, false, false, !e.repeat);
       } else if (k === ' ' || k === '.') {
         e.preventDefault();
         this.doCmd({ type: 'wait' }, false, false, !e.repeat);
+      } else if (k === 't' && this.game.isAct5() && this.game.a5Mode === 'tech') {
+        e.preventDefault();
+        this.toggleTech();
       } else if ((k === 'q' || k === 'e') && this.game.isAct5()) {
         e.preventDefault();
         this.doCmd({ type: 'guard', kind: k === 'q' ? 'blow' : 'spell' }, false, false, !e.repeat);
@@ -2800,7 +2831,8 @@ export class UI {
     // a tap on yourself, when you aren't a target for it, cancels
     if (this.mode && x === p.x && y === p.y && !this.targetsSelf()) return this.cancelMode();
     if (this.mode) {
-      if (this.mode.type === 'cast') this.doCmd({ type: 'cast', slot: this.mode.slot, x, y }, true);
+      if (this.mode.type === 'tech') this.doCmd({ type: 'tech', x, y }, true);
+      else if (this.mode.type === 'cast') this.doCmd({ type: 'cast', slot: this.mode.slot, x, y }, true);
       else if (this.mode.type === 'useLoot') this.doCmd({ type: 'useLoot', loot: this.mode.loot, x, y }, true);
       else this.doCmd({ type: 'use', slot: this.mode.slot, x, y }, true);
       return;
@@ -2855,6 +2887,17 @@ export class UI {
 
   // `tap` marks a fresh press: it acts at once, so two quick taps give two
   // turns; only holding is paced at one action per MIN_ACTION_MS.
+  // Techniques: the button arms it (aim with an arrow or a tile); again cancels
+  toggleTech() {
+    const g = this.game;
+    if (!g || !g.isAct5() || g.a5Mode !== 'tech') return;
+    if (this.mode && this.mode.type === 'tech') return this.cancelMode();
+    if (!g.a5TechReady()) return this.toast(`Your technique is ready in ${g.player.a5TechCd} moves.`);
+    const T = TECHS[g.player.classId] || TECHS.FIGHTER;
+    this.mode = { type: 'tech', hint: `${T.name}: ${T.aim === 'dir' ? 'pick a direction with the arrows, or tap a tile next to you' : `tap a tile up to ${T.range} away`}` };
+    this.updateHud();
+  }
+
   // Bubbles: build the pattern from the attacks your guard would meet, play
   // it, and guard with the share of it you hit
   guardBubbles(cmd) {

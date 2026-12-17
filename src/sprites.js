@@ -254,6 +254,11 @@ export const RECOLOURS = {
   act5_battlemage: ['monsters', 'mage_purple', [{ hues: [250, 330], setHue: 186, sat: 1.25, light: 0.85 }]],
   act5_warden: ['monsters', 'knight_shield', [{ hues: [345, 12], minSat: 0.45, setHue: 222, sat: 1.1, light: 1.2 }, { grey: 0.15, light: 2.1, lift: 0.08 }]],
   act5_spellblade: ['monsters', 'darkpaladin_2', [{ hues: [345, 12], minSat: 0.45, setHue: 268, sat: 1.1, light: 1.3 }, { grey: 0.15, light: 1.9, lift: 0.06 }]],
+  act5_lancer: ['monsters', 'knight_polearm', [{ hues: [345, 12], minSat: 0.45, setHue: 222, sat: 1.1, light: 1.2 }, { grey: 0.15, light: 2.0, lift: 0.08 }]],
+  act5_sentry: ['monsters', 'guard_crossbow_2', [{ hues: [140, 220], setSat: 0.06, light: 1.5, lift: 0.05 }, { hues: [221, 300], setHue: 228, sat: 1.2, light: 1.0 }]],
+  act5_mirror: ['monsters', 'darkpaladin_3', [{ invert: true, setSat: 0.12, light: 1.05 }]],
+  act5_hexer: ['monsters', 'incubus_staff', [{ hues: [170, 260], setHue: 285, sat: 1.1, light: 0.9 }]],
+  act5_juggernaut: ['monsters', 'golem_1', [{ setHue: 216, setSat: 0.22, light: 1.35, lift: 0.04 }]],
   act5_champion: ['monsters', 'guard_captain', [{ hues: [180, 280], setSat: 0.04, light: 1.65, lift: 0.08 }, { hues: [30, 70], setHue: 46, sat: 1.3, light: 1.15 }]],
 };
 SHEETS.recolour.index = new Map(Object.keys(RECOLOURS).map((n, k) => [n, k]));

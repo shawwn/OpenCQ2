@@ -1061,6 +1061,7 @@ export class Game {
       this.pickupHere(true);
       this.restCharge(p);
     } else if (cmd.type === 'guard') used = this.raiseGuard(cmd.kind, cmd.quality);
+    else if (cmd.type === 'tech') used = this.a5Tech(cmd);
     else if (cmd.type === 'cast') used = this.playerCast(cmd.slot, cmd.x, cmd.y);
     else if (cmd.type === 'use') used = this.playerUse(cmd.slot, cmd.x, cmd.y);
     else if (cmd.type === 'useLoot') used = this.playerUseLoot(cmd.loot, cmd.x, cmd.y);
@@ -1069,6 +1070,8 @@ export class Game {
     // a skill or item that moved you onto something
     if (used && !this.prompt) this.checkLandedOn();
     if (used) this.endPlayerTurn();
+    // Act 5 (experimental): the bell, a technique's after-swing
+    if (used) this.a5AfterMove();
     this.inPlayerAct = false;
     return used;
   }
@@ -3173,6 +3176,17 @@ export class Game {
     if (!dx && !dy) return false;
     const x = m.x + dx, y = m.y + dy;
     if (!this.map.inb(x, y)) return false;
+    // Act 5 (experimental): a fighter won't step where it would leave you
+    // no way through its friends' wound-up attacks unhurt
+    if (m.trait === 'a5' && this.danger && this.danger.length && !this.actorAt(x, y) && this.map.passable(x, y)) {
+      const [ox, oy] = [m.x, m.y];
+      m.x = x;
+      m.y = y;
+      const ok = this.a5Avoidable();
+      m.x = ox;
+      m.y = oy;
+      if (!ok) return false;
+    }
     const occ = this.actorAt(x, y);
     const door = this.map.get(x, y) === 'doorClosed';
     // as the original's actInDirection: a wall is a dead end unless someone to hit stands in it
