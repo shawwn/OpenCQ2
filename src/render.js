@@ -499,12 +499,14 @@ export class Renderer {
     if (game.danger && game.danger.length) {
       const pulse = 0.28 + 0.14 * Math.sin(performance.now() / 120);
       const col = { breath: '255,110,30', ember: '255,170,40', land: '120,40,160', lava: '255,60,20' };
-      for (const dz of game.danger) {
+      // Act 5 (experimental): a purple move's mark follows whoever it's aimed at
+      const seeks = (game.mobs || []).filter((o) => o.alive && o.windup && o.windup.kind === 'seek' && o.windup.target && o.windup.target.alive).map((o) => ({ x: o.windup.target.x, y: o.windup.target.y, kind: 'seek' }));
+      for (const dz of [...game.danger.filter((d) => d.kind !== 'seek'), ...seeks]) {
         if (!m.seen[m.i(dz.x, dz.y)]) continue;
-        const c = col[dz.src] || (dz.kind ? { blow: '235,60,45', spell: '50,125,245', slam: '155,80,238', mixed: '235,60,45' }[dz.kind] : '255,80,30');
+        const c = col[dz.src] || (dz.kind ? { blow: '240,190,40', spell: '50,125,245', heavy: '235,45,35', mixed: '240,190,40', seek: '165,75,235' }[dz.kind] : '255,80,30');
         ctx.fillStyle = `rgba(${c},${pulse})`;
         ctx.fillRect(ox + dz.x * T, oy + dz.y * T, T, T);
-        // Act 5 (experimental): a blow and a spell at once, red over blue
+        // Act 5 (experimental): a blow and a spell at once, yellow over blue
         if (dz.kind === 'mixed') {
           ctx.fillStyle = `rgba(50,125,245,${pulse + 0.1})`;
           ctx.beginPath();
@@ -1414,10 +1416,10 @@ export class Renderer {
         }
       }
     }
-    // Act 5 (experimental): a wound-up move's badge over its head (red: a
-    // blow, Parry it; blue: a spell, Absorb it; violet: a slam, get clear),
-    // with how many moves you have before it lands; a raised guard shows as
-    // a silver shield
+    // Act 5 (experimental): a wound-up move's badge over its head (yellow: a
+    // blow, Parry it; blue: a spell, Absorb it; red: nothing stops it, get
+    // clear; purple: it follows you, guard), with how many moves you have before it lands; a raised guard
+    // shows as a silver shield
     if (a.alive && (a.windup || a.guardUp) && game.a5Eta) this.drawA5Badge(game, a, dx, dy, T, alpha * fade);
     const hpFrac = a.totalHp / a.totalMaxHp;
     // CqActor.updateHealthBar: an invisible enemy's bar would give it away
@@ -1448,7 +1450,7 @@ export class Renderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (a.windup) {
-      const col = { blow: '#e0402f', spell: '#2f7cf0', slam: '#9b50ee', mixed: '#e0402f' }[a.windup.kind] || '#e0402f';
+      const col = { blow: '#f0c020', spell: '#2f7cf0', heavy: '#e8352a', mixed: '#f0c020', seek: '#a050e0' }[a.windup.kind] || '#f0c020';
       const n = game.a5Eta(a);
       const now = n === 1;
       const rr = r * (now ? 1.08 + 0.1 * Math.sin(performance.now() / 90) : 1);
@@ -1469,9 +1471,13 @@ export class Renderer {
       ctx.lineWidth = Math.max(1.5, T / 16);
       ctx.strokeStyle = now ? '#ffffff' : 'rgba(0,0,0,0.75)';
       ctx.stroke();
+      // the count: moves you have before it lands (1: just this one)
+      ctx.font = `bold ${Math.round(T * 0.38)}px sans-serif`;
+      ctx.lineWidth = Math.max(2, T / 12);
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.strokeText(n == null ? '…' : String(n), cx, cy + T * 0.02);
       ctx.fillStyle = '#ffffff';
-      ctx.font = `bold ${Math.round(T * 0.36)}px sans-serif`;
-      ctx.fillText(n == null ? '…' : now ? '!' : String(n), cx, cy + T * 0.02);
+      ctx.fillText(n == null ? '…' : String(n), cx, cy + T * 0.02);
     } else if (a.guardUp) {
       const w = r * 1.6, h = r * 1.9, x0 = cx - w / 2, y0 = cy - h / 2;
       ctx.beginPath();

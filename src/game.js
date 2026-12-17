@@ -1060,7 +1060,7 @@ export class Game {
       this.waitTick = !this.waitTick;
       this.pickupHere(true);
       this.restCharge(p);
-    } else if (cmd.type === 'guard') used = this.raiseGuard(cmd.kind);
+    } else if (cmd.type === 'guard') used = this.raiseGuard(cmd.kind, cmd.quality);
     else if (cmd.type === 'cast') used = this.playerCast(cmd.slot, cmd.x, cmd.y);
     else if (cmd.type === 'use') used = this.playerUse(cmd.slot, cmd.x, cmd.y);
     else if (cmd.type === 'useLoot') used = this.playerUseLoot(cmd.loot, cmd.x, cmd.y);
@@ -2243,8 +2243,11 @@ export class Game {
         }
       }
     }
-    // Act 5 (experimental): a raised guard turns the blow aside
-    if (this.guardBlocks(att, def)) return false;
+    // Act 5 (experimental): a raised guard turns the blow aside (Bubbles: a
+    // guard played partly lets the rest of the blow through)
+    const guarded = this.guardBlocks(att, def);
+    if (guarded === true) return false;
+    const guardLeft = typeof guarded === 'number' ? guarded : 1;
     if (def.has('sleep') || def.has('paralysis')) forced = true;
     if (att.has('preventBlock') || def.has('preventBlock')) forced = true;
     // Act 4 (beta)'s Dragon Knights turn aside blows from in front, even a
@@ -2261,6 +2264,9 @@ export class Game {
         return false;
       }
     }
+    // Act 5 (experimental): an opening (a guard waited out, a Thief behind
+    // it) can't be missed
+    if (att.isPlayer && def.a5Exposed) forced = true;
     let missed = true;
     let dmg = 0;
     let landed = false;
@@ -2285,6 +2291,14 @@ export class Game {
       const roll = 100 * R.next();
       const cc = critChance(atk, dfn) + critBuff;
       let crit = !!opts.forceCrit || (!sneak && roll < cc);
+      // Act 5 (experimental), Styles: a Thief who slipped behind it
+      if (att.isPlayer && def.a5Exposed) {
+        def.a5Exposed = false;
+        if (!crit) {
+          crit = true;
+          this.float(def, 'Exposed!', '#b0ffb0');
+        }
+      }
       if (!crit && !sneak && roll < cc + spit) {
         this.float(att, this.db.str('POPUP_SPITTINGBLOOD', 'Spitting Blood'), '#ff8040');
         this.addTimer(def, { name: this.db.str('POPUP_SPITTINGBLOOD', 'Spitting Blood'), ticks: Math.floor(25 + R.next() * 25), buffs: { blind: 1 } });
@@ -2347,6 +2361,7 @@ export class Game {
       if (def.ashmother) mult *= this.wardMult(def);
       // Act 5 (experimental): a wound-up blow
       if (opts.mult) mult *= opts.mult;
+      mult *= guardLeft;
       if (def.has('frenzyResistFlag')) mult *= (100 - compoundPct(def.buff('frenzyResist'))) / 100;
       dmg = biasedRange(Math.floor(lo * mult), Math.floor(hi * mult), 2, () => R.next());
       // CqActor.attackOther: the blow's sound, as soon as the roll succeeds

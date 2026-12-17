@@ -14,7 +14,25 @@ export const ACT5 = 6;
 export const ACT5_LABEL = 'Act 5 (experimental)';
 // Each playtest build of the act has a name, shown on the New adventure
 // screen, so it can be talked about.
-export const ACT5_BUILD = '5A "Marked Tiles"';
+export const ACT5_BUILD = '5B "Four Colours"';
+
+// The rule sets to try, picked on the New adventure screen.
+export const ACT5_MODES = [
+  ['tiles', 'Marked Tiles', 'The core: watch the marks, then dodge, guard, or let them hit each other.'],
+  ['bubbles', 'Bubbles', 'Guarding takes a quick tap-and-slide pattern, its beat set by the attacks coming at you. All of it: a perfect guard. Less: part of the hit gets through.'],
+  ['styles', 'Styles', 'Each class guards its own way: Fighters drive foes back, Thieves slip behind, Pugilists throw, Rangers vault away, Paladins stagger everyone round them, Wizards double what they reflect, Alchemists make it burst.'],
+];
+
+// Styles: what each class's guard does, for the screen and the log.
+export const STYLE_TEXT = {
+  FIGHTER: 'Drive: a parried foe reels back a step and you follow it in.',
+  THIEF: 'Slip: you slip round behind a foe you parry, and your next blow on it is a sneak attack.',
+  PUGILIST: 'Throw: you throw a foe you parry over your shoulder, onto the tile behind you.',
+  RANGER: 'Vault: you spring back two tiles from a foe you parry.',
+  CLERIC: 'Bastion: a parry staggers every foe next to you, and mends you a little.',
+  WIZARD: 'Mirror: what you absorb flies back twice as hard (a parry only staggers).',
+  ALCHEMIST: 'Catalyst: what you absorb bursts where it lands, on everyone next to it too.',
+};
 
 const STRINGS = {
   ACT6: ACT5_LABEL,
@@ -36,8 +54,8 @@ const STRINGS = {
 
 const DESCRIPTIONS = {
   ProvingIntro: 'Word of the dragonslayer has reached the Silver Order. They have sent you an invitation, sealed in silver: come and be tested.\n\nTheir fighters show you their big moves before they make them. Parry blows, Absorb spells, and make them pay.\n\n(Act 5 is an experiment: new rules, still being tried out.)',
-  C6_YARD_ALL: 'Initiates drill in the yard. Every big swing starts with a wind-up: watch for the number over their heads, and Parry when it reaches !',
-  C6_HALL_ALL: 'Red marks are blows: Parry them. Blue are spells: Absorb them. Purple can\'t be guarded at all: get out of the marked tiles.',
+  C6_YARD_ALL: 'Initiates drill in the yard. Every attack is wound up first and marks its tiles; the number over a fighter\'s head counts your moves until it lands (1: before your next one). Yellow: Parry it. Red: nothing stops it, get off the tile.',
+  C6_HALL_ALL: 'Yellow marks are blows: Parry them. Blue are spells: Absorb them. Red can\'t be guarded at all: get out of the marked tiles.',
   C6_MIRROR_ALL: 'The Order\'s best. They guard too: don\'t swing into a raised guard.',
   C6_ARENA_ALL: 'The Champion has never lost a bout.',
   ChampionDefeated: 'The Champion kneels and offers you her blade. The Silver Order has never been beaten in its own arena. Until now.',
@@ -70,40 +88,51 @@ const MOBS = [
 // turn, round and round (it walks to you, or keeps its distance, without
 // using one up). Every attack is wound up first, and marks the tiles it will
 // hit: when it lands it hits whoever stands there then, friend or foe.
-//   cut: the tile in front of it
-//   cleave: the tile in front and the two beside that one
-//   lunge: two tiles straight ahead (so it reaches you from two away)
-//   bolt: a spell along a line through you; the first one in the way takes it
-//   shot: an arrow, the same, but a blow (Parry turns it aside)
-//   slam: every tile round it; no guard stops it
-//   hexcut: a cut with a spell behind it: one guard stops only half
+// Yellow marks are blows (Parry stops them), blue are spells (Absorb stops
+// them), red are heavy attacks that nothing stops: get off those tiles.
+//   cut (yellow): the tile in front of it
+//   smash (red): the tile in front of it
+//   cleave (yellow): the tile in front and the two beside that one
+//   sweep (red): the same three
+//   lunge (yellow): two tiles straight ahead (it reaches you from two away)
+//   pierce (red): three tiles straight ahead
+//   shot (yellow): an arrow along a line through you; the first one in the way takes it
+//   bolt (blue): a spell, the same
+//   burst (red): a blast on the tile you stand on and the eight round it
+//   slam (red): every tile round it
+//   hexcut (yellow and blue): a cut with a spell behind it: one guard stops only half
+//   seek (purple): can't be dodged: it follows you (a fighter dashes up to
+//     four tiles to you, a caster's or archer's homes in); either guard stops it
 //   guard: raises its own guard against blows until its next turn
-// wind: how many of its turns a wind-up takes; mult: how hard the move hits,
-// in its ordinary blows; range: for bolts and arrows.
+// wind: how many of its turns a wind-up takes (red ones take two unless
+// winds says otherwise); mult: how hard the move hits, in its ordinary
+// blows; range: for arrows, bolts and bursts.
 export const KINDS = {
-  A5Initiate: { moves: ['cut'], mult: 2 },
-  A5Adept: { moves: ['bolt'], mult: 2, range: 6 },
-  A5Bowman: { moves: ['shot'], mult: 2, range: 7 },
-  A5Duelist: { moves: ['lunge', 'guard'], mult: 2 },
-  A5Brute: { moves: ['slam'], mult: 2.5, wind: 2 },
-  A5Battlemage: { moves: ['bolt'], mult: 3.5, range: 7, wind: 2 },
-  A5Warden: { moves: ['guard', 'cleave'], mult: 2 },
-  A5Spellblade: { moves: ['hexcut', 'bolt'], mult: 2.5, range: 4 },
+  A5Initiate: { moves: ['cut', 'smash', 'cut', 'seek'], mult: 2, seek: 'Pinning Thrust' },
+  A5Adept: { moves: ['bolt', 'burst', 'seek'], mult: 2, range: 6, seek: 'Seeker Bolt' },
+  A5Bowman: { moves: ['shot', 'pierce', 'seek'], mult: 2, range: 7, seek: 'Aimed Shot' },
+  A5Duelist: { moves: ['lunge', 'guard', 'pierce', 'seek'], mult: 2, seek: 'Fleche' },
+  A5Brute: { moves: ['slam', 'cut', 'seek'], mult: 2.5, seek: 'Grab' },
+  A5Battlemage: { moves: ['bolt', 'burst', 'seek'], mult: 3, range: 7, winds: { bolt: 2 }, seek: 'Chain Lightning' },
+  A5Warden: { moves: ['guard', 'cleave', 'sweep', 'seek'], mult: 2, seek: 'Shield Charge' },
+  A5Spellblade: { moves: ['hexcut', 'bolt', 'smash', 'seek'], mult: 2.5, range: 4, seek: 'Hex' },
   // the Champion, in three bouts as she tires (see a5Champion)
-  A5Champion: { moves: ['cut', 'guard', 'lunge', 'cleave'], mult: 2 },
+  A5Champion: { moves: ['cut', 'smash', 'lunge', 'guard', 'seek'], mult: 2, seek: 'Champion\'s Mark' },
 };
 const CHAMPION_BOUTS = [
-  { moves: ['cut', 'guard', 'lunge', 'cleave'], mult: 2 },
-  { moves: ['cleave', 'bolt', 'guard', 'lunge'], mult: 2, range: 5 },
-  { moves: ['hexcut', 'slam', 'bolt', 'cleave', 'guard'], mult: 2.5, range: 5, winds: { slam: 1 } },
+  { moves: ['cut', 'smash', 'lunge', 'guard', 'seek'], mult: 2, seek: 'Champion\'s Mark' },
+  { moves: ['cleave', 'bolt', 'sweep', 'guard', 'seek', 'lunge'], mult: 2, range: 5, seek: 'Champion\'s Mark' },
+  { moves: ['hexcut', 'slam', 'seek', 'burst', 'pierce', 'guard'], mult: 2.5, range: 5, winds: { slam: 1, pierce: 1 }, seek: 'Champion\'s Mark' },
 ];
+// ranged fighters' purple moves fly; the rest dash to you
+const SEEK_RANGED = new Set(['A5Adept', 'A5Bowman', 'A5Battlemage', 'A5Spellblade']);
 const CHAMPION_LINES = {
   arrive: 'Show me what the dragons taught you.',
   bout2: 'Initiates! Watch closely.',
   bout3: 'Enough sparring.',
 };
 
-const MOVE_KIND = { cut: 'blow', cleave: 'blow', lunge: 'blow', shot: 'blow', bolt: 'spell', slam: 'slam', hexcut: 'mixed' };
+const MOVE_KIND = { seek: 'seek', cut: 'blow', cleave: 'blow', lunge: 'blow', shot: 'blow', bolt: 'spell', hexcut: 'mixed', smash: 'heavy', sweep: 'heavy', pierce: 'heavy', burst: 'heavy', slam: 'heavy' };
 
 const PACKS = {
   A5Initiates: [[50, 'A5Initiate'], [35, 'A5Initiate', 'A5Initiate'], [15, 'A5Initiate', 'A5Initiate', 'A5Initiate']],
@@ -158,7 +187,12 @@ export function patchAct5(db) {
 const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const RING = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const MOVE_TEXT = {
+  seek: 'its purple move',
   cut: 'cut',
+  smash: 'smash',
+  sweep: 'sweep',
+  pierce: 'pierce',
+  burst: 'burst',
   hexcut: 'hex cut',
   cleave: 'cleave',
   lunge: 'lunge',
@@ -167,7 +201,7 @@ const MOVE_TEXT = {
   slam: 'slam',
   guard: 'raises its guard',
 };
-const COLOR = { blow: '#ff5a4a', spell: '#4f9dff', slam: '#c07bff' };
+const COLOR = { blow: '#f0c020', spell: '#4f9dff', heavy: '#ff4a3a', seek: '#c070ff' };
 
 export function installAct5(Game) {
   const P = Game.prototype;
@@ -197,12 +231,13 @@ export function installAct5(Game) {
     const big = k.moves.filter((mv) => mv !== 'guard');
     const lines = [`Routine, in your reach: ${parts.join(', then ')}${k.moves.length > 1 ? ', and again' : ', again and again'}.`];
     for (const mv of new Set(big)) {
-      const w = k.wind || 1;
-      const what = { hexcut: 'Its hex cut is a blow and a spell at once, on the tile in front of it', cut: 'Its cut hits the tile in front of it', cleave: 'Its cleave hits the tile in front and both beside it', lunge: 'Its lunge hits two tiles straight ahead', bolt: 'Its bolt flies along a line through you', shot: 'Its arrow flies along a line through you', slam: 'Its slam hits every tile round it' }[mv];
-      const answer = { hexcut: 'One guard stops only its half: get out of the way, or choose which half to take.', cut: 'Parry it and it staggers back a step; you follow.', cleave: 'Parry it and it staggers back a step; you follow.', lunge: 'Parry it up close and it staggers back a step; you follow.', bolt: 'Absorb it and it flies back the way it came.', shot: 'Parry it and it flies back the way it came.', slam: 'No guard stops it.' }[mv];
-      lines.push(`${what}, ${k.mult} times as hard as an ordinary blow, wound up ${w === 1 ? 'a turn' : w + ' turns'} ahead. It hits whoever stands in the marked tiles when it lands, its friends too. ${answer}`);
+      const w = (k.winds && k.winds[mv]) || k.wind || (MOVE_KIND[mv] === 'heavy' ? 2 : 1);
+      const what = { seek: `Its ${k.seek || 'seeking strike'} (purple) can't be dodged: it ${SEEK_RANGED.has(m.mobId) ? 'homes in on you' : 'dashes to you, up to four tiles'}`, smash: 'Its smash (red) hits the tile in front of it', sweep: 'Its sweep (red) hits the tile in front and both beside it', pierce: 'Its pierce (red) runs three tiles straight ahead', burst: 'Its burst (red) blasts the tile you stand on and the eight round it', hexcut: 'Its hex cut is a blow and a spell at once, on the tile in front of it', cut: 'Its cut (yellow) hits the tile in front of it', cleave: 'Its cleave (yellow) hits the tile in front and both beside it', lunge: 'Its lunge (yellow) hits two tiles straight ahead', bolt: 'Its bolt (blue) flies along a line through you', shot: 'Its arrow (yellow) flies along a line through you', slam: 'Its slam (red) hits every tile round it' }[mv];
+      const answer = { seek: 'Either guard stops it.', smash: 'Nothing stops it: step off the tile.', sweep: 'Nothing stops it: step out of the way.', pierce: 'Nothing stops it: step off the line.', burst: 'Nothing stops it: get two tiles away.', hexcut: 'One guard stops only its half: get out of the way, or choose which half to take.', cut: 'Parry it and it staggers back a step; you follow.', cleave: 'Parry it and it staggers back a step; you follow.', lunge: 'Parry it up close and it staggers back a step; you follow.', bolt: 'Absorb it and it flies back the way it came.', shot: 'Parry it and it flies back the way it came.', slam: 'No guard stops it.' }[mv];
+      lines.push(`${what}, ${k.mult} times as hard as an ordinary blow, wound up ${w === 1 ? 'a turn' : w + ' turns'} ahead.${mv === 'seek' ? '' : ' It hits whoever stands in the marked tiles when it lands, its friends too.'} ${answer}`);
     }
-    if (k.moves.includes('guard')) lines.push('Its raised guard turns aside your blows until its next turn, staggering you back: hit it with a spell, or wait.');
+    if (k.moves.includes('guard')) lines.push('Its raised guard turns aside your blows until its next turn, staggering you back. Wait it out instead and it is left open: it loses a turn, and your next blow on it lands hard.');
+    lines.push('Any wound-up attack that hits nothing leaves it off balance for a turn.');
     return lines.join(' ');
   };
   if (baseHit) P.traitHit = function (att, def, dmg) {
@@ -231,8 +266,15 @@ export function installAct5(Game) {
   P.a5Tiles = function (m, move, tx, ty) {
     const dx = tx - m.x, dy = ty - m.y, ad = Math.abs(dx) + Math.abs(dy);
     const open = (x, y) => this.map.inb(x, y) && this.map.passable(x, y);
-    if (move === 'cut' || move === 'hexcut' || move === 'guard') return ad === 1 ? [[tx, ty]] : null;
-    if (move === 'cleave') {
+    if (move === 'cut' || move === 'smash' || move === 'hexcut' || move === 'guard') return ad === 1 ? [[tx, ty]] : null;
+    if (move === 'seek') {
+      if (SEEK_RANGED.has(m.mobId)) {
+        const r = (m.a5 && m.a5.range) || 6;
+        return ad >= 2 && ad <= r && this.los(m.x, m.y, tx, ty) ? [[tx, ty]] : null;
+      }
+      return ad >= 1 && ad <= 3 ? [[tx, ty]] : null;
+    }
+    if (move === 'cleave' || move === 'sweep') {
       if (ad !== 1) return null;
       // the tile in front and the two beside it
       return [[tx, ty], [tx + dy, ty + dx], [tx - dy, ty - dx]].filter(([x, y]) => open(x, y));
@@ -243,6 +285,20 @@ export function installAct5(Game) {
       if (!open(m.x + sx, m.y + sy)) return null;
       if (ad === 2 && this.actorAt(m.x + sx, m.y + sy)) return null;
       return [[m.x + sx, m.y + sy], [m.x + 2 * sx, m.y + 2 * sy]].filter(([x, y]) => open(x, y));
+    }
+    if (move === 'pierce') {
+      if (!(dx === 0 || dy === 0) || ad < 1 || ad > 2) return null;
+      const sx = Math.sign(dx), sy = Math.sign(dy), out = [];
+      for (let k = 1; k <= 3; k++) {
+        if (!open(m.x + k * sx, m.y + k * sy)) break;
+        out.push([m.x + k * sx, m.y + k * sy]);
+      }
+      return out;
+    }
+    if (move === 'burst') {
+      const r = (m.a5 && m.a5.range) || 6;
+      if (ad > r || ad < 2 || !this.los(m.x, m.y, tx, ty)) return null;
+      return [[0, 0], ...RING].map(([ex, ey]) => [tx + ex, ty + ey]).filter(([x, y]) => open(x, y) && !(x === m.x && y === m.y));
     }
     if (move === 'slam') {
       if (Math.abs(dx) > 1 || Math.abs(dy) > 1) return null;
@@ -276,7 +332,16 @@ export function installAct5(Game) {
   // its distance, wandering, being staggered or scared) is left to the
   // usual monster turn.
   P.a5Turn = function (m) {
+    // a guard nobody swung into: it lowers it, open, and spends this turn
+    // finding its feet (your next blow on it lands hard)
+    if (m.guardUp && !m.guardHit && !m.skipNextTurn) {
+      m.guardUp = null;
+      m.a5Exposed = true;
+      if (this.visible(m.x, m.y)) this.float(m, 'Open!', '#b0ffb0');
+      return true;
+    }
     m.guardUp = null;
+    m.guardHit = false;
     if (m.skipNextTurn || m.has('paralysis') || m.has('fear') || m.has('blind') || m.has('daze') || m.has('taunt')) {
       this.a5Drop(m);
       return false;
@@ -317,7 +382,14 @@ export function installAct5(Game) {
       return true;
     }
     const kind = MOVE_KIND[move];
-    m.windup = { move, kind, left: (k.winds && k.winds[move]) || k.wind || 1, mult: k.mult || 2, at: this.turns, tiles };
+    const wind = (k.winds && k.winds[move]) || k.wind || (kind === 'heavy' ? 2 : 1);
+    m.windup = { move, kind, left: wind, mult: k.mult || 2, at: this.turns, tiles };
+    // a purple move follows whoever it's aimed at
+    if (kind === 'seek') {
+      m.windup.target = t;
+      m.windup.name = k.seek || 'Seeking Strike';
+      if (this.visible(m.x, m.y)) this.float(m, m.windup.name, COLOR.seek);
+    }
     this.markDanger('a5w' + m.id, tiles.map(([x, y]) => [x, y]));
     for (const d of this.danger) if (d.src === 'a5w' + m.id) d.kind = kind;
     if (this.visible(m.x, m.y)) {
@@ -325,6 +397,65 @@ export function installAct5(Game) {
       this.events.push({ type: 'startle', a: m });
     }
     return true;
+  };
+
+  // A wound-up attack that hit nothing leaves it off balance: it loses its
+  // next turn.
+  P.a5Whiff = function (m) {
+    if (!m.alive) return;
+    m.skipNextTurn = true;
+    if (this.visible(m.x, m.y)) {
+      this.float(m, 'Off balance!', '#ffb040');
+      this.events.push({ type: 'miss', a: m, d: m });
+    }
+  };
+
+  // A purple move: it finds whoever it was aimed at, wherever they went (a
+  // fighter dashes to them, up to four tiles; a bolt or arrow homes in),
+  // and either guard stops it.
+  P.a5Seek = function (m, w) {
+    const t = w.target;
+    if (!t || !t.alive) return this.a5Whiff(m);
+    const ranged = SEEK_RANGED.has(m.mobId);
+    if (ranged) {
+      const r = ((m.a5 && m.a5.range) || 6) + 2;
+      if (Math.abs(t.x - m.x) + Math.abs(t.y - m.y) > r || !this.los(m.x, m.y, t.x, t.y)) return this.a5Whiff(m);
+      const spellish = m.mobId !== 'A5Bowman';
+      this.events.push({ type: 'ball', from: [m.x, m.y], to: [t.x, t.y], colors: ['#e0b0ff', '#c070ff', '#7020c0'] });
+      const dmg = this.a5Roll(m, w.mult);
+      if (t.isPlayer && t.guard && t.guardQ >= 1) {
+        this.float(t, 'Guarded!', COLOR.seek, true);
+        this.events.push({ type: 'ball', from: [t.x, t.y], to: [m.x, m.y], colors: ['#ffffff', '#e0b0ff', '#c070ff'] });
+        this.a5Reflect(t, m, dmg, spellish);
+        this.a5Guarded(t, m);
+        return;
+      }
+      const left = t.isPlayer && t.guard ? Math.round(dmg * (1 - (t.guardQ || 0))) : dmg;
+      if (left > 0) this.damage(m, t, left);
+      return;
+    }
+    // dash to a tile next to it, if not there already
+    if (Math.abs(t.x - m.x) + Math.abs(t.y - m.y) > 1) {
+      const spots = ORTHO.map(([dx, dy]) => [t.x + dx, t.y + dy]).filter(([x, y]) => this.map.standable(x, y) && !this.actorAt(x, y));
+      spots.sort((a, b) => Math.abs(a[0] - m.x) + Math.abs(a[1] - m.y) - (Math.abs(b[0] - m.x) + Math.abs(b[1] - m.y)));
+      const spot = spots.find(([x, y]) => {
+        const path = this.findPath(m, m.x, m.y, x, y, 400);
+        return path && path.length && path.length <= 4;
+      });
+      if (!spot) return this.a5Whiff(m);
+      const from = [m.x, m.y];
+      [m.x, m.y] = spot;
+      this.events.push({ type: 'actorSlide', a: m, from });
+    }
+    if (t.x !== m.x) m.facing = Math.sign(t.x - m.x);
+    if (t.isPlayer && t.guard === 'spell' && t.guardQ >= 1) {
+      // an absorb holds it too, without the riposte
+      this.float(t, 'Guarded!', COLOR.seek, true);
+      this.stagger(m);
+      this.a5Guarded(t, m);
+      return;
+    }
+    this.attack(m, t, { autoHit: true, mult: w.mult, a5: 'seek', anyGuard: true });
   };
 
   // How hard a wound-up move hits.
@@ -338,27 +469,32 @@ export function installAct5(Game) {
     this.clearDanger('a5w' + m.id);
     m.windup = null;
     const p = this.player;
-    if (w.move === 'slam') {
+    if (w.kind === 'seek') return this.a5Seek(m, w);
+    if (w.kind === 'heavy') {
       for (const [x, y] of w.tiles) {
         if (this.visible(x, y)) this.events.push({ type: 'smoke', x, y, n: 3 });
         const a = this.actorAt(x, y);
         if (a && a !== m && a.alive) this.damage(m, a, this.a5Roll(m, w.mult));
       }
-      this.events.push({ type: 'sfx', name: 'smash', vol: this.farVol(m.x, m.y) });
+      this.events.push({ type: 'sfx', name: ['combat_metal_crit1', 'combat_metal_crit2'], vol: this.farVol(m.x, m.y) });
+      if (!w.tiles.some(([x, y]) => this.actorAt(x, y) && this.actorAt(x, y) !== m)) this.a5Whiff(m);
       return;
     }
     if (w.kind === 'mixed') {
       // half a blow, half a spell: a guard stops its half, the rest lands
       const a = this.actorAt(w.tiles[0][0], w.tiles[0][1]);
-      if (!a || a === m || !a.alive) {
-        if (this.visible(m.x, m.y)) this.float(m, 'Whiff!', '#c0c0c0');
+      if (!a || a === m || !a.alive) return this.a5Whiff(m);
+      const half = w.mult / 2;
+      if (a.isPlayer && a.guard === 'spell' && a.guardQ < 1) {
+        const left = this.a5Roll(m, half * (1 - a.guardQ));
+        if (left > 0) this.damage(m, a, left);
+        if (m.alive) this.attack(m, a, { autoHit: true, mult: half, a5: 'hexcut' });
         return;
       }
-      const half = w.mult / 2;
       if (a.isPlayer && a.guard === 'spell') {
         this.float(a, 'Absorbed!', COLOR.spell, true);
         this.events.push({ type: 'ball', from: [a.x, a.y], to: [m.x, m.y], colors: ['#ffffff', '#9fd0ff', '#4f9dff'] });
-        this.damage(a, m, this.a5Roll(m, half));
+        this.a5Reflect(a, m, this.a5Roll(m, half), true);
         this.a5Guarded(a, m);
         if (m.alive) this.attack(m, a, { autoHit: true, mult: half, a5: 'hexcut' });
         return;
@@ -379,10 +515,7 @@ export function installAct5(Game) {
         this.attack(m, a, { autoHit: true, mult: w.mult, a5: w.move });
         if (!m.alive) return;
       }
-      if (!any && this.visible(m.x, m.y)) {
-        this.float(m, 'Whiff!', '#c0c0c0');
-        this.events.push({ type: 'miss', a: m, d: m });
-      }
+      if (!any) this.a5Whiff(m);
       return;
     }
     // a bolt or an arrow: the first one in its line takes it
@@ -390,8 +523,15 @@ export function installAct5(Game) {
     const hit = w.tiles.map(([x, y]) => this.actorAt(x, y)).find((a) => a && a !== m && a.alive);
     const end = hit ? [hit.x, hit.y] : w.tiles[w.tiles.length - 1];
     this.events.push({ type: 'ball', from: [m.x, m.y], to: end, colors: spell ? ['#9fd0ff', '#4f9dff', '#2050ff'] : ['#e8e0d0', '#b0a080', '#806040'] });
-    if (!hit) return;
-    const dmg = this.a5Roll(m, w.mult);
+    if (!hit) return this.a5Whiff(m);
+    let dmg = this.a5Roll(m, w.mult);
+    if (hit.isPlayer && hit.guard === (spell ? 'spell' : 'blow') && hit.guardQ < 1) {
+      // Bubbles: played partly, the guard only takes some of it
+      this.float(hit, hit.guardQ > 0 ? 'Partly guarded' : 'Missed the guard', '#d8c890', true);
+      dmg = Math.max(hit.guardQ > 0 ? 0 : 1, Math.round(dmg * (1 - hit.guardQ)));
+      if (dmg > 0) this.damage(m, hit, dmg);
+      return;
+    }
     if (hit.isPlayer && hit.guard === (spell ? 'spell' : 'blow')) {
       {
         // back the way it came, into the first one in its way
@@ -401,7 +541,7 @@ export function installAct5(Game) {
         for (let k = 1; k <= n; k++) back.push([hit.x + Math.round(((m.x - hit.x) * k) / n), hit.y + Math.round(((m.y - hit.y) * k) / n)]);
         const victim = back.map(([x, y]) => this.actorAt(x, y)).find((a) => a && a !== hit && a.alive) || null;
         this.events.push({ type: 'ball', from: [hit.x, hit.y], to: victim ? [victim.x, victim.y] : back[back.length - 1], colors: spell ? ['#ffffff', '#9fd0ff', '#4f9dff'] : ['#ffffff', '#e8e0d0', '#b0a080'] });
-        if (victim) this.damage(hit, victim, dmg);
+        if (victim) this.a5Reflect(hit, victim, dmg, spell);
       }
       this.a5Guarded(hit, m);
       return;
@@ -410,10 +550,12 @@ export function installAct5(Game) {
   };
 
   // ---------- your guard ----------
-  P.raiseGuard = function (kind) {
+  P.raiseGuard = function (kind, quality = 1) {
     if (!this.isAct5()) return false;
     const p = this.player;
     p.guard = kind;
+    // Bubbles: how much of its pattern you hit (1: all of it)
+    p.guardQ = quality == null ? 1 : quality;
     p.lastTile = [p.x, p.y];
     this.float(p, kind === 'blow' ? 'Parry' : 'Absorb', kind === 'blow' ? '#d8e4f0' : '#9fd0ff', true);
     this.events.push({ type: 'sfx', name: kind === 'blow' ? 'swing' : 'spellcharge' });
@@ -427,10 +569,47 @@ export function installAct5(Game) {
     this.a5Stats.guarded++;
   };
 
-  // Called from attack(): true when a raised guard turned the blow aside.
+  // A guarded bolt or arrow come back: Styles' Wizard doubles it, and its
+  // Alchemist makes it burst on everyone next to where it lands.
+  P.a5Reflect = function (p, victim, dmg, spell) {
+    const style = this.a5Mode === 'styles' && spell ? p.classId : '';
+    if (style === 'WIZARD') dmg *= 2;
+    const hitList = [victim];
+    if (style === 'ALCHEMIST') {
+      for (const [ox, oy] of RING) {
+        const o = this.actorAt(victim.x + ox, victim.y + oy);
+        if (o && o !== p && o.alive && !hitList.includes(o)) hitList.push(o);
+      }
+      if (this.visible(victim.x, victim.y)) this.events.push({ type: 'sparkle', x: victim.x, y: victim.y, n: 14 });
+    }
+    for (const o of hitList) if (o.alive) this.damage(p, o, dmg);
+  };
+
+  // The wound-up attacks that would meet your guard of this kind before
+  // your next move: on your tile, or the first one in their line.
+  P.a5Incoming = function (kind) {
+    const p = this.player;
+    return this.mobs.filter((m) => {
+      const w = m.alive && m.windup;
+      if (!w || this.a5Eta(m) !== 1) return false;
+      if (!(w.kind === kind || w.kind === 'mixed')) return false;
+      if (w.move === 'bolt' || w.move === 'shot') {
+        const first = w.tiles.find(([x, y]) => this.actorAt(x, y) && this.actorAt(x, y) !== m);
+        return first && first[0] === p.x && first[1] === p.y;
+      }
+      return w.tiles.some(([x, y]) => x === p.x && y === p.y);
+    });
+  };
+
+  // Called from attack(): true when a raised guard turned the blow aside;
+  // a number (Bubbles, a guard played partly) for the share that gets through.
   P.guardBlocks = function (att, def) {
     if (!this.isAct5()) return false;
     const adjacent = Math.abs(att.x - def.x) + Math.abs(att.y - def.y) === 1;
+    if (def.isPlayer && def.guard === 'blow' && def.guardQ < 1) {
+      this.float(def, def.guardQ > 0 ? 'Partly parried' : 'Missed the parry', '#d8c890', true);
+      return 1 - def.guardQ;
+    }
     if (def.isPlayer && def.guard === 'blow') {
       this.float(def, 'Parried!', '#d8e4f0', true);
       this.events.push({ type: 'block', a: att, d: def });
@@ -439,6 +618,7 @@ export function installAct5(Game) {
       return true;
     }
     if (def.kind === 'mob' && def.guardUp === 'blow' && adjacent) {
+      def.guardHit = true;
       this.float(def, 'Parried!', '#d8e4f0', true);
       this.events.push({ type: 'block', a: att, d: def });
       this.riposte(def, att);
@@ -452,6 +632,7 @@ export function installAct5(Game) {
   P.riposte = function (by, att) {
     this.stagger(att);
     if (att.big) return;
+    if (by.isPlayer && this.a5Mode === 'styles' && by.classId !== 'FIGHTER' && this.styleRiposte(by, att)) return;
     const dx = att.x - by.x, dy = att.y - by.y;
     const bx = att.x + dx, by2 = att.y + dy;
     const behind = this.actorAt(bx, by2);
@@ -473,6 +654,70 @@ export function installAct5(Game) {
     by.y = oy;
     this.events.push({ type: 'actorSlide', a: by, from: [px, py] });
     if (by.isPlayer) this.updateFov();
+  };
+
+  // Styles: the other classes' answers to a parried blow. False: do the
+  // Fighter's drive instead.
+  P.styleRiposte = function (p, att) {
+    const dx = att.x - p.x, dy = att.y - p.y;
+    const free = (x, y) => this.map.standable(x, y) && !this.actorAt(x, y) && !(this.map.get(x, y) || '').startsWith('door');
+    const slide = (a, x, y) => {
+      const from = [a.x, a.y];
+      a.x = x;
+      a.y = y;
+      this.events.push({ type: 'actorSlide', a, from });
+    };
+    switch (p.classId) {
+      case 'THIEF': {
+        // through to the far side of it, or a swap if that's blocked
+        const [bx, by] = [att.x + dx, att.y + dy];
+        if (free(bx, by)) slide(p, bx, by);
+        else {
+          const [ax, ay] = [att.x, att.y];
+          slide(att, p.x, p.y);
+          slide(p, ax, ay);
+        }
+        att.a5Exposed = true;
+        this.float(p, 'Slip!', '#b0ffb0', true);
+        break;
+      }
+      case 'PUGILIST': {
+        const [bx, by] = [p.x - dx, p.y - dy];
+        const there = this.actorAt(bx, by);
+        if (there) {
+          this.stagger(there);
+          this.float(there, 'Crash!', '#ffd060');
+        } else if (free(bx, by)) {
+          slide(att, bx, by);
+          this.float(att, 'Thrown!', '#ffd060');
+        } else this.float(att, 'Slammed!', '#ffd060');
+        break;
+      }
+      case 'RANGER': {
+        let moved = 0;
+        for (let k = 0; k < 2 && free(p.x - dx, p.y - dy); k++) {
+          slide(p, p.x - dx, p.y - dy);
+          moved++;
+        }
+        this.float(p, moved ? 'Vault!' : 'Pinned!', '#b0ffb0', true);
+        break;
+      }
+      case 'CLERIC': {
+        for (const [ox, oy] of ORTHO) {
+          const o = this.actorAt(p.x + ox, p.y + oy);
+          if (o && o !== att && this.hostile(p, o)) this.stagger(o);
+        }
+        this.heal(p, 1 + Math.floor(p.totalMaxHp / 10));
+        this.float(p, 'Bastion!', '#ffe680', true);
+        break;
+      }
+      case 'WIZARD':
+        break;
+      default:
+        return false;
+    }
+    if (p.isPlayer) this.updateFov();
+    return true;
   };
 
   // Loses its next turn, and whatever it was winding up.
@@ -545,9 +790,11 @@ export function installAct5(Game) {
   };
 
   P.act5Arrive = function () {
+    if (this.levelIndex === 0 && this.a5Mode === 'styles') this.msg(`Styles: ${STYLE_TEXT[this.player.classId] || STYLE_TEXT.FIGHTER}`);
+    if (this.levelIndex === 0 && this.a5Mode === 'bubbles') this.msg('Bubbles: when you guard, tap the bubbles and trace the slides before their rings close.');
     if (this.boss && this.boss.mobId === 'A5Champion' && this.boss.alive) this.msg(`The Champion: "${CHAMPION_LINES.arrive}"`);
     if (this.levelIndex === 0 && this.freshArrival5 !== false) {
-      this.msg('Parry (Q) turns aside blows, Absorb (E) draws in spells, each until your next move.');
+      this.msg('Yellow marks are blows: Parry (Q). Blue are spells: Absorb (E). Red: nothing stops it, get off those tiles. A guard lasts until your next move.');
       this.freshArrival5 = false;
     }
   };

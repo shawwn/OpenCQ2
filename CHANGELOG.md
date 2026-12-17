@@ -4,6 +4,11 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 17 December 2026
 
+- **Act 5 (experimental), build 5B "Four Colours".** The marks now tell you what to do, and every fighter's routine mixes them.
+  - Yellow is a blow: Parry it. Blue is a spell: Absorb it. Red is a heavy attack nothing stops: get off those tiles. Purple can't be dodged (a fighter dashes to you, a bolt or arrow homes in): either guard stops it.
+  - The number over an attacker's head is always a number now: the moves you have before it lands (1: just this one). Red attacks take two turns to wind up.
+  - Dodging pays: an attack that hits nothing leaves its attacker off balance for a turn. Waiting pays: a raised guard that nobody swings into drops, leaving its owner open for a turn, and your next blow on it can't miss and lands hard.
+  - Pick how to play the act on the New adventure screen. Marked Tiles is the core. In Bubbles, guarding takes a quick osu-style pattern of taps and slides, with a beat for each kind of fighter (two steady taps for an Initiate's cut, a quick triplet for a Duelist's lunge, a long sweep for a Warden's cleave, left and right taps for a Spellblade's hex cut): hit it all for a full guard, or part of the attack gets through. It's tuned harder on Hard and much harder on Suicide. In Styles, each class guards its own way: Fighters drive foes back, Thieves slip behind them, Pugilists throw them, Rangers vault away, Paladins stagger everyone round them, Wizards double what they reflect, and Alchemists make it burst.
 - **Act 5 (experimental): The Proving Grounds.** A short new act (three levels and an arena) for trying out guarding. Build 5A "Marked Tiles". It opens with Act 4, once you've cleared Act 3.
   - The Silver Order winds up every attack before it lands. Each wind-up marks the tiles it will hit (red for blows, blue for spells, violet for slams that nothing stops), and a badge over the attacker counts the moves you have left: ! means it lands before your next one.
   - You can Parry (Q, or the pad's bottom-left button) to turn aside blows and arrows, or Absorb (E, bottom-right) to draw in spells, each until your next move.

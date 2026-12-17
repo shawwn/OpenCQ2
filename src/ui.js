@@ -10,7 +10,8 @@ import { isFlagStat, isPercentStat } from './loot.js';
 import { scoreOf } from './effects.js';
 import { Meta } from './meta.js';
 import { ACT4, actName } from './act4.js';
-import { ACT5, ACT5_BUILD } from './act5.js';
+import { ACT5, ACT5_BUILD, ACT5_MODES, STYLE_TEXT } from './act5.js';
+import { BubbleRunner, buildBubbles } from './bubbles.js';
 import { STAT_FORMAT } from './statformat.js';
 
 // Ours: what a monster's skills do, said of the monster ("it", "a foe"), for
@@ -472,7 +473,9 @@ export class UI {
       sel.female = !!saved.female;
       if (saved.skin >= 0 && saved.skin <= 3) sel.skin = saved.skin;
       if (saved.perkSel) sel.perkSel = { ...saved.perkSel };
+      if (ACT5_MODES.some(([id]) => id === saved.a5mode)) sel.a5mode = saved.a5mode;
     }
+    sel.a5mode = sel.a5mode || 'tiles';
     const box = h('div', { class: 'panel newgame' });
     const render = () => {
       setJson('create', sel);
@@ -535,7 +538,12 @@ export class UI {
           h('button', { class: 'chip' + (sel.chapter === 4 ? ' on' : '') + (actOpen(4) ? '' : ' locked'), onclick: () => { sel.chapter = 4; render(); } }, mark(actOpen(4), actOwn(4)) + db.str('TOWER', 'The Tower'))),
         !actOwn(sel.chapter) ? lockNote(sel.chapter === 4 ? `it unlocks at 15 achievements (you have ${meta.countAchievements()}).` : sel.chapter === ACT4 || sel.chapter === ACT5 ? 'clear Act 3 to unlock it.' : `complete Act ${sel.chapter - 1} to unlock it.`, actOpen(sel.chapter)) : null,
         sel.chapter === ACT4 ? h('p', { class: 'small' }, 'New for OpenCQ2: the Ashen Cult, with new monsters and a new boss, built from monster art the original never used. Still being balanced.') : null,
-        sel.chapter === ACT5 ? h('p', { class: 'small' }, `An experiment: the Silver Order wind up their big moves where you can see them, and mark the tiles they will hit. Dodge, Parry blows (Q), Absorb spells (E), or let them hit each other. Build ${ACT5_BUILD}.`) : null,
+        sel.chapter === ACT5 ? h('p', { class: 'small' }, `An experiment: the Silver Order wind up every attack and mark the tiles it will hit. Yellow: Parry (Q). Blue: Absorb (E). Red: get out of the way. Purple follows you: guard. Build ${ACT5_BUILD}.`) : null,
+        // Act 5 (experimental): which rules to try
+        sel.chapter === ACT5 ? h('div', { class: 'a5modes' }, ...ACT5_MODES.map(([id, label, text]) => h('label', { class: 'a5mode' + (sel.a5mode === id ? ' on' : '') },
+          h('input', { type: 'radio', name: 'a5mode', checked: sel.a5mode === id ? true : null, onchange: () => { sel.a5mode = id; render(); } }),
+          ' ', h('b', {}, label), h('span', { class: 'small' }, ' ' + text)))) : null,
+        sel.chapter === ACT5 && sel.a5mode === 'styles' ? h('p', { class: 'small' }, `As ${db.str(sel.classId, sel.classId)}: ${STYLE_TEXT[sel.classId] || ''}`) : null,
         h('div', { class: 'row' }, h('button', { class: 'chip random', onclick: randomHero }, '🎲 Random hero')),
         h('div', { class: 'classes' }, ...db.classes.map((c) => {
           const f = playerFrame(c.Sprite, sel.female, sel.skin, '');
@@ -612,6 +620,8 @@ export class UI {
     // set first: the first floor's generation reads the challenge rank
     g.challengeRank = this.meta.highestRank;
     g.newRun(sel);
+    // Act 5 (experimental): the rules picked for it
+    g.a5Mode = sel.chapter === ACT5 ? sel.a5mode || 'tiles' : null;
     g.attachMeta(this.meta);
     g.metaRunStart();
     g.state = 'ready';
@@ -2845,9 +2855,30 @@ export class UI {
 
   // `tap` marks a fresh press: it acts at once, so two quick taps give two
   // turns; only holding is paced at one action per MIN_ACTION_MS.
+  // Bubbles: build the pattern from the attacks your guard would meet, play
+  // it, and guard with the share of it you hit
+  guardBubbles(cmd) {
+    const g = this.game, p = g.player;
+    const incoming = g.a5Incoming(cmd.kind).map((m) => ({ mobId: m.mobId, move: m.windup.move, kind: m.windup.kind === 'mixed' ? cmd.kind : m.windup.kind, dir: [p.x - m.x || 0.01, p.y - m.y] }));
+    if (!incoming.length || window.__noBubbles) return this.doCmd({ ...cmd, quality: 1 });
+    const r = this.canvas.getBoundingClientRect();
+    const box = { cx: r.left + r.width / 2, cy: r.top + r.height * 0.4, unit: Math.min(r.width * 0.42, r.height * 0.3) };
+    const objs = buildBubbles(incoming, g.difficulty || 0, box);
+    this.bubbling = true;
+    new BubbleRunner(document.body).run(objs, g.difficulty || 0).then(({ hits, total }) => {
+      this.bubbling = false;
+      const q = total ? hits / total : 1;
+      this.toast(q >= 1 ? 'Perfect!' : `${hits} of ${total}`);
+      this.doCmd({ ...cmd, quality: q }, false, false, true);
+    });
+  }
+
   doCmd(cmd, fromTargeting = false, fromAuto = false, tap = false) {
     const g = this.game;
-    if (!g || g.state !== 'ready' || this.overlayOpen || this.cutscene) return;
+    if (!g || g.state !== 'ready' || this.overlayOpen || this.cutscene || this.bubbling) return;
+    // Act 5 (experimental), Bubbles: a guard against what's coming takes
+    // its pattern first
+    if (cmd.type === 'guard' && g.a5Mode === 'bubbles' && cmd.quality == null) return this.guardBubbles(cmd);
     if (cmd.type === 'use') this.dismissHint('items');
     if (!fromAuto) this.autoPath = null;
     // the Tower's stairs are climbed by stepping up into them: the level
