@@ -500,12 +500,32 @@ export class Renderer {
       const pulse = 0.28 + 0.14 * Math.sin(performance.now() / 120);
       const col = { breath: '255,110,30', ember: '255,170,40', land: '120,40,160', lava: '255,60,20' };
       // Act 5 (experimental): a purple move's mark follows whoever it's aimed at
-      const seeks = (game.mobs || []).filter((o) => o.alive && o.windup && o.windup.kind === 'seek' && o.windup.target && o.windup.target.alive).map((o) => ({ x: o.windup.target.x, y: o.windup.target.y, kind: 'seek' }));
+      const seeks = (game.mobs || []).filter((o) => o.alive && o.windup && o.windup.kind === 'seek' && o.windup.target && o.windup.target.alive).map((o) => ({ x: o.windup.target.x, y: o.windup.target.y, kind: 'seek', step: o.windup.stepNo || 0 }));
+      // (and a flourish's purple move still to come, numbered)
+      for (const o of game.mobs || []) {
+        const ch = o.alive && o.windup && o.windup.chain;
+        if (ch) ch.forEach((st, i) => st.kind === 'seek' && st.target && st.target.alive && seeks.push({ x: st.target.x, y: st.target.y, kind: 'seek', step: (o.windup.stepNo || 1) + i + 1, later: true }));
+      }
       for (const dz of [...game.danger.filter((d) => d.kind !== 'seek'), ...seeks]) {
         if (!m.seen[m.i(dz.x, dz.y)]) continue;
         const c = col[dz.src] || (dz.kind ? { blow: '240,190,40', spell: '50,125,245', heavy: '235,45,35', mixed: '240,190,40', seek: '165,75,235' }[dz.kind] : '255,80,30');
-        ctx.fillStyle = `rgba(${c},${pulse})`;
+        // (a flourish's later moves, fainter)
+        ctx.fillStyle = `rgba(${c},${dz.later ? pulse * 0.55 : pulse})`;
         ctx.fillRect(ox + dz.x * T, oy + dz.y * T, T, T);
+        // Act 5 (experimental): a flourish's step, numbered
+        if (dz.step) {
+          const nx = ox + (dz.x + 0.22 + (dz.step - 1) * 0.28) * T;
+          ctx.save();
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+          ctx.lineWidth = Math.max(2, T / 14);
+          ctx.font = `bold ${Math.round(T * 0.34)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.strokeText(String(dz.step), nx, oy + (dz.y + 0.24) * T);
+          ctx.fillText(String(dz.step), nx, oy + (dz.y + 0.24) * T);
+          ctx.restore();
+        }
         // Act 5 (experimental): a blow and a spell at once, yellow over blue
         if (dz.kind === 'mixed') {
           ctx.fillStyle = `rgba(50,125,245,${pulse + 0.1})`;
@@ -1422,7 +1442,7 @@ export class Renderer {
     // blow, Parry it; blue: a spell, Absorb it; red: nothing stops it, get
     // clear; purple: it follows you, guard), with how many moves you have before it lands; a raised guard
     // shows as a silver shield
-    if (a.alive && (a.windup || a.guardUp) && game.a5Eta) this.drawA5Badge(game, a, dx, dy, T, alpha * fade);
+    if (a.alive && (a.windup || a.guardUp || a.stance) && game.a5Eta) this.drawA5Badge(game, a, dx, dy, T, alpha * fade);
     const hpFrac = a.totalHp / a.totalMaxHp;
     // CqActor.updateHealthBar: an invisible enemy's bar would give it away
     const hidden = a.faction !== 'player' && !a.isPlayer && a.buff('invisible') > 0;
@@ -1480,7 +1500,15 @@ export class Renderer {
       ctx.strokeText(n == null ? '…' : String(n), cx, cy + T * 0.02);
       ctx.fillStyle = '#ffffff';
       ctx.fillText(n == null ? '…' : String(n), cx, cy + T * 0.02);
-    } else if (a.guardUp) {
+    } else if (a.stance && game.a5Open(a)) {
+      // the Champion, open
+      ctx.font = `bold ${Math.round(T * 0.3)}px sans-serif`;
+      ctx.lineWidth = Math.max(2, T / 12);
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.strokeText('OPEN', cx, cy);
+      ctx.fillStyle = '#8cf08c';
+      ctx.fillText('OPEN', cx, cy);
+    } else if (a.guardUp || a.stance) {
       const w = r * 1.6, h = r * 1.9, x0 = cx - w / 2, y0 = cy - h / 2;
       ctx.beginPath();
       ctx.moveTo(x0, y0);
@@ -1489,7 +1517,7 @@ export class Renderer {
       ctx.quadraticCurveTo(x0 + w, y0 + h * 0.85, cx, y0 + h);
       ctx.quadraticCurveTo(x0, y0 + h * 0.85, x0, y0 + h * 0.45);
       ctx.closePath();
-      ctx.fillStyle = '#c9d6e3';
+      ctx.fillStyle = a.guardUp ? '#c9d6e3' : '#e8c040';
       ctx.fill();
       ctx.lineWidth = Math.max(1.5, T / 16);
       ctx.strokeStyle = '#3a4656';

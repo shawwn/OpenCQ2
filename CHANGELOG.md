@@ -4,6 +4,13 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 17 December 2026
 
+- **Act 5 (experimental), build 5G "The Champion's Stance".**
+  - Act 5 is fuller: a new level, The Barracks (on the original's town fort), and more of the Order on every level. It now has as many monsters as any of Acts 1 to 3: 154 over its six levels, against 130, 129 and 145 in their plot rows.
+  - The Champion fights differently. Her stance turns aside every blow and spell unless she's open: staggered by a guard you made in full, off balance after a move that missed, or left open after a guard you waited out. While she's open your blows can't miss. A gold shield over her head shows the stance; it reads OPEN when she is.
+  - Her flourishes wind up three moves at once round her, aimed your way and marked 1, 2 and 3 on the floor, each landing a move after the one before (the later ones fainter). Guard one of them in full and she staggers, which breaks the rest. Get through them all untouched and the last leaves her off balance, so end beside her. Five of them: Crescent, Whirlwind, Hex Spiral, Thousand Cuts and Falling Star.
+  - From her second bout the crowd throws things onto tiles near you (red, landing after your second move, on whoever stands there).
+  - Spells you send back at her with Absorb get through her stance.
+- **Fixed: two gaps in the no-way-out check.** It could count on a step into a chest, which breaks the chest open and leaves you where you stood. And a purple dash could land on your only way out of something else; if every landing would, it now falls short and leaves the attacker off balance.
 - **Act 5 (experimental), build 5F "Countdown".**
   - New way to play, Countdown: like Bell, but each fighter keeps its own time. Every attack counts down from 3 when it begins and lands after your third move.
   - Anything that turns on you in Act 5, a merchant included, now fights with wound-up attacks too, instead of plain blows.

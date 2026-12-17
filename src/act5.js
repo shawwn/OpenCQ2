@@ -14,7 +14,7 @@ export const ACT5 = 6;
 export const ACT5_LABEL = 'Act 5 (experimental)';
 // Each playtest build of the act has a name, shown on the New adventure
 // screen, so it can be talked about.
-export const ACT5_BUILD = '5F "Countdown"';
+export const ACT5_BUILD = '5G "The Champion\'s Stance"';
 
 // The rule sets to try, picked on the New adventure screen.
 export const ACT5_MODES = [
@@ -55,6 +55,7 @@ const STRINGS = {
   C6_YARD: 'THE TRAINING YARD',
   C6_HALL: 'THE HALL OF BLADES',
   C6_LISTS: 'THE LISTS',
+  C6_BARRACKS: 'THE BARRACKS',
   C6_MIRROR: 'THE MIRROR HALL',
   C6_VAULTS: 'THE VAULTS',
   C6_ARENA: 'THE ARENA',
@@ -80,21 +81,22 @@ const DESCRIPTIONS = {
   C6_YARD_ALL: 'Initiates drill in the yard. Every attack is wound up first and marks its tiles; the number over a fighter\'s head counts your moves until it lands (1: before your next one). Yellow: Parry it. Red: nothing stops it, get off the tile. Purple follows you wherever you go: you can\'t dodge it, so guard.',
   C6_HALL_ALL: 'Yellow marks are blows: Parry them. Blue are spells: Absorb them. Red can\'t be guarded at all: get out of the marked tiles. Purple can\'t be dodged: guard, either way.',
   C6_LISTS_ALL: 'The jousting field. Lancers charge down whole lines: get out of the row. Sentries never move, and their volleys go through everyone in the way.',
+  C6_BARRACKS_ALL: 'Where the Order lives between bouts, every one of them armed. Count the marks before you count the enemies.',
   C6_VAULTS_ALL: 'Deep under the arena. Mirror Knights strike with whatever your last guard could not stop. Hexers ward their friends: wait the wards out.',
   C6_MIRROR_ALL: 'The Order\'s best. They guard too: don\'t swing into a raised guard.',
-  C6_ARENA_ALL: 'The Champion has never lost a bout.',
+  C6_ARENA_ALL: 'The Champion has never lost a bout. Her stance turns aside everything you throw at her: find an opening (parry her, make her miss, or wait out her guard). Her flourishes are numbered: 1 lands first.',
   ChampionDefeated: 'The Champion kneels and offers you her blade. The Silver Order has never been beaten in its own arena. Until now.',
 };
 
 // ---------- the act's tables ----------
 const PLOT = [
-  // Level, Intro, MapCol, Generator, Tileset, Propset, W, H, Out, En, Ex, Vision, Music, Enemies, special count, special pack, loot, chests, chest type, loot level, spells, shop %
-  [1, 'C6_YARD', 2, 'MonasteryExt', 'Mountain', 'Mountain', 48, 32, 1, 3, 0, 85, 'MainThemeFive', 12, 0, '', 8, 5, 2, 2, 1, 40],
-  [2, 'C6_HALL', 2, 'MonasteryInt', 'Mountain', 'Mountain', 48, 32, 1, 0, 0, 80, 'MainThemeFive', 14, 0, '', 9, 5, 3, 3, 1, 70],
-  [3, 'C6_LISTS', 2, 'Wasteland', 'Wasteland', 'default', 48, 40, 1, 0, 9, 85, 'MainThemeSix', 14, 0, '', 9, 5, 3, 3, 1, 70],
-  [4, 'C6_MIRROR', 5, 'Palace1', 'Palace', 'Palace', 48, 32, 1, 0, 0, 80, 'MainThemeSix', 15, 0, '', 9, 6, 4, 4, 1, 80],
-  [5, 'C6_VAULTS', 0, 'Dungeon', 'Keep', 'Keep', 48, 32, 0, 0, 0, 75, 'MainThemeThree', 15, 0, '', 9, 6, 5, 5, 1, 80],
-  [6, 'C6_ARENA', 5, 'ProvingArena', 'Palace', 'Palace', 25, 21, 0, 0, 0, 100, 'MainThemeFour', 0, 0, '', 0, 0, 6, 6, 0, 0],
+  [1, 'C6_YARD', 2, 'MonasteryExt', 'Mountain', 'Mountain', 48, 32, 1, 3, 0, 85, 'MainThemeFive', 22, 0, '', 8, 5, 2, 2, 1, 40],
+  [2, 'C6_HALL', 2, 'MonasteryInt', 'Mountain', 'Mountain', 48, 32, 1, 0, 0, 80, 'MainThemeFive', 24, 0, '', 9, 5, 3, 3, 1, 70],
+  [3, 'C6_LISTS', 2, 'Wasteland', 'Wasteland', 'default', 48, 40, 1, 0, 9, 85, 'MainThemeSix', 26, 0, '', 9, 5, 3, 3, 1, 70],
+  [4, 'C6_BARRACKS', 2, 'TownFort', 'Town2', 'Town2', 48, 32, 1, 2, 2, 80, 'MainThemeSix', 26, 0, '', 9, 5, 4, 4, 1, 70],
+  [5, 'C6_MIRROR', 5, 'Palace1', 'Palace', 'Palace', 48, 32, 1, 0, 0, 80, 'MainThemeSix', 28, 0, '', 9, 6, 4, 4, 1, 80],
+  [6, 'C6_VAULTS', 0, 'Dungeon', 'Keep', 'Keep', 48, 32, 0, 0, 0, 75, 'MainThemeThree', 28, 0, '', 9, 6, 5, 5, 1, 80],
+  [7, 'C6_ARENA', 5, 'ProvingArena', 'Palace', 'Palace', 25, 21, 0, 0, 0, 100, 'MainThemeFour', 0, 0, '', 0, 0, 6, 6, 0, 0],
 ];
 const PLOT_FIELDS = ['Level', 'Intro', 'MapCol', 'Generator', 'Tileset', 'Propset', 'Width', 'Height', 'Outdoors', 'EntranceSprite', 'ExitSprite', 'Vision', 'Music', 'EnemyCount', 'SpecialPack1Count', 'SpecialPack1ID', 'LootCount', 'ChestCount', 'ChestType', 'LootLevel', 'SpellCount', 'ShopPercentage'];
 
@@ -113,7 +115,7 @@ const MOBS = [
   ['A5Mirror', 'act5_mirror', 'A5_MIRROR', 'Normal', 12, 12, 2, 9, 12, 10, 12, 15, 2, 4, 44, 15, 'SilverOrder', 'critBoost'],
   ['A5Hexer', 'act5_hexer', 'A5_HEXER', 'Cautious', 8, 9, 2, 8, 14, 12, 7, 9, 1, 3, 34, 10, 'SilverOrder', 'spellResist'],
   ['A5Juggernaut', 'act5_juggernaut', 'A5_JUGGERNAUT', 'Normal', 13, 14, 1, 5, 4, 8, 22, 28, 3, 5, 60, 15, 'SilverOrder', 'defense'],
-  ['A5Champion', 'act5_champion', 'A5_CHAMPION', 'Normal', 14, 13, 2, 9, 14, 12, 42, 46, 2, 4, 0, 1000, 'SilverOrder', 'critBoost'],
+  ['A5Champion', 'act5_champion', 'A5_CHAMPION', 'Normal', 14, 13, 2, 9, 14, 12, 40, 44, 2, 4, 0, 1000, 'SilverOrder', 'critBoost'],
 ];
 
 // Each fighter's routine: once you're in its reach it makes these moves in
@@ -163,7 +165,7 @@ export const KINDS = {
   A5Hexer: { moves: ['seek', 'ward', 'bolt'], mult: 2, range: 6, seek: 'Curse' },
   A5Juggernaut: { moves: ['quake', 'slam', 'seek'], mult: 2.5, seek: 'Crushing Grab', heavy: true },
   // the Champion, in three bouts as she tires (see a5Champion)
-  A5Champion: { moves: ['cut', 'smash', 'lunge', 'guard', 'seek'], mult: 2, seek: 'Champion\'s Mark' },
+  A5Champion: { moves: ['flourish', 'guard', 'cut', 'smash', 'flourish', 'lunge'], mult: 2, seek: 'Champion\'s Mark' },
 };
 // anyone else who turns on you in this act (a merchant, say)
 const ADOPTED = { moves: ['cut', 'smash', 'cut', 'seek'], mult: 2, seek: 'Wild Lunge' };
@@ -171,9 +173,29 @@ const ADOPTED = { moves: ['cut', 'smash', 'cut', 'seek'], mult: 2, seek: 'Wild L
 const DISABLES = ['sleep', 'paralysis', 'fear', 'daze', 'blind', 'charm', 'polymorph', 'freeze_time', 'calm_enemy'];
 const COUNT_FROM = 3;
 const CHAMPION_BOUTS = [
-  { moves: ['cut', 'smash', 'lunge', 'guard', 'seek'], mult: 2, seek: 'Champion\'s Mark' },
-  { moves: ['cleave', 'bolt', 'sweep', 'guard', 'seek', 'lunge'], mult: 2, range: 5, seek: 'Champion\'s Mark' },
-  { moves: ['hexcut', 'slam', 'seek', 'burst', 'pierce', 'guard'], mult: 2.5, range: 5, winds: { slam: 1, pierce: 1 }, seek: 'Champion\'s Mark' },
+  { moves: ['flourish', 'guard', 'cut', 'smash', 'flourish', 'lunge'], mult: 2, seek: 'Champion\'s Mark' },
+  { moves: ['flourish', 'bolt', 'guard', 'sweep', 'flourish', 'seek'], mult: 2, range: 5, seek: 'Champion\'s Mark', crowd: 1 },
+  { moves: ['flourish', 'seek', 'flourish', 'burst', 'guard'], mult: 2.5, range: 5, winds: { slam: 1, pierce: 1 }, seek: 'Champion\'s Mark', crowd: 2 },
+];
+// The Champion's flourishes: three moves wound up at once and marked 1, 2, 3
+// on the floor round her, aimed your way, each landing a move after the one
+// before. Guard one of them in full and she staggers, which breaks the rest;
+// get through them all untouched and the last leaves her off balance.
+// Shapes are [forward, sideways] from her, facing you.
+const FSHAPE = {
+  fan: [[1, -1], [1, 0], [1, 1]],
+  fan2: [[2, -1], [2, 0], [2, 1]],
+  line: [[1, 0], [2, 0], [3, 0]],
+  ring: [[1, -1], [1, 0], [1, 1], [0, -1], [0, 1], [-1, -1], [-1, 0], [-1, 1]],
+  wings: [[0, -1], [0, 1], [1, -1], [1, 1], [2, -2], [2, 2]],
+  cross: [[1, 0], [2, 0], [0, -1], [0, -2], [0, 1], [0, 2]],
+};
+const FLOURISHES = [
+  { name: 'Crescent', steps: [['fcut', 'fan'], ['fslam', 'line'], ['seek']] },
+  { name: 'Whirlwind', steps: [['fslam', 'ring'], ['fcut', 'fan2'], ['fhex', 'line']] },
+  { name: 'Hex Spiral', steps: [['fhex', 'fan'], ['fhex', 'wings'], ['fslam', 'fan2']] },
+  { name: 'Thousand Cuts', steps: [['fcut', 'fan'], ['fcut', 'wings'], ['fcut', 'line']] },
+  { name: 'Falling Star', steps: [['fslam', 'cross'], ['fhex', 'ring'], ['seek']] },
 ];
 // ranged fighters' purple moves fly; the rest dash to you
 const SEEK_RANGED = new Set(['A5Adept', 'A5Bowman', 'A5Battlemage', 'A5Spellblade', 'A5Sentry', 'A5Hexer']);
@@ -183,7 +205,7 @@ const CHAMPION_LINES = {
   bout3: 'Enough sparring.',
 };
 
-const MOVE_KIND = { seek: 'seek', spellcut: 'spell', charge: 'heavy', volley: 'heavy', quake: 'heavy', cut: 'blow', cleave: 'blow', lunge: 'blow', shot: 'blow', bolt: 'spell', hexcut: 'mixed', smash: 'heavy', sweep: 'heavy', pierce: 'heavy', burst: 'heavy', slam: 'heavy' };
+const MOVE_KIND = { fcut: 'blow', fslam: 'heavy', fhex: 'spell', seek: 'seek', spellcut: 'spell', charge: 'heavy', volley: 'heavy', quake: 'heavy', cut: 'blow', cleave: 'blow', lunge: 'blow', shot: 'blow', bolt: 'spell', hexcut: 'mixed', smash: 'heavy', sweep: 'heavy', pierce: 'heavy', burst: 'heavy', slam: 'heavy' };
 
 const PACKS = {
   A5Lancers: [[60, 'A5Lancer'], [40, 'A5Lancer', 'A5Bowman']],
@@ -210,8 +232,9 @@ const PLOT_PACKS = {
   1: [[300, 'A5Initiates'], [200, 'A5Adepts'], [150, 'A5Bowmen'], [250, 'A5Drill']],
   2: [[150, 'A5Initiates'], [200, 'A5Duelists'], [150, 'A5Brutes'], [100, 'A5Mages'], [250, 'A5Mixed'], [100, 'A5Drill']],
   3: [[250, 'A5Lancers'], [200, 'A5Sentries'], [250, 'A5Joust'], [150, 'A5Bowmen'], [150, 'A5Drill']],
-  4: [[150, 'A5Wardens'], [150, 'A5Spellblades'], [150, 'A5Mages'], [200, 'A5Mixed'], [250, 'A5Elite'], [100, 'A5Lancers']],
-  5: [[200, 'A5Mirrors'], [200, 'A5Hexers'], [150, 'A5Juggernauts'], [200, 'A5Deep'], [150, 'A5Elite']],
+  4: [[150, 'A5Duelists'], [150, 'A5Brutes'], [150, 'A5Lancers'], [150, 'A5Mixed'], [100, 'A5Drill'], [100, 'A5Wardens'], [100, 'A5Sentries']],
+  5: [[150, 'A5Wardens'], [150, 'A5Spellblades'], [150, 'A5Mages'], [200, 'A5Mixed'], [250, 'A5Elite'], [100, 'A5Lancers']],
+  6: [[200, 'A5Mirrors'], [200, 'A5Hexers'], [150, 'A5Juggernauts'], [200, 'A5Deep'], [150, 'A5Elite']],
 };
 
 // Adds the act to the tables read from the SWF, after the original's rows.
@@ -224,6 +247,11 @@ export function patchAct5(db) {
     PLOT_FIELDS.forEach((f, k) => (r[f] = row[k]));
     db.plot.push(r);
   }
+  // Act 5 has as many monsters as any of Acts 1 to 3 (their plot rows' own
+  // counts, from your file): say so in the console if that ever stops being so
+  const count = (ch) => db.plot.filter((r) => r.Chapter === ch).reduce((n, r) => n + (Number(r.EnemyCount) || 0), 0);
+  const most = Math.max(count(1), count(2), count(3));
+  if (count(ACT5) < most) console.warn(`Act 5 has ${count(ACT5)} monsters, fewer than the ${most} of Acts 1 to 3`);
   for (const m of MOBS) {
     const [MobID, Sprite, NameID, Behaviour, Attack, Defense, SpellResist, Speed, Intelligence, Faith, VitalityMin, VitalityMax, DamageMin, DamageMax, XP, Loyalty, SpyglassGroup, SpyglassOutcome] = m;
     const r = { MobID, Weight: 1, Sprite, NameID, Behaviour, Attack, Defense, SpellResist, Speed, Intelligence, Faith, VitalityMin, VitalityMax, DamageMin, DamageMax, XP, Loyalty, SpyglassGroup, SpyglassOutcome, Spell1: '', Spell2: '', Spell3: '', Trait: 'a5' };
@@ -248,6 +276,7 @@ const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const RING = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const X_SHAPE = [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 2], [2, -2], [-2, 2], [-2, -2]];
 const MOVE_TEXT = {
+  flourish: 'a flourish',
   seek: 'its purple move',
   spellcut: 'spell cut',
   charge: 'charge',
@@ -295,7 +324,7 @@ export function installAct5(Game) {
     const k = m.a5 || KINDS[m.mobId];
     if (!k) return '';
     const parts = k.moves.map((mv) => MOVE_TEXT[mv]);
-    const big = k.moves.filter((mv) => mv !== 'guard' && mv !== 'ward');
+    const big = k.moves.filter((mv) => mv !== 'guard' && mv !== 'ward' && mv !== 'flourish');
     const lines = [`Routine, in your reach: ${parts.join(', then ')}${k.moves.length > 1 ? ', and again' : ', again and again'}.`];
     for (const mv of new Set(big)) {
       const w = (k.winds && k.winds[mv]) || k.wind || (MOVE_KIND[mv] === 'heavy' ? 2 : 1);
@@ -306,6 +335,9 @@ export function installAct5(Game) {
     if (k.moves.includes('guard')) lines.push('Its raised guard turns aside your blows until its next turn, staggering you back. Wait it out instead and it is left open: it loses a turn, and your next blow on it lands hard.');
     if (k.moves.includes('ward')) lines.push('Its ward raises a friend\'s guard against your blows until that friend\'s next turn: wait it out.');
     if (k.heavy) lines.push('Too heavy to drive back: a parry only staggers it.');
+    if (m.stance) lines.push('Her stance turns aside every blow and spell unless she is open: staggered by a parry, off balance after a miss, or left open after a guard you waited out. While she is open, your blows can\'t miss.');
+    if (k.moves.includes('flourish')) lines.push('Her flourishes wind up three moves at once, marked 1, 2 and 3 on the floor, a move apart. Parry the first and the rest are broken.');
+    if (k.crowd) lines.push('The crowd throws things onto marked tiles round you (they land after your second move, on whoever stands there).');
     lines.push('Any wound-up attack that hits nothing leaves it off balance for a turn.');
     return lines.join(' ');
   };
@@ -434,12 +466,16 @@ export function installAct5(Game) {
       if (!w) continue;
       const eta = bell ? Math.max(1, this.bell || 1) : this.a5Eta(o);
       threats.push({ eta, kind: w.kind, move: w.move, tiles: new Set(w.tiles.map(([x, y]) => x + ',' + y)), seek: w.kind === 'seek' && w.target === p });
+      // a flourish's later moves, a move apart (a toll apart under the bell)
+      (w.chain || []).forEach((st, i) => threats.push({ eta: eta + (i + 1) * (bell ? this.a5BellEvery() : 1), kind: st.kind, move: st.move, tiles: new Set(st.tiles.map(([x, y]) => x + ',' + y)), seek: st.kind === 'seek' && st.target === p }));
     }
-    for (const f of this.a5Flasks || []) threats.push({ eta: 1, kind: 'heavy', tiles: new Set(f.tiles.map(([x, y]) => x + ',' + y)) });
+    for (const f of this.a5Flasks || []) threats.push({ eta: Math.max(1, f.due - this.turns + 1), kind: 'heavy', tiles: new Set(f.tiles.map(([x, y]) => x + ',' + y)) });
     if (!threats.length) return true;
     const depth = Math.min(4, Math.max(...threats.map((t) => t.eta)));
     const blocked = (x, y) => {
       if (!this.map.standable(x, y) || (this.map.get(x, y) || '').startsWith('door')) return true;
+      // (a step into a chest breaks it open and leaves you where you were)
+      if (this.loot.some((l) => l.kind === 'chest' && l.x === x && l.y === y)) return true;
       const a = this.actorAt(x, y);
       return a && a !== p;
     };
@@ -481,6 +517,100 @@ export function installAct5(Game) {
       if (this.visible(m.x, m.y)) this.float(m, 'Hesitates', '#c0c0c0');
       this.a5Hesitated = (this.a5Hesitated || 0) + 1;
     }
+  };
+
+  // A flourish that fits where she and you stand: [{ move, kind, tiles, target }]
+  P.a5Flourish = function (m, t) {
+    const dx = t.x - m.x, dy = t.y - m.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) > 3 || !this.los(m.x, m.y, t.x, t.y)) return null;
+    const [fx, fy] = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
+    const [sx, sy] = [fy, fx];
+    const open = (x, y) => this.map.inb(x, y) && this.map.passable(x, y);
+    const order = FLOURISHES.map((f, i) => [R.next(), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => FLOURISHES[i]);
+    for (const f of order) {
+      const steps = f.steps.map(([mv, shape]) => ({
+        move: mv,
+        kind: MOVE_KIND[mv],
+        tiles: shape ? FSHAPE[shape].map(([k, j]) => [m.x + k * fx + j * sx, m.y + k * fy + j * sy]).filter(([x, y]) => open(x, y)) : [[t.x, t.y]],
+        target: mv === 'seek' ? t : null,
+      }));
+      // only one that reaches you somewhere
+      if (!steps.every((st) => st.tiles.length)) continue;
+      if (!steps.some((st) => st.move !== 'seek' && st.tiles.some(([x, y]) => x === t.x && y === t.y))) continue;
+      steps.name = f.name;
+      return steps;
+    }
+    return null;
+  };
+
+  // Its wind-up's marks, and a flourish's next ones numbered.
+  P.a5Mark = function (m) {
+    const src = 'a5w' + m.id, w = m.windup;
+    this.clearDanger(src);
+    if (!w) return;
+    const add = (tiles, kind, step, later) => {
+      for (const [x, y] of tiles) this.danger.push({ x, y, src, kind, step, later });
+    };
+    const n = w.stepNo || 0;
+    add(w.tiles, w.kind, n, false);
+    (w.chain || []).forEach((st, i) => {
+      if (st.kind !== 'seek') add(st.tiles, st.kind, n + i + 1, true);
+    });
+  };
+
+  // The Champion's stance: everything you throw at her is turned aside
+  // unless she's open (staggered, off balance, or left open by a guard).
+  P.a5Open = function (m) {
+    return !!(this.a5Disabled(m) || (m.a5OpenTurn != null && this.turns <= m.a5OpenTurn));
+  };
+  P.a5Stance = function (att, def) {
+    if (!def.stance || !this.isAct5() || this.a5Open(def) || !att || this.factionOf(att) !== 'player') return false;
+    if (this.visible(def.x, def.y)) {
+      this.float(def, 'Deflected', '#ffd84a');
+      this.events.push({ type: 'block', a: att, d: def });
+    }
+    this.a5StanceTips = (this.a5StanceTips || 0) + 1;
+    if (this.a5StanceTips === 1 || this.a5StanceTips === 4) this.msg(`${def.name}'s stance turns it aside. Make an opening: guard one of her moves in full, make her miss, or wait out her guard. Then strike.`);
+    return true;
+  };
+
+  // The crowd (the Champion's later bouts): things thrown onto tiles near
+  // you, landing after your second move, on whoever stands there.
+  P.a5Crowd = function (m, n) {
+    const p = this.player;
+    for (let k = 0; k < n; k++) {
+      for (let tries = 0; tries < 12; tries++) {
+        const x = p.x + R.int(-3, 3), y = p.y + R.int(-3, 3);
+        if (!this.map.inb(x, y) || !this.map.passable(x, y) || (x === m.x && y === m.y)) continue;
+        const id = 'a5crowd' + this.turns + '_' + k;
+        const f = { id, tiles: [[x, y]], due: this.turns + 1, dmg: Math.max(1, Math.round((m.damageMin + m.damageMax) / 2)), src: m, crowd: true };
+        this.a5Flasks = (this.a5Flasks || []).concat([f]);
+        if (!this.a5Avoidable()) {
+          this.a5Flasks.pop();
+          continue;
+        }
+        this.markDanger(id, f.tiles);
+        for (const d of this.danger) if (d.src === id) d.kind = 'heavy';
+        if (this.visible(x, y)) this.events.push({ type: 'ball', from: [m.x, m.y - 6], to: [x, y], colors: ['#ffffff', '#ffd060', '#c08030'] });
+        break;
+      }
+    }
+  };
+
+  // Flasks and the crowd's throws land after your move when due.
+  P.a5Bursts = function () {
+    const p = this.player;
+    for (const f of this.a5Flasks || []) {
+      if (this.turns <= f.due) continue;
+      f.done = true;
+      this.clearDanger(f.id);
+      for (const [x, y] of f.tiles) {
+        if (this.visible(x, y)) this.events.push({ type: 'smoke', x, y, n: 3 });
+        const a = this.actorAt(x, y);
+        if (a && a.alive) this.damage(f.src && f.src.alive ? f.src : p, a, f.dmg);
+      }
+    }
+    this.a5Flasks = (this.a5Flasks || []).filter((f) => !f.done);
   };
 
   // Act 5: a monster that isn't one of the Order (a merchant turned on you)
@@ -540,11 +670,17 @@ export function installAct5(Game) {
   // its distance, wandering, being staggered or scared) is left to the
   // usual monster turn.
   P.a5Turn = function (m) {
+    // the Champion, open, reels until you've had your move
+    if (m.stance) {
+      if (m.a5OpenTurn != null && this.turns <= m.a5OpenTurn) return true;
+      m.a5Exposed = false;
+    }
     // a guard nobody swung into: it lowers it, open, and spends this turn
     // finding its feet (your next blow on it lands hard)
     if (m.guardUp && !m.guardHit && !m.skipNextTurn) {
       m.guardUp = null;
       m.a5Exposed = true;
+      if (m.stance) m.a5OpenTurn = this.turns;
       if (this.visible(m.x, m.y)) this.float(m, 'Open!', '#b0ffb0');
       return true;
     }
@@ -571,21 +707,34 @@ export function installAct5(Game) {
     }
     const t = this.a5Target(m);
     if (!t) return false;
-    if (m.mobId === 'A5Champion') this.a5Champion(m);
+    if (m.mobId === 'A5Champion') {
+      this.a5Champion(m);
+      if (m.a5.crowd) this.a5Crowd(m, m.a5.crowd);
+    }
     const k = m.a5;
     // the next move of its routine it can make from here (one it can't is
     // passed over); none, and it walks to you or backs off instead
-    let move = null, tiles = null;
+    let move = null, tiles = null, chain = null;
     for (let j = 0; j < k.moves.length && !tiles; j++) {
       move = k.moves[(m.a5i + j) % k.moves.length];
+      chain = null;
       // a Mirror Knight answers your last guard with what it can't stop
       if (move === 'mirror') move = { blow: 'spellcut', spell: 'cut' }[this.player.a5LastGuard] || 'smash';
-      tiles = this.a5Tiles(m, move, t.x, t.y);
+      // the Champion's flourish: three moves marked 1, 2, 3
+      if (move === 'flourish') {
+        const steps = this.a5Flourish(m, t);
+        if (steps) {
+          move = steps[0].move;
+          tiles = steps[0].tiles;
+          chain = steps.slice(1);
+          chain.name = steps.name;
+        } else tiles = null;
+      } else tiles = this.a5Tiles(m, move, t.x, t.y);
       if (tiles && !tiles.length) tiles = null;
       // never one that would leave you no way through unhurt
       if (tiles && move !== 'guard' && move !== 'ward' && t.isPlayer) {
         const kind = MOVE_KIND[move];
-        m.windup = { move, kind, left: (k.winds && k.winds[move]) || k.wind || (kind === 'heavy' ? 2 : 1), at: this.turns, tiles, target: kind === 'seek' ? t : null, cd: COUNT_FROM };
+        m.windup = { move, kind, left: (k.winds && k.winds[move]) || k.wind || (kind === 'heavy' ? 2 : 1), at: this.turns, tiles, target: kind === 'seek' ? t : null, cd: COUNT_FROM, chain };
         const ok = this.a5Avoidable();
         m.windup = null;
         if (!ok) tiles = null;
@@ -615,8 +764,9 @@ export function installAct5(Game) {
     }
     const kind = MOVE_KIND[move];
     const wind = (k.winds && k.winds[move]) || k.wind || (kind === 'heavy' ? 2 : 1);
-    m.windup = { move, kind, left: wind, mult: k.mult || 2, at: this.turns, tiles, seq: (this.a5Seq = (this.a5Seq || 0) + 1), ox: m.x, oy: m.y };
+    m.windup = { move, kind, left: chain ? 1 : wind, mult: k.mult || 2, at: this.turns, tiles, seq: (this.a5Seq = (this.a5Seq || 0) + 1), ox: m.x, oy: m.y, chain, stepNo: chain ? 1 : 0 };
     if (this.a5Mode === 'count') m.windup.cd = COUNT_FROM;
+    if (chain && this.visible(m.x, m.y)) this.float(m, (chain.name || 'Flourish') + '!', '#ffd84a');
     // a purple move follows whoever it's aimed at
     if (kind === 'seek') {
       m.windup.target = t;
@@ -631,8 +781,7 @@ export function installAct5(Game) {
         }
       }
     }
-    this.markDanger('a5w' + m.id, tiles.map(([x, y]) => [x, y]));
-    for (const d of this.danger) if (d.src === 'a5w' + m.id) d.kind = kind;
+    this.a5Mark(m);
     if (this.visible(m.x, m.y)) {
       this.events.push({ type: 'sfx', name: kind === 'spell' ? 'spellcast' : 'enemy_alert', vol: this.farVol(m.x, m.y) });
       this.events.push({ type: 'startle', a: m });
@@ -643,8 +792,9 @@ export function installAct5(Game) {
   // A wound-up attack that hit nothing leaves it off balance: it loses its
   // next turn.
   P.a5Whiff = function (m) {
-    if (!m.alive) return;
+    if (!m.alive || m.a5Chaining) return;
     m.skipNextTurn = true;
+    if (m.stance) m.a5OpenTurn = this.turns;
     if (this.visible(m.x, m.y)) {
       this.float(m, 'Off balance!', '#ffb040');
       this.events.push({ type: 'miss', a: m, d: m });
@@ -684,16 +834,23 @@ export function installAct5(Game) {
         return path && path.length && path.length <= 4;
       });
       if (!reach.length) return this.a5Whiff(m);
-      // (where it lands mustn't cut off your way out of anything else)
+      // (where it lands mustn't cut off your way out of anything else: if
+      // every landing would, it falls short)
       const [ox, oy] = [m.x, m.y];
-      const spot = reach.find(([x, y]) => {
+      const keeps = ([x, y]) => {
         m.x = x;
         m.y = y;
         const ok = this.a5Avoidable();
         m.x = ox;
         m.y = oy;
         return ok;
-      }) || reach[0];
+      };
+      let spot = reach.find(keeps);
+      if (!spot && t.isPlayer && this.a5Avoidable()) {
+        if (this.visible(m.x, m.y)) this.float(m, 'Falls short', '#c0c0c0');
+        return this.a5Whiff(m);
+      }
+      spot = spot || reach[0];
       const from = [m.x, m.y];
       [m.x, m.y] = spot;
       this.events.push({ type: 'actorSlide', a: m, from });
@@ -717,6 +874,20 @@ export function installAct5(Game) {
   // The wound-up move lands on its marked tiles, on whoever stands there now.
   P.a5Release = function (m) {
     if (this.a5Disabled(m)) return this.a5Drop(m);
+    const w = m.windup;
+    // (a flourish's earlier moves don't leave her off balance: only the last)
+    m.a5Chaining = !!(w.chain && w.chain.length);
+    this.a5ReleaseOne(m);
+    m.a5Chaining = false;
+    // a flourish goes on to its next move, a move later
+    if (w.chain && w.chain.length && m.alive && !m.windup && !m.skipNextTurn && !this.a5Disabled(m)) {
+      const [next, ...rest] = w.chain;
+      m.windup = { move: next.move, kind: next.kind, left: 1, mult: w.mult, at: this.turns, tiles: next.tiles, target: next.target, name: next.kind === 'seek' ? (m.a5 && m.a5.seek) || 'Seeking Strike' : undefined, seq: (this.a5Seq = (this.a5Seq || 0) + 1), ox: m.x, oy: m.y, chain: rest.length ? rest : null, cd: 1, stepNo: (w.stepNo || 1) + 1 };
+      this.a5Mark(m);
+    }
+  };
+
+  P.a5ReleaseOne = function (m) {
     const w = m.windup;
     this.clearDanger('a5w' + m.id);
     m.windup = null;
@@ -776,6 +947,32 @@ export function installAct5(Game) {
         this.events.push({ type: 'ball', from: [m.x, m.y], to: [a.x, a.y], colors: ['#9fd0ff', '#4f9dff', '#2050ff'] });
         this.damage(m, a, this.a5Roll(m, half));
       }
+      return;
+    }
+    if (w.move === 'fhex') {
+      // a hex on every marked tile: Absorb sends it back
+      let any = false;
+      this.events.push({ type: 'sfx', name: 'spellcast', vol: this.farVol(m.x, m.y) });
+      for (const [x, y] of w.tiles) {
+        if (this.visible(x, y)) this.events.push({ type: 'sparkle', x, y, n: 4 });
+        const a = this.actorAt(x, y);
+        if (!a || a === m || !a.alive) continue;
+        any = true;
+        let dmg = this.a5Roll(m, w.mult);
+        if (a.isPlayer && a.guard === 'spell' && a.guardQ < 1) {
+          this.float(a, a.guardQ > 0 ? 'Partly guarded' : 'Missed the guard', '#d8c890', true);
+          dmg = Math.max(a.guardQ > 0 ? 0 : 1, Math.round(dmg * (1 - a.guardQ)));
+          if (dmg > 0) this.damage(m, a, dmg);
+        } else if (a.isPlayer && a.guard === 'spell') {
+          this.float(a, 'Absorbed!', COLOR.spell, true);
+          this.events.push({ type: 'ball', from: [a.x, a.y], to: [m.x, m.y], colors: ['#ffffff', '#9fd0ff', '#4f9dff'] });
+          this.a5Reflect(a, m, dmg, true);
+          this.a5Guarded(a, m);
+          if (m.stance && m.alive) this.stagger(m);
+        } else this.damage(m, a, dmg);
+        if (!m.alive) return;
+      }
+      if (!any) this.a5Whiff(m);
       return;
     }
     if (w.kind === 'blow' && w.move !== 'shot') {
@@ -858,7 +1055,7 @@ export function installAct5(Game) {
       }
       if (this.visible(victim.x, victim.y)) this.events.push({ type: 'sparkle', x: victim.x, y: victim.y, n: 14 });
     }
-    for (const o of hitList) if (o.alive) this.damage(p, o, dmg);
+    for (const o of hitList) if (o.alive) this.damage(p, o, dmg, { reflect: true });
   };
 
   // The wound-up attacks that would meet your guard of this kind before
@@ -890,6 +1087,7 @@ export function installAct5(Game) {
       this.float(def, 'Parried!', '#d8e4f0', true);
       this.events.push({ type: 'block', a: att, d: def });
       if (adjacent) this.riposte(def, att);
+      else if (att.stance) this.stagger(att);
       this.a5Guarded(def, att);
       return true;
     }
@@ -1010,6 +1208,7 @@ export function installAct5(Game) {
       a.skipNextTurn = true;
       this.a5Drop(a);
       a.guardUp = null;
+      if (a.stance) a.a5OpenTurn = this.turns;
     }
     if (this.visible(a.x, a.y)) this.float(a, 'Staggered', '#ffb040');
   };
@@ -1076,16 +1275,24 @@ export function installAct5(Game) {
     b.isBoss = true;
     b.isFinal = true;
     b.bout = 0;
+    b.stance = true;
     this.boss = b;
   };
 
   // Bell: after each of your moves the bell counts down; on the toll every
   // wound-up attack lands, in the order they were begun.
   const BELL_EVERY = 3;
+  // Moves between tolls: quicker in the Champion's last bout.
+  P.a5BellEvery = function () {
+    const fast = this.boss && this.boss.alive && this.boss.bout === 2 && this.visible(this.boss.x, this.boss.y);
+    return fast ? 2 : BELL_EVERY;
+  };
+
   P.a5AfterMove = function () {
     if (!this.isAct5()) return;
     const p = this.player;
     this.a5Sweep();
+    this.a5Bursts();
     if (this.a5Mode === 'tech') this.a5TechTick();
     if (this.a5Mode === 'count') {
       // Countdown: each wind-up's own count, landing after your third move
@@ -1101,8 +1308,7 @@ export function installAct5(Game) {
     if (this.a5Mode !== 'bell') return;
     this.bell = (this.bell || BELL_EVERY) - 1;
     if (this.bell > 0) return;
-    const fast = this.boss && this.boss.alive && this.boss.bout === 2 && this.visible(this.boss.x, this.boss.y);
-    this.bell = fast ? 2 : BELL_EVERY;
+    this.bell = this.a5BellEvery();
     this.float(p, 'Bell!', '#ffe080', true);
     this.events.push({ type: 'sfx', name: 'fortressgate', vol: 0.5 });
     this.a5Sweep();
@@ -1273,17 +1479,6 @@ export function installAct5(Game) {
         this.attack(p, a, { autoHit: true, mult: 1.5 });
       }
     }
-    for (const f of this.a5Flasks || []) {
-      if (this.turns <= f.due) continue;
-      f.done = true;
-      this.clearDanger(f.id);
-      for (const [x, y] of f.tiles) {
-        if (this.visible(x, y)) this.events.push({ type: 'smoke', x, y, n: 3 });
-        const a = this.actorAt(x, y);
-        if (a && a.alive) this.damage(p, a, f.dmg);
-      }
-    }
-    this.a5Flasks = (this.a5Flasks || []).filter((f) => !f.done);
   };
 
   P.act5Arrive = function () {

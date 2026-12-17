@@ -2252,6 +2252,10 @@ export class Game {
     // guard played partly lets the rest of the blow through)
     const guarded = this.guardBlocks(att, def);
     if (guarded === true) return false;
+    // Act 5 (experimental): the Champion's stance, closed, turns it aside
+    if (this.a5Stance && this.a5Stance(att, def)) return false;
+    // (open, your blows can't miss)
+    if (def.stance && att.isPlayer) forced = true;
     const guardLeft = typeof guarded === 'number' ? guarded : 1;
     if (def.has('sleep') || def.has('paralysis')) forced = true;
     if (att.has('preventBlock') || def.has('preventBlock')) forced = true;
@@ -2506,6 +2510,8 @@ export class Game {
   damage(src, a, dmg, opts = {}) {
     if (!a.alive) return false;
     if (a.has('invincible')) return true;
+    // Act 5 (experimental): the Champion's stance turns aside spells too
+    if (a.stance && !opts.ongoing && !opts.reflect && this.a5Stance && this.a5Stance(src, a)) return true;
     if (a.ashmother) dmg = Math.max(1, Math.round(dmg * this.wardMult(a)));
     a.hp -= dmg;
     this.damageText(src, a, dmg, opts);
