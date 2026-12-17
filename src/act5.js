@@ -14,7 +14,7 @@ export const ACT5 = 6;
 export const ACT5_LABEL = 'Act 5 (experimental)';
 // Each playtest build of the act has a name, shown on the New adventure
 // screen, so it can be talked about.
-export const ACT5_BUILD = '5D "Always a Way"';
+export const ACT5_BUILD = '5E "Own Pace"';
 
 // The rule sets to try, picked on the New adventure screen.
 export const ACT5_MODES = [
@@ -1234,7 +1234,7 @@ export function installAct5(Game) {
     }
     if (this.levelIndex === 0 && this.a5Mode === 'bell') this.msg('Bell: every marked attack lands at once when the bell tolls, every third move. The count over their heads is the moves you have left.');
     if (this.levelIndex === 0 && this.a5Mode === 'styles') this.msg(`Styles: ${STYLE_TEXT[this.player.classId] || STYLE_TEXT.FIGHTER}`);
-    if (this.levelIndex === 0 && this.a5Mode === 'bubbles') this.msg('Bubbles: when you guard, tap the bubbles and trace the slides before their rings close.');
+    if (this.levelIndex === 0 && this.a5Mode === 'bubbles') this.msg('Bubbles: when you guard, tap each circle as its ring closes, and trace each slide from its numbered end to the other, at your own pace.');
     if (this.boss && this.boss.mobId === 'A5Champion' && this.boss.alive) this.msg(`The Champion: "${CHAMPION_LINES.arrive}"`);
     if (this.levelIndex === 0 && this.freshArrival5 !== false) {
       this.msg('Yellow marks are blows: Parry (Q). Blue are spells: Absorb (E). Red: nothing stops it, get off those tiles. Purple follows you: you can\'t dodge it, so guard (either guard). A guard lasts until your next move.');

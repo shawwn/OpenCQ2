@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 17 December 2026
 
+- **Act 5 (experimental), build 5E "Own Pace": Bubbles slides are much kinder.** You no longer chase a ball: press a slide's numbered end, then trace it to the other end at any speed, faster than before if you like. It counts the moment you reach the end. You have half again the slide's time and a bit more to finish, the start accepts a later press, and you can stray further from the path. A green trail shows how far you've got. A guard's pattern also ends as soon as you've finished it, instead of waiting out its time.
 - **Act 5 (experimental), build 5D "Always a Way": no attack is ever guaranteed to hit you.** Perfect play now takes no damage at all.
   - The check that stops monsters from leaving you no way out had gaps. It counted one move too many for you when a monster checked partway through the others' turns, so two monsters could each think you had time and both land at once. It counts exactly now.
   - A last check runs as your turn begins, when the counts over their heads are exact. If you'd have no way through unhurt, the newest wind-ups are called off (the monster hesitates) until you do.

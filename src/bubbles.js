@@ -87,6 +87,36 @@ export function buildBubbles(incoming, d, { cx, cy, unit }) {
   return out;
 }
 
+// A slide counts once you've traced it to its end, at your own pace: a press
+// on its head (allowed a little later than a tap), then any speed along it,
+// so long as you finish within half again its time and a bit, and stay near
+// the path. Lifting the finger before the end misses it.
+export const SLIDE = { lateHead: 1.6, grace: 1.5, extra: 450, done: 0.92, near: 1.25, skip: 0.35 };
+export const slideDeadline = (o) => o.t + o.dur * SLIDE.grace + SLIDE.extra;
+
+// The closest point of a slide's path to (x, y): how far along it (0 to 1)
+// and how far from it.
+export function slideProject(o, x, y) {
+  const pts = o.pts;
+  let total = 0;
+  const seg = [];
+  for (let k = 1; k < pts.length; k++) {
+    const l = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+    seg.push(l);
+    total += l;
+  }
+  let best = { u: 0, d: Math.hypot(x - pts[0][0], y - pts[0][1]) }, run = 0;
+  for (let k = 0; k < seg.length; k++) {
+    const [ax, ay] = pts[k], [bx, by] = pts[k + 1];
+    const vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy || 1;
+    const f = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / l2));
+    const d = Math.hypot(x - (ax + f * vx), y - (ay + f * vy));
+    if (d < best.d) best = { u: total ? (run + f * seg[k]) / total : 1, d };
+    run += seg[k];
+  }
+  return best;
+}
+
 // Where a slide's ball is at time t (ms) into it.
 export function slidePoint(o, t) {
   const pts = o.pts;
@@ -130,10 +160,10 @@ export class BubbleRunner {
     this.parent.append(cv);
     const ctx = cv.getContext('2d');
     ctx.scale(dpr, dpr);
-    const state = objs.map(() => ({ done: false, hit: false, held: null, inside: 0, samples: 0, flash: 0 }));
+    const state = objs.map(() => ({ done: false, hit: false, held: null, prog: 0, flash: 0 }));
     const fingers = new Map();
     const start = performance.now();
-    const end = Math.max(...objs.map((o) => o.t + o.dur)) + P.window + 250;
+    const end = Math.max(...objs.map((o) => (o.type === 'slide' ? slideDeadline(o) : o.t + P.window))) + 250;
     const now = () => performance.now() - start;
     const near = (x, y, pt, r) => Math.hypot(x - pt[0], y - pt[1]) <= r;
     const down = (e) => {
@@ -146,7 +176,8 @@ export class BubbleRunner {
         if (s.done || s.held != null) continue;
         if (t < o.t - P.approach) break;
         if (!near(x, y, o.pts[0], R * 1.2)) continue;
-        if (Math.abs(t - o.t) > P.window) {
+        const late = o.type === 'slide' ? P.window * SLIDE.lateHead : P.window;
+        if (t < o.t - P.window || t > o.t + late) {
           // too early: a miss, as osu counts a tap well before the moment
           if (t < o.t - P.window) {
             s.done = true;
@@ -158,25 +189,40 @@ export class BubbleRunner {
           s.done = true;
           s.hit = true;
           s.flash = t;
-        } else s.held = e.pointerId;
+        } else {
+          s.held = e.pointerId;
+          s.prog = 0;
+        }
         break;
       }
     };
     const move = (e) => {
-      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (!fingers.has(e.pointerId)) return;
+      const x = e.clientX, y = e.clientY;
+      fingers.set(e.pointerId, [x, y]);
+      // a held slide: as far along it as the finger has got, staying near it
+      objs.forEach((o, k) => {
+        const s = state[k];
+        if (o.type !== 'slide' || s.done || s.held !== e.pointerId) return;
+        const { u, d } = slideProject(o, x, y);
+        if (d <= R * P.follow * SLIDE.near && u <= s.prog + SLIDE.skip) s.prog = Math.max(s.prog, u);
+        if (s.prog >= SLIDE.done) {
+          s.done = true;
+          s.hit = true;
+          s.flash = now();
+        }
+      });
     };
     const up = (e) => {
       fingers.delete(e.pointerId);
       const t = now();
       objs.forEach((o, k) => {
         const s = state[k];
-        // let go of a slide before its end: judged on what was followed
+        // let go of a slide before its end: missed
         if (s.held === e.pointerId && !s.done) {
           s.held = -1;
-          if (t < o.t + o.dur - P.window) {
-            s.done = true;
-            s.flash = t;
-          }
+          s.done = true;
+          s.flash = t;
         }
       });
     };
@@ -193,23 +239,17 @@ export class BubbleRunner {
         for (let k = objs.length - 1; k >= 0; k--) {
           const o = objs[k], s = state[k];
           const col = o.kind === 'spell' ? '79,157,255' : '232,178,30';
-          // a slide followed: sample how close the finger stays to the ball
-          if (o.type === 'slide' && s.held != null && s.held !== -1 && !s.done && t >= o.t && t <= o.t + o.dur) {
-            const f = fingers.get(s.held), b = slidePoint(o, t - o.t);
-            s.samples++;
-            if (f && near(f[0], f[1], b, R * P.follow)) s.inside++;
-          }
           if (!s.done) {
             if (o.type === 'tap' && t > o.t + P.window) {
               s.done = true;
               s.flash = t;
             }
-            if (o.type === 'slide' && t > o.t + o.dur) {
+            if (o.type === 'slide' && t > slideDeadline(o)) {
               s.done = true;
-              s.hit = s.held != null && s.samples > 0 && s.inside / s.samples >= 0.8;
+              s.hit = s.prog >= SLIDE.done;
               s.flash = t;
             }
-            if (o.type === 'slide' && s.held == null && t > o.t + P.window) {
+            if (o.type === 'slide' && s.held == null && t > o.t + P.window * SLIDE.lateHead) {
               s.done = true;
               s.flash = t;
             }
@@ -230,15 +270,29 @@ export class BubbleRunner {
             ctx.strokeStyle = 'rgba(255,255,255,0.7)';
             ctx.lineWidth = 2;
             ctx.stroke();
-            if (t >= o.t && !s.done) {
-              const b = slidePoint(o, t - o.t);
+            // the end to reach, and as much of the path as you've traced
+            const last = o.pts[o.pts.length - 1];
+            ctx.beginPath();
+            ctx.arc(last[0], last[1], R * 0.9, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+            if (s.held != null && s.prog > 0) {
+              const tip = slidePoint(o, s.prog * o.dur);
+              ctx.strokeStyle = 'rgba(140,240,140,0.85)';
+              ctx.lineWidth = R * 1.1;
               ctx.beginPath();
-              ctx.arc(b[0], b[1], R * 0.8, 0, Math.PI * 2);
-              ctx.fillStyle = s.held != null && s.held !== -1 ? '#ffffff' : 'rgba(255,255,255,0.5)';
-              ctx.fill();
-              ctx.beginPath();
-              ctx.arc(b[0], b[1], R * P.follow, 0, Math.PI * 2);
-              ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+              ctx.moveTo(o.pts[0][0], o.pts[0][1]);
+              let run = 0;
+              const want = s.prog;
+              const total = o.pts.reduce((a, q, i) => (i ? a + Math.hypot(q[0] - o.pts[i - 1][0], q[1] - o.pts[i - 1][1]) : 0), 0) || 1;
+              for (let i = 1; i < o.pts.length; i++) {
+                const l = Math.hypot(o.pts[i][0] - o.pts[i - 1][0], o.pts[i][1] - o.pts[i - 1][1]);
+                if ((run + l) / total > want) break;
+                ctx.lineTo(o.pts[i][0], o.pts[i][1]);
+                run += l;
+              }
+              ctx.lineTo(tip[0], tip[1]);
               ctx.stroke();
             }
           }
@@ -275,7 +329,9 @@ export class BubbleRunner {
           }
           ctx.restore();
         }
-        if (t < end || state.some((s) => !s.done)) requestAnimationFrame(frame);
+        // over once everything is judged (and its flash has faded), or at the end
+        const settled = state.every((s) => s.done) && t - Math.max(...state.map((s) => s.flash)) > 300;
+        if (!settled && t < end) requestAnimationFrame(frame);
         else {
           cv.remove();
           resolve({ hits: state.filter((s) => s.hit).length, total: objs.length });
