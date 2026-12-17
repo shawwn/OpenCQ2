@@ -14,7 +14,7 @@ export const ACT5 = 6;
 export const ACT5_LABEL = 'Act 5 (experimental)';
 // Each playtest build of the act has a name, shown on the New adventure
 // screen, so it can be talked about.
-export const ACT5_BUILD = '5C "Bells and Lances"';
+export const ACT5_BUILD = '5D "Always a Way"';
 
 // The rule sets to try, picked on the New adventure screen.
 export const ACT5_MODES = [
@@ -418,7 +418,7 @@ export function installAct5(Game) {
   // step), with everyone else where they stand now. Monsters check this
   // before they wind up an attack or step somewhere, and don't if it would
   // leave you no way out.
-  P.a5Avoidable = function () {
+  P.a5Avoidable = function (first = null) {
     const p = this.player;
     if (!p || !p.alive) return true;
     const bell = this.a5Mode === 'bell';
@@ -426,7 +426,7 @@ export function installAct5(Game) {
     for (const o of this.mobs) {
       const w = o.alive && o.windup;
       if (!w) continue;
-      const eta = bell ? Math.max(1, this.bell || 1) : this.a5Eta(o) || 1;
+      const eta = bell ? Math.max(1, this.bell || 1) : this.a5Eta(o);
       threats.push({ eta, kind: w.kind, move: w.move, tiles: new Set(w.tiles.map(([x, y]) => x + ',' + y)), seek: w.kind === 'seek' && w.target === p });
     }
     for (const f of this.a5Flasks || []) threats.push({ eta: 1, kind: 'heavy', tiles: new Set(f.tiles.map(([x, y]) => x + ',' + y)) });
@@ -445,9 +445,11 @@ export function installAct5(Game) {
       return false;
     };
     const steps = [[0, 0, null], [0, 0, 'blow'], [0, 0, 'spell'], [1, 0, null], [-1, 0, null], [0, 1, null], [0, -1, null]];
+    // anything landing before you can move meets you as you are
+    if (!threats.every((t) => t.eta !== 0 || safe(t, p.x, p.y, p.guard || null))) return false;
     const go = (x, y, k) => {
       if (k > depth) return true;
-      for (const [dx, dy, guard] of steps) {
+      for (const [dx, dy, guard] of k === 1 && first ? [first] : steps) {
         const nx = x + dx, ny = y + dy;
         if ((dx || dy) && blocked(nx, ny)) continue;
         if (threats.every((t) => t.eta !== k || safe(t, nx, ny, guard)) && go(nx, ny, k + 1)) return true;
@@ -455,6 +457,33 @@ export function installAct5(Game) {
       return false;
     };
     return go(p.x, p.y, 1);
+  };
+
+  // As your turn begins (when the counts are exact): if the wind-ups would
+  // leave you no way through unhurt, the newest are called off, one at a
+  // time, until they don't. The monster hesitates: its turn was wasted.
+  P.a5Settle = function () {
+    if (!this.isAct5()) return;
+    for (let guard = 0; guard < 12 && !this.a5Avoidable(); guard++) {
+      const list = this.mobs.filter((m) => m.alive && m.windup).sort((a, b) => (b.windup.seq || 0) - (a.windup.seq || 0));
+      const m = list[0];
+      if (!m) break;
+      this.a5Drop(m);
+      if (this.visible(m.x, m.y)) this.float(m, 'Hesitates', '#c0c0c0');
+      this.a5Hesitated = (this.a5Hesitated || 0) + 1;
+    }
+  };
+
+  // A tile some wound-up attack (or a flask) is marked on: riposte steps and
+  // shoves don't move anyone onto one, so a guard never drags you into harm.
+  P.a5Marked = function (x, y) {
+    return (this.danger || []).some((d) => d.x === x && d.y === y && d.kind !== 'seek');
+  };
+
+  // The first moves that keep a way through unhurt: [dx, dy, guard].
+  P.a5SafeSteps = function () {
+    const steps = [[0, 0, null], [0, 0, 'blow'], [0, 0, 'spell'], [1, 0, null], [-1, 0, null], [0, 1, null], [0, -1, null]];
+    return steps.filter((s) => this.a5Avoidable(s));
   };
 
   P.a5Drop = function (m) {
@@ -542,7 +571,7 @@ export function installAct5(Game) {
     }
     const kind = MOVE_KIND[move];
     const wind = (k.winds && k.winds[move]) || k.wind || (kind === 'heavy' ? 2 : 1);
-    m.windup = { move, kind, left: wind, mult: k.mult || 2, at: this.turns, tiles };
+    m.windup = { move, kind, left: wind, mult: k.mult || 2, at: this.turns, tiles, seq: (this.a5Seq = (this.a5Seq || 0) + 1) };
     // a purple move follows whoever it's aimed at
     if (kind === 'seek') {
       m.windup.target = t;
@@ -605,11 +634,21 @@ export function installAct5(Game) {
     if (Math.abs(t.x - m.x) + Math.abs(t.y - m.y) > 1) {
       const spots = ORTHO.map(([dx, dy]) => [t.x + dx, t.y + dy]).filter(([x, y]) => this.map.standable(x, y) && !this.actorAt(x, y));
       spots.sort((a, b) => Math.abs(a[0] - m.x) + Math.abs(a[1] - m.y) - (Math.abs(b[0] - m.x) + Math.abs(b[1] - m.y)));
-      const spot = spots.find(([x, y]) => {
+      const reach = spots.filter(([x, y]) => {
         const path = this.findPath(m, m.x, m.y, x, y, 400);
         return path && path.length && path.length <= 4;
       });
-      if (!spot) return this.a5Whiff(m);
+      if (!reach.length) return this.a5Whiff(m);
+      // (where it lands mustn't cut off your way out of anything else)
+      const [ox, oy] = [m.x, m.y];
+      const spot = reach.find(([x, y]) => {
+        m.x = x;
+        m.y = y;
+        const ok = this.a5Avoidable();
+        m.x = ox;
+        m.y = oy;
+        return ok;
+      }) || reach[0];
       const from = [m.x, m.y];
       [m.x, m.y] = spot;
       this.events.push({ type: 'actorSlide', a: m, from });
@@ -836,10 +875,14 @@ export function installAct5(Game) {
       if (this.visible(att.x, att.y)) this.float(att, 'Slammed!', '#ffd060');
       return;
     }
+    // (you aren't shoved onto a marked tile: you just reel where you stand)
+    if (att.isPlayer && this.a5Marked(bx, by2)) return;
     const [ox, oy] = [att.x, att.y];
     att.x = bx;
     att.y = by2;
     this.events.push({ type: 'actorSlide', a: att, from: [ox, oy] });
+    // and you don't follow it in onto a marked tile
+    if (by.isPlayer && this.a5Marked(ox, oy)) return;
     const [px, py] = [by.x, by.y];
     by.x = ox;
     by.y = oy;
@@ -862,8 +905,10 @@ export function installAct5(Game) {
       case 'THIEF': {
         // through to the far side of it, or a swap if that's blocked
         const [bx, by] = [att.x + dx, att.y + dy];
-        if (free(bx, by)) slide(p, bx, by);
-        else {
+        if (free(bx, by) && !this.a5Marked(bx, by)) slide(p, bx, by);
+        else if (this.a5Marked(att.x, att.y)) {
+          // (no slipping onto a marked tile: it only reels)
+        } else {
           const [ax, ay] = [att.x, att.y];
           slide(att, p.x, p.y);
           slide(p, ax, ay);
@@ -886,7 +931,7 @@ export function installAct5(Game) {
       }
       case 'RANGER': {
         let moved = 0;
-        for (let k = 0; k < 2 && free(p.x - dx, p.y - dy); k++) {
+        for (let k = 0; k < 2 && free(p.x - dx, p.y - dy) && !this.a5Marked(p.x - dx, p.y - dy); k++) {
           slide(p, p.x - dx, p.y - dy);
           moved++;
         }
@@ -925,20 +970,26 @@ export function installAct5(Game) {
 
   // How many moves you have before a wound-up move lands: 1 means it lands
   // before your next one (the turn loop: a monster whose points reach a turn
-  // in the same tick as yours goes first). null when it's out of reach.
+  // in the same tick as yours goes first). On your turn the move you're
+  // about to make counts; between turns (a monster checking whether you'd
+  // have a way out) only the ones still to come do, and 0 means it lands
+  // before you can move at all.
   P.a5Eta = function (m) {
     const w = m.windup;
     if (!w) return null;
-    if (this.a5Mode === 'bell') return this.bell || 1;
+    if (this.a5Mode === 'bell') return Math.max(1, this.bell || 1);
     const p = this.player;
     const ps = p.speedEff(), ms = m.speedEff();
-    const ap0 = this.state === 'ready' ? p.ap - 60 : p.ap;
+    const ready = this.state === 'ready';
+    const ap0 = ready ? p.ap - 60 : p.ap;
     const km = Math.ceil((60 * Math.max(1, w.left) - m.ap) / ms);
-    let n = 1;
+    let n = ready ? 1 : 0;
     for (let j = 1; j < 40; j++) {
       if (Math.ceil((60 * j - ap0) / ps) < km) n++;
       else break;
     }
+    // (one begun since your last move waits until you've made another)
+    if (n < 1 && w.at >= this.turns) n = 1;
     return n;
   };
 

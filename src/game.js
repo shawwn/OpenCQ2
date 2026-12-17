@@ -2017,6 +2017,8 @@ export class Game {
         this.finalBossCheck();
         this.updateFov();
         this.state = 'ready';
+        // Act 5 (experimental): never a turn with no way through unhurt
+        if (this.isAct5()) this.a5Settle();
         // a monster that moved you onto something (thrown, sent away)
         if (!this.prompt) this.checkLandedOn();
         this.checkShop();

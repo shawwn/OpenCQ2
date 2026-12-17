@@ -4,6 +4,10 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 17 December 2026
 
+- **Act 5 (experimental), build 5D "Always a Way": no attack is ever guaranteed to hit you.** Perfect play now takes no damage at all.
+  - The check that stops monsters from leaving you no way out had gaps. It counted one move too many for you when a monster checked partway through the others' turns, so two monsters could each think you had time and both land at once. It counts exactly now.
+  - A last check runs as your turn begins, when the counts over their heads are exact. If you'd have no way through unhurt, the newest wind-ups are called off (the monster hesitates) until you do.
+  - A parry's step forward, a shove back off a raised guard, a Thief's slip and a Ranger's vault never move you onto a marked tile now. A purple dash lands where it doesn't cut off your escape from anything else.
 - **Act 5 (experimental): Bubbles on Suicide is a little kinder.** Taps may land further from their moment (120 ms either side, from 90), the circles are bigger, and a slide's ball may get further from your finger. Still the hardest of the three.
 - **Act 5 (experimental), build 5C "Bells and Lances".** Two more levels, five more monsters, two more ways to play, and no more attacks you can't avoid.
   - Nothing unavoidable: before a monster winds up an attack, or steps somewhere, the game checks that you would still have a way through every marked attack unhurt (by moving, staying or guarding). If you wouldn't, it does something else. You can still walk into trouble yourself.
