@@ -36,7 +36,7 @@ Builds, oldest first (the name shows on the New adventure screen, ACT5_BUILD in 
 
 ### Commits / branch
 
-All on `master`, pushed to github.com/shawwn/OpenCQ2 (GitHub Pages serves the committed build at shawwn.github.io/OpenCQ2). Today, oldest first: e04f961 (5A), 10a046f (5B), c9d8ea2 (5C), 76859e3 (Bubbles on Suicide), 4a82aee (5D), 8b4851b (5E), ceecbda (Continue names the rules), 387e64c (5F), 37037b5 (5G), 7a23bc1 (Vital Strike), 8fa3c41 (5H). Shawn's private artifact of the build: slug 9d0377c4-acfa-4ad9-bc97-ef3a2c079c48, updated after every push.
+All on `main`, pushed to github.com/shawwn/OpenCQ2 (GitHub Pages serves the committed build at shawwn.github.io/OpenCQ2). Today, oldest first: e04f961 (5A), 10a046f (5B), c9d8ea2 (5C), 76859e3 (Bubbles on Suicide), 4a82aee (5D), 8b4851b (5E), ceecbda (Continue names the rules), 387e64c (5F), 37037b5 (5G), 7a23bc1 (Vital Strike), 8fa3c41 (5H). Shawn's private artifact of the build: slug 9d0377c4-acfa-4ad9-bc97-ef3a2c079c48, updated after every push.
 
 ## Key decisions
 
@@ -84,4 +84,4 @@ These live in /home/claude/tools and are **not committed**; a fresh environment 
 
 ### Branch status
 
-master is clean and pushed at 8fa3c41 (plus this handoff commit). The artifact matches 8fa3c41.
+main is clean and pushed at de05f99 (this handoff), after 8fa3c41 (5H). The artifact matches 8fa3c41.
