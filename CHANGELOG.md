@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 17 December 2026
 
+- **Act 5 (experimental): Bubbles on Suicide is a little kinder.** Taps may land further from their moment (120 ms either side, from 90), the circles are bigger, and a slide's ball may get further from your finger. Still the hardest of the three.
 - **Act 5 (experimental), build 5C "Bells and Lances".** Two more levels, five more monsters, two more ways to play, and no more attacks you can't avoid.
   - Nothing unavoidable: before a monster winds up an attack, or steps somewhere, the game checks that you would still have a way through every marked attack unhurt (by moving, staying or guarding). If you wouldn't, it does something else. You can still walk into trouble yourself.
   - Bursts are an X now (your tile and two out along each diagonal), so one straight step always gets you out.
