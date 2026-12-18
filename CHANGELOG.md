@@ -4,6 +4,11 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 17 December 2026
 
+- **Act 5 (experimental), build 5J "Corners".** In Facing:
+  - The Order can strike from the corner tiles beside you as well as from the four straight beside you. Your guard already covers the two corners in front, so up to three fighters can stand in front of you and one parry catches them all. Herding them there is worth it; the one slipping round your side is the danger.
+  - You can strike back at a foe on a corner tile by tapping it.
+  - At most two attacks aimed at you land on the same move. A third fighter picks something that lands later, or waits its turn.
+- **Fixed: a warded fighter's attack could land a move late** (every way to play Act 5). A Hexer's ward made a friend spend its next turn lowering the guard, so an attack it was already winding up landed a move after the count over its head said. Wards now skip anyone winding up.
 - **Fixed: in Facing, the arrow after Parry or Absorb landed on the map.** While a guard waited for its direction, the arrow pad greyed out and let taps through to the map, as it does while you aim a spell at a tile. So ▲ guarded toward whatever map tile was under the button, usually to your right. The pad stays live now, and a second tap on Parry or Absorb reaches the button to cancel.
 - **Facing: a second tap on Parry or Absorb cancels.** It used to guard the way you already face, which was easy to do by accident. Pick the direction with an arrow or a tile. Your guard now shows which way it went ("Parry ↑"), and the message log says so too.
 - **Act 5 (experimental), build 5I "Herding".** In Facing, you guard toward where an attacker stood when it began its attack, so if you keep them in front of you, one guard covers them all.

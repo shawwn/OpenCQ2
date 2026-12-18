@@ -2862,6 +2862,11 @@ export class UI {
       return this.doCmd({ type: 'wait' });
     }
     if (d === 1) return this.doCmd({ type: 'move', dx: x - p.x, dy: y - p.y });
+    // Act 5 (experimental), Facing: a foe on a corner tile can be struck
+    if (d === 2 && Math.abs(x - p.x) === 1 && g.a5Facing && g.a5Facing()) {
+      const a = g.actorAt(x, y);
+      if (a && g.hostile(p, a)) return this.doCmd({ type: 'move', dx: x - p.x, dy: y - p.y });
+    }
     // tapping a far tile does nothing unless tap-to-walk is turned on in the menu
     if (!getJson('tapwalk', false)) return;
     if (!g.map.inb(x, y) || !g.map.seen[g.map.i(x, y)]) return;

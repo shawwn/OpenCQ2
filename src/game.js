@@ -1040,11 +1040,20 @@ export class Game {
     this.inPlayerAct = true;
     if (cmd.type === 'move') {
       let { dx, dy } = cmd;
+      // Act 5 (experimental), Facing: a step to a corner only as a blow at a
+      // foe standing there
+      if (dx && dy && this.isAct5 && this.isAct5()) {
+        const a = this.actorAt(p.x + dx, p.y + dy);
+        if (!(this.a5Facing && this.a5Facing() && a && a !== p && this.hostile(p, a) && Math.abs(dx) === 1 && Math.abs(dy) === 1)) {
+          this.inPlayerAct = false;
+          return false;
+        }
+      }
       // GameState's move: dazed, you stumble a random way two times in three
       if (p.has('daze') && R.next() < 0.67) [dx, dy] = [[-1, 0], [1, 0], [0, -1], [0, 1]][R.int(0, 3)];
       used = this.playerMoveTracked(dx, dy);
       // Act 5 (experimental), Facing: a step or a blow turns you that way
-      if (used && this.isAct5()) p.a5Face = [Math.sign(dx), Math.sign(dy)];
+      if (used && this.isAct5()) p.a5Face = dx && dy ? this.a5FaceToward(dx, dy) : [Math.sign(dx), Math.sign(dy)];
       // pushing into a wall slides you along it toward the nearest opening
       if (!used && this.state === 'ready' && !this.prompt) {
         const s = this.pickBestSlide(dx, dy, cmd.hint || null);

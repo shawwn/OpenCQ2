@@ -14,12 +14,12 @@ export const ACT5 = 6;
 export const ACT5_LABEL = 'Act 5 (experimental)';
 // Each playtest build of the act has a name, shown on the New adventure
 // screen, so it can be talked about.
-export const ACT5_BUILD = '5I "Herding"';
+export const ACT5_BUILD = '5J "Corners"';
 
 // The rule sets to try, picked on the New adventure screen.
 export const ACT5_MODES = [
   ['tiles', 'Marked Tiles', 'The core: watch the marks, then dodge, guard, or let them hit each other.'],
-  ['facing', 'Facing', 'You face one way. A guard covers only the three tiles in front of you, so each Parry or Absorb takes a direction (tap it, then an arrow or a tile), toward where the attacker stood when it began; your sides and back are open, and a blow from behind is a critical. Herd them in front of you and one guard covers them all. Some of the Order strike and then step round you, to come at you from the side next time. Catch one from its side or back while it winds up, guards or reels, and your blow can\'t miss and lands hard.'],
+  ['facing', 'Facing', 'You face one way. A guard covers only the three tiles in front of you, so each Parry or Absorb takes a direction (tap it, then an arrow or a tile), toward where the attacker stood when it began; your sides and back are open, and a blow from behind is a critical. The Order can strike from the corner tiles beside you too (tap one there to strike back), so three can stand in front of you: herd them there and one guard covers them all. At most two attacks land on you on the same move. Some of the Order strike and then step round you, to come at you from the side next time. Catch one from its side or back while it winds up, guards or reels, and your blow can\'t miss and lands hard.'],
   ['bubbles', 'Bubbles', 'Guarding takes a quick tap-and-slide pattern, its beat set by the attacks coming at you. All of it: a perfect guard. Less: part of the hit gets through.'],
   ['bell', 'Bell', 'A bell tolls every third move, and every marked attack lands at once on the toll. Between tolls you read the whole board and set it up: get clear, guard, or drag them into each other\'s marks.'],
   ['count', 'Countdown', 'Like Bell, but each fighter keeps its own time: every attack is wound up for three of your moves, counting down from 3 when it begins, and lands after your third.'],
@@ -370,6 +370,20 @@ export function installAct5(Game) {
     spots.sort((a, b) => along(a) - along(b));
     return spots[0];
   };
+  // Facing: at most two attacks land on you on the same move. Is m's
+  // (wound up for the check) a third?
+  P.a5Crowded = function (m, t) {
+    const on = (o) => {
+      const w = o.windup;
+      if (!w) return false;
+      if (w.kind === 'seek') return w.target === t;
+      return w.tiles.some(([x, y]) => x === t.x && y === t.y);
+    };
+    if (!on(m)) return false;
+    const eta = this.a5Eta(m);
+    return this.mobs.filter((o) => o !== m && o.alive && on(o) && this.a5Eta(o) === eta).length >= 2;
+  };
+
   // Would a guard of this kind, raised now, meet anything before your next
   // move? (A guard that catches nothing leaves you off balance.)
   P.a5GuardUseful = function (kind) {
@@ -415,6 +429,7 @@ export function installAct5(Game) {
       const answer = { sidestep: 'Parry it where it stands. Next time it comes at you from the side: turn, move, or have that tile taken (a wall or another fighter) and it stays put.', spellcut: 'Absorb it.', charge: 'Nothing stops it: get out of the line.', volley: 'Nothing stops it: get out of the line.', quake: 'Nothing stops it: step off the cross.', mirror: 'Switch guards to keep up.', seek: 'Either guard stops it.', smash: 'Nothing stops it: step off the tile.', sweep: 'Nothing stops it: step out of the way.', pierce: 'Nothing stops it: step off the line.', burst: 'Nothing stops it: one straight step gets you out.', hexcut: 'One guard stops only its half: get out of the way, or choose which half to take.', cut: 'Parry it and it staggers back a step; you follow.', cleave: 'Parry it and it staggers back a step; you follow.', lunge: 'Parry it up close and it staggers back a step; you follow.', bolt: 'Absorb it and it flies back the way it came.', shot: 'Parry it and it flies back the way it came.', slam: 'No guard stops it.' }[mv];
       lines.push(`${what}, ${k.mult} times as hard as an ordinary blow, wound up ${w === 1 ? 'a turn' : w + ' turns'} ahead.${mv === 'seek' ? '' : ' It hits whoever stands in the marked tiles when it lands, its friends too.'} ${answer}`);
     }
+    if (this.a5Facing()) lines.push('It can strike you from a corner tile beside you as well as from the four straight beside you.');
     if (this.a5Facing()) lines.push('It turns to face you whenever it is free. Winding up, guarding or reeling, it can\'t: catch it from its side or back then, and your blow can\'t miss and lands hard.');
     if (list.includes('guard')) lines.push('Its raised guard turns aside your blows until its next turn, staggering you back. Wait it out instead and it is left open: it loses a turn, and your next blow on it lands hard.');
     if (k.moves.includes('ward')) lines.push('Its ward raises a friend\'s guard against your blows until that friend\'s next turn: wait it out.');
@@ -451,7 +466,9 @@ export function installAct5(Game) {
   P.a5Tiles = function (m, move, tx, ty) {
     const dx = tx - m.x, dy = ty - m.y, ad = Math.abs(dx) + Math.abs(dy);
     const open = (x, y) => this.map.inb(x, y) && this.map.passable(x, y);
-    if (move === 'cut' || move === 'smash' || move === 'hexcut' || move === 'spellcut' || move === 'guard') return ad === 1 ? [[tx, ty]] : null;
+    // (Facing: from a corner tile too)
+    const near = ad === 1 || (this.a5Facing() && Math.abs(dx) === 1 && Math.abs(dy) === 1);
+    if (move === 'cut' || move === 'smash' || move === 'hexcut' || move === 'spellcut' || move === 'guard') return near ? [[tx, ty]] : null;
     if (move === 'sidestep') {
       const t = this.actorAt(tx, ty);
       return ad === 1 && t && this.a5SideSpot(m, t) ? [[tx, ty]] : null;
@@ -478,7 +495,9 @@ export function installAct5(Game) {
       return out.some(([x, y]) => x === tx && y === ty) ? out : null;
     }
     if (move === 'ward') {
-      const f = this.mobs.find((o) => o.alive && o !== m && o.trait === 'a5' && !o.guardUp && o.faction === m.faction && Math.abs(o.x - m.x) + Math.abs(o.y - m.y) <= 4 && this.los(m.x, m.y, o.x, o.y) && Math.abs(o.x - tx) + Math.abs(o.y - ty) <= 2);
+      // (not one winding up: lowering the guard would cost it the turn its
+      // attack was due, and the counts over its head would be wrong)
+      const f = this.mobs.find((o) => o.alive && o !== m && o.trait === 'a5' && !o.guardUp && !o.windup && o.faction === m.faction && Math.abs(o.x - m.x) + Math.abs(o.y - m.y) <= 4 && this.los(m.x, m.y, o.x, o.y) && Math.abs(o.x - tx) + Math.abs(o.y - ty) <= 2);
       return f ? [[f.x, f.y]] : null;
     }
     if (move === 'seek') {
@@ -854,7 +873,7 @@ export function installAct5(Game) {
       if (tiles && move !== 'guard' && move !== 'ward' && t.isPlayer) {
         const kind = MOVE_KIND[move];
         m.windup = { move, kind, left: (k.winds && k.winds[move]) || k.wind || (kind === 'heavy' ? 2 : 1), at: this.turns, tiles, target: kind === 'seek' ? t : null, cd: COUNT_FROM, chain, to: move === 'sidestep' ? this.a5SideSpot(m, t) : null };
-        const ok = this.a5Avoidable();
+        const ok = this.a5Avoidable() && !(this.a5Facing() && this.a5Crowded(m, t));
         m.windup = null;
         if (!ok) tiles = null;
       }
@@ -1245,7 +1264,7 @@ export function installAct5(Game) {
   // a number (Bubbles, a guard played partly) for the share that gets through.
   P.guardBlocks = function (att, def, from) {
     if (!this.isAct5()) return false;
-    const adjacent = Math.abs(att.x - def.x) + Math.abs(att.y - def.y) === 1;
+    const adjacent = Math.abs(att.x - def.x) + Math.abs(att.y - def.y) === 1 || (this.a5Facing() && Math.abs(att.x - def.x) === 1 && Math.abs(att.y - def.y) === 1);
     const dg = def.isPlayer ? this.a5G(def, from ? from[0] : att.x, from ? from[1] : att.y) : null;
     if (def.isPlayer && dg === 'blow' && def.guardQ < 1) {
       this.float(def, def.guardQ > 0 ? 'Partly parried' : 'Missed the parry', '#d8c890', true);
