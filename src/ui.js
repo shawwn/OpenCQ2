@@ -2918,7 +2918,7 @@ export class UI {
   }
 
   // Parry and Absorb. Facing: the button arms it, an arrow or a tile picks
-  // the way to guard, and the button again guards the way you face.
+  // the way to guard, and the button again cancels.
   guardTap(kind) {
     const g = this.game;
     if (!g || !g.isAct5()) return;
@@ -2926,13 +2926,12 @@ export class UI {
       if (this.mode) this.cancelMode();
       return this.doCmd({ type: 'guard', kind }, false, false, true);
     }
-    if (this.mode && this.mode.type === 'guard' && this.mode.kind === kind) {
-      this.mode = null;
-      return this.doCmd({ type: 'guard', kind }, false, false, true);
-    }
+    // (the button again cancels, as Tech's does: guarding the way you
+    // already face by a second tap was too easy to do by mistake)
+    if (this.mode && this.mode.type === 'guard' && this.mode.kind === kind) return this.cancelMode();
     if (this.mode) this.mode = null;
     const name = kind === 'blow' ? 'Parry' : 'Absorb';
-    this.mode = { type: 'guard', kind, hint: `${name}: which way? An arrow or a tile (${name} again: the way you face)` };
+    this.mode = { type: 'guard', kind, hint: `${name}: which way? Tap an arrow or a tile (${name} again cancels)` };
     this.updateHud();
   }
 

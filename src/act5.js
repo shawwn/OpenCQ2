@@ -19,7 +19,7 @@ export const ACT5_BUILD = '5I "Herding"';
 // The rule sets to try, picked on the New adventure screen.
 export const ACT5_MODES = [
   ['tiles', 'Marked Tiles', 'The core: watch the marks, then dodge, guard, or let them hit each other.'],
-  ['facing', 'Facing', 'You face one way. A guard covers only the three tiles in front of you, so each Parry or Absorb takes a direction (tap it, then an arrow), toward where the attacker stood when it began; your sides and back are open, and a blow from behind is a critical. Herd them in front of you and one guard covers them all. Some of the Order strike and then step round you, to come at you from the side next time. Catch one from its side or back while it winds up, guards or reels, and your blow can\'t miss and lands hard.'],
+  ['facing', 'Facing', 'You face one way. A guard covers only the three tiles in front of you, so each Parry or Absorb takes a direction (tap it, then an arrow or a tile), toward where the attacker stood when it began; your sides and back are open, and a blow from behind is a critical. Herd them in front of you and one guard covers them all. Some of the Order strike and then step round you, to come at you from the side next time. Catch one from its side or back while it winds up, guards or reels, and your blow can\'t miss and lands hard.'],
   ['bubbles', 'Bubbles', 'Guarding takes a quick tap-and-slide pattern, its beat set by the attacks coming at you. All of it: a perfect guard. Less: part of the hit gets through.'],
   ['bell', 'Bell', 'A bell tolls every third move, and every marked attack lands at once on the toll. Between tolls you read the whole board and set it up: get clear, guard, or drag them into each other\'s marks.'],
   ['count', 'Countdown', 'Like Bell, but each fighter keeps its own time: every attack is wound up for three of your moves, counting down from 3 when it begins, and lands after your third.'],
@@ -1170,7 +1170,10 @@ export function installAct5(Game) {
     // Bubbles: how much of its pattern you hit (1: all of it)
     p.guardQ = quality == null ? 1 : quality;
     p.lastTile = [p.x, p.y];
-    this.float(p, kind === 'blow' ? 'Parry' : 'Absorb', kind === 'blow' ? '#d8e4f0' : '#9fd0ff', true);
+    // (Facing: with the way it's turned, ↑ → ↓ ←)
+    const arrow = this.a5Facing() ? ' ' + ({ '0,-1': '↑', '1,0': '→', '0,1': '↓', '-1,0': '←' }[p.guardFace.join(',')] || '') : '';
+    this.float(p, (kind === 'blow' ? 'Parry' : 'Absorb') + arrow, kind === 'blow' ? '#d8e4f0' : '#9fd0ff', true);
+    if (this.a5Facing()) this.msg(`${kind === 'blow' ? 'Parry' : 'Absorb'} ${{ '0,-1': 'up', '1,0': 'right', '0,1': 'down', '-1,0': 'left' }[p.guardFace.join(',')] || ''}.`);
     this.events.push({ type: 'sfx', name: kind === 'blow' ? 'swing' : 'spellcharge' });
     // a guard that meets nothing before your next move leaves you off
     // balance: you lose your next turn
