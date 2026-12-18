@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 17 December 2026
 
+- **Facing: big arrows show where each blow on you comes from.** Every blow, bolt or purple attack aimed at you now draws an arrow from the side it comes from, pointing at you: guard toward where the arrow starts. The one landing next is bright; a pattern's later blows are smaller and faint. These replace the small wedges and numbers on your tile, which were too easy to misread (a "2" at your feet looked like a count, not a side).
 - **Act 5 (experimental), build 5K "Patterns".** In Facing:
   - Some of the Order swing in patterns on your tile, a move apart, each blow from its own side: a Brute's Flail (front, then behind you), a Duelist's Whirl (front, your side, then behind), and a Spellblade's Hex Loop (front, then behind; Absorb it).
   - Numbered wedges on your tile show where each blow comes from (the next one bright). Guard each toward its side, turning between them, or step off the tile. Guard the last and the attacker reels.

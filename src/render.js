@@ -1474,6 +1474,39 @@ export class Renderer {
       const d = this.disp.get(a) || a;
       return [ox + d.x * T, oy + d.y * T];
     };
+    // a big arrow coming in to your tile from (dx, dy): its tail on that side,
+    // its head at your tile's edge
+    const arrow = (x0, y0, dx, dy, col, scale, alpha) => {
+      const len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+      const cx = x0 + T / 2, cy = y0 + T / 2;
+      const tail = T * (0.5 + 0.55 * scale), head = T * 0.3;
+      const tx = cx + ux * tail, ty = cy + uy * tail, hx = cx + ux * head, hy = cy + uy * head;
+      const w = T * 0.2 * scale, hl = T * 0.24 * scale;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const path = () => {
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(hx + ux * hl, hy + uy * hl);
+        ctx.moveTo(hx, hy);
+        ctx.lineTo(hx + ux * hl - uy * w, hy + uy * hl + ux * w);
+        ctx.lineTo(hx + ux * hl + uy * w, hy + uy * hl - ux * w);
+        ctx.closePath();
+      };
+      ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+      ctx.lineWidth = Math.max(4, T / 6) * scale;
+      path();
+      ctx.stroke();
+      ctx.strokeStyle = col;
+      ctx.fillStyle = col;
+      ctx.lineWidth = Math.max(2, T / 11) * scale;
+      path();
+      ctx.stroke();
+      ctx.fill();
+      ctx.restore();
+    };
     // a wedge on a tile's edge, pointing out along (fx, fy) (or in, if inward)
     const wedge = (x0, y0, fx, fy, col, size, inward) => {
       const cx = x0 + T / 2 + fx * T * 0.42, cy = y0 + T / 2 + fy * T * 0.42;
@@ -1521,30 +1554,18 @@ export class Renderer {
         ctx.strokeRect(ox + w.to[0] * T + 3, oy + w.to[1] * T + 3, T - 6, T - 6);
         ctx.setLineDash([]);
       }
-      // its blow (and a pattern's later ones, fainter and numbered), each
-      // from its side
-      const steps = [{ st: w, n: w.stepNo || 0, now: true }].concat((w.chain || []).map((st, i) => ({ st, n: (w.stepNo || 1) + i + 1, now: false })));
-      for (const { st, n, now } of steps) {
+      // an arrow for each blow aimed at you, coming in from the side it
+      // comes from (guard toward where the arrow starts); a pattern's later
+      // blows smaller and faint
+      const steps = [{ st: w, now: true }].concat((w.chain || []).map((st) => ({ st, now: false })));
+      for (const { st, now } of steps) {
         const onYou = st.kind === 'seek' ? st.target === p : st.tiles.some(([x, y]) => x === p.x && y === p.y);
         if (!onYou || st.kind === 'heavy') continue;
         const [sx, sy] = st.src || [o.x, o.y];
         const dx = Math.sign(sx - p.x), dy = Math.sign(sy - p.y);
         if (!dx && !dy) continue;
-        ctx.globalAlpha = now && game.a5Eta(o) <= 1 ? 1 : 0.5;
-        wedge(px, py, dx, dy, kcol[st.kind] || '#fff', 0.15, true);
-        if (n && st.src) {
-          const len = Math.hypot(dx, dy);
-          const nx = px + T / 2 + (dx / len) * T * 0.22, ny = py + T / 2 + (dy / len) * T * 0.22;
-          ctx.font = `bold ${Math.round(T * 0.22)}px sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.lineWidth = Math.max(2, T / 16);
-          ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-          ctx.strokeText(String(n), nx, ny);
-          ctx.fillStyle = '#fff';
-          ctx.fillText(String(n), nx, ny);
-        }
-        ctx.globalAlpha = 1;
+        const next = now && game.a5Eta(o) <= 1;
+        arrow(px, py, dx, dy, kcol[st.kind] || '#fff', now ? 1 : 0.7, next ? 1 : now ? 0.75 : 0.4);
       }
     }
     // a committed monster can't turn: its front, marked
