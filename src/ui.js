@@ -1927,7 +1927,8 @@ export class UI {
     this.padCenter.classList.toggle('descend', onStairs);
     // while choosing a target the arrows step aside so the map can be tapped
     // (a technique is aimed with the pad's arrows, so the pad stays live)
-    this.root.classList.toggle('targeting', !!this.mode && this.mode.type !== 'tech');
+    // (aiming a guard or a technique keeps the pad live: its arrows pick the way)
+    this.root.classList.toggle('targeting', !!this.mode && this.mode.type !== 'tech' && this.mode.type !== 'guard');
     // the banner lets taps through to whatever is under it; a second tap on
     // the skill, item or magnifier that started it cancels (or, for a find
     // used where it lies, a tap on yourself)

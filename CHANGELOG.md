@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 17 December 2026
 
+- **Fixed: in Facing, the arrow after Parry or Absorb landed on the map.** While a guard waited for its direction, the arrow pad greyed out and let taps through to the map, as it does while you aim a spell at a tile. So ▲ guarded toward whatever map tile was under the button, usually to your right. The pad stays live now, and a second tap on Parry or Absorb reaches the button to cancel.
 - **Facing: a second tap on Parry or Absorb cancels.** It used to guard the way you already face, which was easy to do by accident. Pick the direction with an arrow or a tile. Your guard now shows which way it went ("Parry ↑"), and the message log says so too.
 - **Act 5 (experimental), build 5I "Herding".** In Facing, you guard toward where an attacker stood when it began its attack, so if you keep them in front of you, one guard covers them all.
   - Side steps strike from where they stand, then step to the outlined tile beside you, to come at you from the side next time. They don't step if you parried them, they missed, or something stands on that tile.
