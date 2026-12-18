@@ -4,6 +4,10 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 17 December 2026
 
+- **Act 5 (experimental), build 5K "Patterns".** In Facing:
+  - Some of the Order swing in patterns on your tile, a move apart, each blow from its own side: a Brute's Flail (front, then behind you), a Duelist's Whirl (front, your side, then behind), and a Spellblade's Hex Loop (front, then behind; Absorb it).
+  - Numbered wedges on your tile show where each blow comes from (the next one bright). Guard each toward its side, turning between them, or step off the tile. Guard the last and the attacker reels.
+  - No more limit of two attacks landing on you at once (from 5J): being surrounded is yours to avoid, and there's still always a way through.
 - **Act 5 (experimental), build 5J "Corners".** In Facing:
   - The Order can strike from the corner tiles beside you as well as from the four straight beside you. Your guard already covers the two corners in front, so up to three fighters can stand in front of you and one parry catches them all. Herding them there is worth it; the one slipping round your side is the danger.
   - You can strike back at a foe on a corner tile by tapping it.

@@ -1521,14 +1521,31 @@ export class Renderer {
         ctx.strokeRect(ox + w.to[0] * T + 3, oy + w.to[1] * T + 3, T - 6, T - 6);
         ctx.setLineDash([]);
       }
-      const onYou = w.kind === 'seek' ? w.target === p : w.tiles.some(([x, y]) => x === p.x && y === p.y);
-      if (!onYou || w.kind === 'heavy') continue;
-      const [sx, sy] = [o.x, o.y];
-      const dx = Math.sign(sx - p.x), dy = Math.sign(sy - p.y);
-      if (!dx && !dy) continue;
-      ctx.globalAlpha = game.a5Eta(o) <= 1 ? 1 : 0.5;
-      wedge(px, py, dx, dy, kcol[w.kind] || '#fff', 0.15, true);
-      ctx.globalAlpha = 1;
+      // its blow (and a pattern's later ones, fainter and numbered), each
+      // from its side
+      const steps = [{ st: w, n: w.stepNo || 0, now: true }].concat((w.chain || []).map((st, i) => ({ st, n: (w.stepNo || 1) + i + 1, now: false })));
+      for (const { st, n, now } of steps) {
+        const onYou = st.kind === 'seek' ? st.target === p : st.tiles.some(([x, y]) => x === p.x && y === p.y);
+        if (!onYou || st.kind === 'heavy') continue;
+        const [sx, sy] = st.src || [o.x, o.y];
+        const dx = Math.sign(sx - p.x), dy = Math.sign(sy - p.y);
+        if (!dx && !dy) continue;
+        ctx.globalAlpha = now && game.a5Eta(o) <= 1 ? 1 : 0.5;
+        wedge(px, py, dx, dy, kcol[st.kind] || '#fff', 0.15, true);
+        if (n && st.src) {
+          const len = Math.hypot(dx, dy);
+          const nx = px + T / 2 + (dx / len) * T * 0.22, ny = py + T / 2 + (dy / len) * T * 0.22;
+          ctx.font = `bold ${Math.round(T * 0.22)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineWidth = Math.max(2, T / 16);
+          ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+          ctx.strokeText(String(n), nx, ny);
+          ctx.fillStyle = '#fff';
+          ctx.fillText(String(n), nx, ny);
+        }
+        ctx.globalAlpha = 1;
+      }
     }
     // a committed monster can't turn: its front, marked
     for (const o of game.mobs) {
