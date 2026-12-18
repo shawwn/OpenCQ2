@@ -4,6 +4,9 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 17 December 2026
 
+- **Act 5 (experimental), build 5I "Herding".** In Facing, you guard toward where an attacker stood when it began its attack, so if you keep them in front of you, one guard covers them all.
+  - Side steps strike from where they stand, then step to the outlined tile beside you, to come at you from the side next time. They don't step if you parried them, they missed, or something stands on that tile.
+  - A parry in Facing still shoves the attacker back a step and staggers it, opening a gap, but you no longer follow it in: that step turned everything else coming at you.
 - **Act 5 (experimental), build 5H "Facing".** A new way to play the act, Facing, on the New adventure screen.
   - You face one way (the white wedge at your feet): a step or a blow turns you. Parry and Absorb now guard only the three tiles in front of you, diagonals included, so each one takes a direction: tap it, then an arrow or a tile (tap it again to guard the way you already face). Your sides and back are open, and a blow from behind is a critical.
   - Wedges on your tile show which side each attack on you comes from. Initiates, Duelists, Spellblades and Brutes have a side step: they move to the outlined tile beside you and strike from there, so guard toward where they'll be, not where they are.

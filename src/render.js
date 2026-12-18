@@ -1512,17 +1512,17 @@ export class Renderer {
     for (const o of game.mobs) {
       const w = o.alive && o.windup;
       if (!w) continue;
-      // a side step's landing tile, outlined
-      if (w.from && m.seen[m.i(w.from[0], w.from[1])]) {
+      // where a side step ends up after its blow, outlined
+      if (w.to && m.seen[m.i(w.to[0], w.to[1])]) {
         ctx.setLineDash([T / 6, T / 8]);
         ctx.strokeStyle = 'rgba(240,192,32,0.95)';
         ctx.lineWidth = Math.max(1.5, T / 14);
-        ctx.strokeRect(ox + w.from[0] * T + 3, oy + w.from[1] * T + 3, T - 6, T - 6);
+        ctx.strokeRect(ox + w.to[0] * T + 3, oy + w.to[1] * T + 3, T - 6, T - 6);
         ctx.setLineDash([]);
       }
       const onYou = w.kind === 'seek' ? w.target === p : w.tiles.some(([x, y]) => x === p.x && y === p.y);
       if (!onYou || w.kind === 'heavy') continue;
-      const [sx, sy] = w.from || [o.x, o.y];
+      const [sx, sy] = [o.x, o.y];
       const dx = Math.sign(sx - p.x), dy = Math.sign(sy - p.y);
       if (!dx && !dy) continue;
       ctx.globalAlpha = game.a5Eta(o) <= 1 ? 1 : 0.5;
