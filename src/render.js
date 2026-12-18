@@ -1496,9 +1496,10 @@ export class Renderer {
     // your guard: the three tiles in front of you
     if (p.guard) {
       const g = p.guardFace || face;
+      const [gx, gy] = p.guardAt || [p.x, p.y];
       const col = p.guard === 'spell' ? '120,180,255' : '235,240,250';
       for (const k of [-1, 0, 1]) {
-        const tx = p.x + g[0] + k * g[1], ty = p.y + g[1] + k * g[0];
+        const tx = gx + g[0] + k * g[1], ty = gy + g[1] + k * g[0];
         ctx.fillStyle = `rgba(${col},0.22)`;
         ctx.fillRect(ox + tx * T, oy + ty * T, T, T);
         ctx.strokeStyle = `rgba(${col},0.95)`;

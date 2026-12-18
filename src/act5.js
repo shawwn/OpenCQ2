@@ -334,10 +334,13 @@ export function installAct5(Game) {
   };
   // The guard you have up against something coming from (sx, sy): in
   // Facing, none unless that's in front of you.
+  // (judged from where you raised it, so a parry's step after the
+  // attacker doesn't turn the rest)
   P.a5G = function (def, sx, sy) {
     if (!def.guard) return null;
     if (!this.a5Facing() || sx == null) return def.guard;
-    return this.a5Covers(def.guardFace || def.a5Face, sx - def.x, sy - def.y) ? def.guard : null;
+    const [gx, gy] = def.guardAt || [def.x, def.y];
+    return this.a5Covers(def.guardFace || def.a5Face, sx - gx, sy - gy) ? def.guard : null;
   };
   // From behind (the three tiles at your back, or further out along them).
   P.a5Behind = function (def, sx, sy) {
@@ -576,22 +579,23 @@ export function installAct5(Game) {
       return a && a !== p;
     };
     // a guard of this kind facing face, at (x, y), meets t
-    const meets = (t, x, y, guard, face) => {
+    const meets = (t, x, y, guard, face, at = null) => {
       if (!guard) return false;
-      if (facing && t.from && !this.a5Covers(face, t.from[0] - x, t.from[1] - y)) return false;
+      const [gx, gy] = at || [x, y];
+      if (facing && t.from && !this.a5Covers(face, t.from[0] - gx, t.from[1] - gy)) return false;
       if (t.seek) return true;
       return t.tiles.has(x + ',' + y) && (t.kind === guard || t.kind === 'mixed');
     };
-    const safe = (t, x, y, guard, face) => {
-      if (t.seek) return meets(t, x, y, guard, face);
+    const safe = (t, x, y, guard, face, at = null) => {
+      if (t.seek) return meets(t, x, y, guard, face, at);
       if (!t.tiles.has(x + ',' + y)) return true;
-      if (t.kind === 'blow' || t.kind === 'spell') return meets(t, x, y, guard, face);
+      if (t.kind === 'blow' || t.kind === 'spell') return meets(t, x, y, guard, face, at);
       return false;
     };
     const moves = [[0, 0, null, null], [1, 0, null, null], [-1, 0, null, null], [0, 1, null, null], [0, -1, null, null]];
     const guards = facing ? ['blow', 'spell'].flatMap((g) => FACES.map((f) => [0, 0, g, f])) : [[0, 0, 'blow', null], [0, 0, 'spell', null]];
     // anything landing before you can move meets you as you are
-    if (!threats.every((t) => t.eta !== 0 || safe(t, p.x, p.y, p.guard || null, p.guardFace || p.a5Face))) return false;
+    if (!threats.every((t) => t.eta !== 0 || safe(t, p.x, p.y, p.guard || null, p.guardFace || p.a5Face, p.guard ? p.guardAt : null))) return false;
     // (a guard that meets nothing is never worth trying: staying put does
     // as well without losing the next turn; only a first move given to
     // check is tried as it is, and then it costs you that turn)
@@ -1163,6 +1167,7 @@ export function installAct5(Game) {
     if (this.a5Facing()) {
       p.a5Face = face || p.a5Face || [0, -1];
       p.guardFace = p.a5Face;
+      p.guardAt = [p.x, p.y];
     }
     p.guard = kind;
     // (a Mirror Knight reads it)
@@ -1294,9 +1299,9 @@ export function installAct5(Game) {
     att.x = bx;
     att.y = by2;
     this.events.push({ type: 'actorSlide', a: att, from: [ox, oy] });
-    // and you don't follow it in onto a marked tile (nor at all in Facing,
-    // where a step would turn everything else coming at you)
-    if (by.isPlayer && (this.a5Marked(ox, oy) || this.a5Facing())) return;
+    // and you don't follow it in onto a marked tile (in Facing your guard
+    // still covers what was in front of you where you raised it)
+    if (by.isPlayer && this.a5Marked(ox, oy)) return;
     const [px, py] = [by.x, by.y];
     by.x = ox;
     by.y = oy;
