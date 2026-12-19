@@ -1996,6 +1996,26 @@ export class Game {
     this.state = 'running';
   }
 
+  // Act 5 (experimental): the turn you lose to a stun, once the screen has
+  // shown it: it passes as if you'd stood still, and whatever was about to
+  // land on you lands; a raised guard's counter you swung into, at once.
+  a5PassStun() {
+    if (this.state !== 'stunned') return false;
+    const p = this.player;
+    p.a5Stagger = false;
+    p.lastTile = [p.x, p.y];
+    this.endPlayerTurn();
+    this.a5AfterMove();
+    const by = p.a5StunBy;
+    p.a5StunBy = null;
+    if (by && by.alive && by.windup && by.windup.counter) {
+      if (this.visible(by.x, by.y)) this.float(by, 'Counter!', '#ffd060', true);
+      this.a5Release(by);
+    }
+    this.run();
+    return true;
+  }
+
   // Advances the world until the player is ready to act again.
   run() {
     if (this.state !== 'running') return;
@@ -2015,19 +2035,13 @@ export class Game {
         // Act 5 (experimental): a raised guard lasts until your next turn;
         // a blow you swung into a raised guard costs you this one
         p.guard = null;
-        // (a lost turn, as if you'd stood still: time goes on, and whatever
-        // was about to land on you lands)
+        // (a lost turn: the world stops on it so you can see it, and you
+        // can't act; the screen passes it a moment later: a5PassStun)
         if (p.a5Stagger) {
-          p.a5Stagger = false;
           this.float(p, 'Stunned', '#ffb040', true);
-          p.lastTile = [p.x, p.y];
-          this.endPlayerTurn();
-          this.a5AfterMove();
-          // swung into a raised guard: its owner strikes back while you reel
-          const by = p.a5StunBy;
-          p.a5StunBy = null;
-          if (by && this.a5Counter) this.a5Counter(by, p);
-          continue;
+          this.updateFov();
+          this.state = 'stunned';
+          return;
         }
         if (p.has('sleep') || p.has('paralysis')) {
           p.ap -= AP_TURN;

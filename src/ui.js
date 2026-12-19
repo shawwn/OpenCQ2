@@ -85,6 +85,9 @@ const h = (tag, attrs = {}, ...kids) => {
 
 // Minimum time between two player actions, so taps cannot pile up turns.
 const MIN_ACTION_MS = 300;
+// Act 5 (experimental): how long a lost turn (stunned) stays on screen,
+// with no way to act, before it passes.
+const STUN_MS = 750;
 const PAD_DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const put = (el, ...kids) => {
   for (const c of kids.flat()) if (c != null && c !== false && c !== '') el.append(c);
@@ -672,7 +675,8 @@ export class UI {
       this.showTitle();
       return;
     }
-    g.state = 'ready';
+    // (Act 5: saved in a lost turn, it's still lost)
+    g.state = g.isAct5 && g.isAct5() && g.player.a5Stagger && g.player.ap >= 60 ? 'stunned' : 'ready';
     g.attachMeta(this.meta);
     // going back after a death counts as a continue, which costs score
     if (continued) g.continueCount = (g.continueCount || 0) + 1;
@@ -3495,6 +3499,23 @@ export class UI {
   frame(t) {
     const dt = Math.min(0.1, (t - this.last) / 1000);
     this.last = t;
+    // Act 5 (experimental): a lost turn holds the screen for a moment, then passes
+    const sg = this.game;
+    if (sg && sg.state === 'stunned') {
+      if (this.stunUntil == null) {
+        this.stunUntil = t + STUN_MS;
+        this.root.classList.add('stunned');
+      } else if (t >= this.stunUntil && !this.overlayOpen && !this.cutscene) {
+        this.stunUntil = null;
+        this.root.classList.remove('stunned');
+        sg.a5PassStun();
+        this.flushEvents();
+        this.updateHud();
+      }
+    } else if (this.stunUntil != null) {
+      this.stunUntil = null;
+      this.root.classList.remove('stunned');
+    }
     if (this.game && t >= this.nextActionAt) {
       if (this.queued) {
         const [cmd, fromTargeting] = this.queued;

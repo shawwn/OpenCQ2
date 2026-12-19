@@ -581,7 +581,9 @@ export function installAct5(Game) {
     const threats = [];
     for (const o of this.mobs) {
       const w = o.alive && o.windup;
-      if (!w) continue;
+      // (a counter you earned by swinging into a guard isn't meant to be
+      // got out of: it doesn't count against what others may do)
+      if (!w || w.counter) continue;
       const eta = bell ? Math.max(1, this.bell || 1) : this.a5Eta(o);
       // (where it comes from: where it stood when it began, or a pattern
       // step's own side)
@@ -841,6 +843,8 @@ export function installAct5(Game) {
     if (m.windup) {
       const w = m.windup;
       this.perceive(m);
+      // (a counter: it lands in the turn you lose, not before)
+      if (w.counter) return true;
       // Bell and Countdown: it holds it for the toll, or its count
       if (this.a5Mode === 'bell' || this.a5Mode === 'count') return true;
       // a fast fighter still lets you see it coming: it holds its wind-up
@@ -1315,24 +1319,28 @@ export function installAct5(Game) {
       this.float(def, 'Parried!', '#d8e4f0', true);
       if (att.isPlayer) {
         this.a5GuardHitTips = (this.a5GuardHitTips || 0) + 1;
-        if (this.a5GuardHitTips <= 2) this.msg(`You swung into ${def.name}'s raised guard: it throws you back a step, you lose your next turn, and it strikes you in it.`);
+        if (this.a5GuardHitTips <= 2) this.msg(`You swung into ${def.name}'s raised guard: it throws you back a step and stuns you. You lose your next turn, and its counter lands in it.`);
       }
       this.events.push({ type: 'block', a: att, d: def });
       this.a5Riposte(def, att);
+      if (att.isPlayer) this.a5CounterWind(def, att);
       return true;
     }
     return false;
   };
 
-  // A raised guard's owner strikes back at you in the turn you lose for
-  // swinging into it (if it's still beside you and able).
-  P.a5Counter = function (m, p) {
-    if (!m.alive || !p.alive || this.a5Disabled(m) || m.skipNextTurn) return;
-    const dx = Math.abs(p.x - m.x), dy = Math.abs(p.y - m.y);
-    if (!(dx + dy === 1 || (this.a5Facing() && dx === 1 && dy === 1))) return;
-    if (this.visible(m.x, m.y)) this.float(m, 'Counter!', '#ffd060');
-    if (p.x !== m.x) m.facing = Math.sign(p.x - m.x);
-    this.attack(m, p, { autoHit: true, mult: (m.a5 && m.a5.mult) || 2, a5: 'counter' });
+  // A raised guard you swung into: its owner winds up a counter on you at
+  // once, marked like any other blow, and it lands in the turn you lose
+  // (a5PassStun). It never lets it go on its own.
+  P.a5CounterWind = function (m, p) {
+    if (!m.alive || !p.alive || this.a5Disabled(m) || m.skipNextTurn || m.windup) return;
+    const dx = p.x - m.x, dy = p.y - m.y;
+    if (!(Math.abs(dx) + Math.abs(dy) === 1 || (this.a5Facing() && Math.abs(dx) === 1 && Math.abs(dy) === 1))) return;
+    p.a5StunBy = m;
+    if (this.a5Facing()) m.a5Face = this.a5FaceToward(dx, dy) || m.a5Face;
+    if (dx) m.facing = Math.sign(dx);
+    m.windup = { move: 'cut', kind: 'blow', left: 1, mult: (m.a5 && m.a5.mult) || 2, at: this.turns, tiles: [[p.x, p.y]], seq: (this.a5Seq = (this.a5Seq || 0) + 1), ox: m.x, oy: m.y, chain: null, stepNo: 0, to: null, counter: true };
+    this.a5Mark(m);
   };
 
   // The parried striker reels back a step and the parrier follows it in;
@@ -1340,9 +1348,6 @@ export function installAct5(Game) {
   // (a5Riposte, not riposte: that name is Vital Strike's, in spells.js)
   P.a5Riposte = function (by, att) {
     this.stagger(att);
-    // (you, parried by a raised guard: your next turn is lost, and its owner
-    // strikes you in it; see run())
-    if (att.isPlayer && !by.isPlayer) att.a5StunBy = by;
     if (att.big || (att.a5 && att.a5.heavy)) return;
     if (by.isPlayer && this.a5Mode === 'styles' && by.classId !== 'FIGHTER' && this.styleRiposte(by, att)) return;
     const dx = att.x - by.x, dy = att.y - by.y;
@@ -1449,7 +1454,8 @@ export function installAct5(Game) {
       a.guardUp = null;
       if (a.stance) a.a5OpenTurn = this.turns;
     }
-    if (this.visible(a.x, a.y)) this.float(a, 'Staggered', '#ffb040');
+    // (you: 'Stunned' shows when the turn you lose comes)
+    if (!a.isPlayer && this.visible(a.x, a.y)) this.float(a, 'Staggered', '#ffb040');
   };
 
   // How many moves you have before a wound-up move lands: 1 means it lands
@@ -1461,6 +1467,7 @@ export function installAct5(Game) {
   P.a5Eta = function (m) {
     const w = m.windup;
     if (!w) return null;
+    if (w.counter) return 1;
     if (this.a5Mode === 'bell') return Math.max(1, this.bell || 1);
     if (this.a5Mode === 'count') return Math.max(1, w.cd || COUNT_FROM);
     const p = this.player;
