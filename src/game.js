@@ -2015,10 +2015,14 @@ export class Game {
         // Act 5 (experimental): a raised guard lasts until your next turn;
         // a blow you swung into a raised guard costs you this one
         p.guard = null;
+        // (a lost turn, as if you'd stood still: time goes on, and whatever
+        // was about to land on you lands)
         if (p.a5Stagger) {
           p.a5Stagger = false;
-          p.ap -= AP_TURN;
-          this.playerTickDue = true;
+          this.float(p, 'Stunned', '#ffb040', true);
+          p.lastTile = [p.x, p.y];
+          this.endPlayerTurn();
+          this.a5AfterMove();
           continue;
         }
         if (p.has('sleep') || p.has('paralysis')) {

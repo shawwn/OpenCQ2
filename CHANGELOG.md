@@ -2,6 +2,10 @@
 
 What changed in OpenCQ2, newest first. The game shows this under **What's new** on the title screen. Differences from the original that remain, and the original's bugs we fixed on purpose, are listed in docs/todo.md; docs/worklog.md has the fuller story of each day's work.
 
+## 18 December 2026
+
+- **Act 5 (experimental): a stun is a real lost turn.** Swinging into a raised guard, or guarding when nothing was about to hit you, already cost you your next turn, but that turn passed in an instant with nothing able to land, so it felt like just a shove. Now time goes on as if you'd stood still: whatever was about to land on you lands, and a monster can wind up and hit you meanwhile. "Stunned" shows over you.
+
 ## 17 December 2026
 
 - **Facing: big arrows show where each blow on you comes from.** Every blow, bolt or purple attack aimed at you now draws an arrow from the side it comes from, pointing at you: guard toward where the arrow starts. The one landing next is bright; a pattern's later blows are smaller and faint. These replace the small wedges and numbers on your tile, which were too easy to misread (a "2" at your feet looked like a count, not a side).
