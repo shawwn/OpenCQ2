@@ -1315,7 +1315,7 @@ export function installAct5(Game) {
       this.float(def, 'Parried!', '#d8e4f0', true);
       if (att.isPlayer) {
         this.a5GuardHitTips = (this.a5GuardHitTips || 0) + 1;
-        if (this.a5GuardHitTips <= 2) this.msg(`You swung into ${def.name}'s raised guard: it throws you back a step, and you lose your next turn.`);
+        if (this.a5GuardHitTips <= 2) this.msg(`You swung into ${def.name}'s raised guard: it throws you back a step, you lose your next turn, and it strikes you in it.`);
       }
       this.events.push({ type: 'block', a: att, d: def });
       this.a5Riposte(def, att);
@@ -1324,11 +1324,25 @@ export function installAct5(Game) {
     return false;
   };
 
+  // A raised guard's owner strikes back at you in the turn you lose for
+  // swinging into it (if it's still beside you and able).
+  P.a5Counter = function (m, p) {
+    if (!m.alive || !p.alive || this.a5Disabled(m) || m.skipNextTurn) return;
+    const dx = Math.abs(p.x - m.x), dy = Math.abs(p.y - m.y);
+    if (!(dx + dy === 1 || (this.a5Facing() && dx === 1 && dy === 1))) return;
+    if (this.visible(m.x, m.y)) this.float(m, 'Counter!', '#ffd060');
+    if (p.x !== m.x) m.facing = Math.sign(p.x - m.x);
+    this.attack(m, p, { autoHit: true, mult: (m.a5 && m.a5.mult) || 2, a5: 'counter' });
+  };
+
   // The parried striker reels back a step and the parrier follows it in;
   // if something stands behind it they crash together, and both lose a turn.
   // (a5Riposte, not riposte: that name is Vital Strike's, in spells.js)
   P.a5Riposte = function (by, att) {
     this.stagger(att);
+    // (you, parried by a raised guard: your next turn is lost, and its owner
+    // strikes you in it; see run())
+    if (att.isPlayer && !by.isPlayer) att.a5StunBy = by;
     if (att.big || (att.a5 && att.a5.heavy)) return;
     if (by.isPlayer && this.a5Mode === 'styles' && by.classId !== 'FIGHTER' && this.styleRiposte(by, att)) return;
     const dx = att.x - by.x, dy = att.y - by.y;

@@ -4,7 +4,8 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 18 December 2026
 
-- **Act 5 (experimental): a stun is a real lost turn.** Swinging into a raised guard, or guarding when nothing was about to hit you, already cost you your next turn, but that turn passed in an instant with nothing able to land, so it felt like just a shove. Now time goes on as if you'd stood still: whatever was about to land on you lands, and a monster can wind up and hit you meanwhile. "Stunned" shows over you.
+- **Act 5 (experimental): swinging into a raised guard costs you one real turn, and its owner hits you in it.** It throws you back a step, you're stunned for exactly one of your turns ("Stunned"), and the one whose guard it was strikes you during it ("Counter!"), however fast or slow either of you is. Before, the lost turn passed in an instant with nothing able to land, so it felt like just a shove.
+  - A guard that catches nothing also costs you one real turn: time goes on as if you'd stood still, and whatever was about to land on you lands.
 
 ## 17 December 2026
 

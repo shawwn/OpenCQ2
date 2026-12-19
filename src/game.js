@@ -2023,6 +2023,10 @@ export class Game {
           p.lastTile = [p.x, p.y];
           this.endPlayerTurn();
           this.a5AfterMove();
+          // swung into a raised guard: its owner strikes back while you reel
+          const by = p.a5StunBy;
+          p.a5StunBy = null;
+          if (by && this.a5Counter) this.a5Counter(by, p);
           continue;
         }
         if (p.has('sleep') || p.has('paralysis')) {
