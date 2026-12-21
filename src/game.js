@@ -1042,7 +1042,7 @@ export class Game {
       let { dx, dy } = cmd;
       // Act 5 (experimental), Facing: a step to a corner only as a blow at a
       // foe standing there
-      if (dx && dy && this.isAct5 && this.isAct5()) {
+      if (dx && dy && this.a5Rules && this.a5Rules()) {
         const a = this.actorAt(p.x + dx, p.y + dy);
         if (!(this.a5Facing && this.a5Facing() && a && a !== p && this.hostile(p, a) && Math.abs(dx) === 1 && Math.abs(dy) === 1)) {
           this.inPlayerAct = false;
@@ -1053,12 +1053,12 @@ export class Game {
       if (p.has('daze') && R.next() < 0.67) [dx, dy] = [[-1, 0], [1, 0], [0, -1], [0, 1]][R.int(0, 3)];
       used = this.playerMoveTracked(dx, dy);
       // Act 5 (experimental), Facing: a step or a blow turns you that way
-      if (used && this.isAct5()) p.a5Face = dx && dy ? this.a5FaceToward(dx, dy) : [Math.sign(dx), Math.sign(dy)];
+      if (used && this.a5Rules()) p.a5Face = dx && dy ? this.a5FaceToward(dx, dy) : [Math.sign(dx), Math.sign(dy)];
       // pushing into a wall slides you along it toward the nearest opening
       if (!used && this.state === 'ready' && !this.prompt) {
         const s = this.pickBestSlide(dx, dy, cmd.hint || null);
         if (s) used = this.playerMoveTracked(s[0], s[1]);
-        if (used && this.isAct5()) p.a5Face = [Math.sign(s[0]), Math.sign(s[1])];
+        if (used && this.a5Rules()) p.a5Face = [Math.sign(s[0]), Math.sign(s[1])];
       }
     }
     else if (cmd.type === 'wait') {
@@ -2056,7 +2056,7 @@ export class Game {
         this.updateFov();
         this.state = 'ready';
         // Act 5 (experimental): never a turn with no way through unhurt
-        if (this.isAct5()) this.a5Settle();
+        if (this.a5Rules()) this.a5Settle();
         // a monster that moved you onto something (thrown, sent away)
         if (!this.prompt) this.checkLandedOn();
         this.checkShop();
@@ -2239,7 +2239,7 @@ export class Game {
     if (!att.alive || !def.alive) return false;
     // Act 5 (experimental): whatever fights you there only strikes with
     // moves it has wound up where you can see them
-    if (!opts.a5 && att.a5 && this.isAct5() && this.factionOf(att) !== 'player') return false;
+    if (!opts.a5 && att.a5 && this.a5Rules() && this.factionOf(att) !== 'player') return false;
     att.justActed = true;
     // a shield-bearer faces whoever it strikes (Act 4 (beta))
     if (att.trait === 'shield') this.faceToward(att, def.x, def.y);
@@ -3003,7 +3003,7 @@ export class Game {
     if (m.trait && this.traitTurn(m)) return;
     // Act 5 (experimental): anything else that turns on you (a merchant, say)
     // fights the Order's way too, with wound-up attacks
-    if (!m.trait && this.isAct5() && this.a5Adopt(m) && this.a5Turn(m)) return;
+    if (!m.trait && this.a5Rules() && this.a5Adopt(m) && this.a5Turn(m)) return;
     if (m.sprite === 'dragon_boss') return this.dragonTurn(m);
     if (m.sprite === 'final_boss') return this.finalBossTurn(m);
     const p = this.player;
@@ -3241,7 +3241,7 @@ export class Game {
     // Act 5 (experimental): a fighter won't step where it would leave you
     // no way through its friends' wound-up attacks unhurt
     // (unless you'd already walked into trouble yourself)
-    if (m.a5 && this.isAct5() && this.danger && this.danger.length && !this.actorAt(x, y) && this.map.passable(x, y) && this.a5Avoidable()) {
+    if (m.a5 && this.a5Rules() && this.danger && this.danger.length && !this.actorAt(x, y) && this.map.passable(x, y) && this.a5Avoidable()) {
       const [ox, oy] = [m.x, m.y];
       m.x = x;
       m.y = y;

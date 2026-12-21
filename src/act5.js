@@ -24,6 +24,7 @@ export const ACT5_MODES = [
   ['bell', 'Bell', 'A bell tolls every third move, and every marked attack lands at once on the toll. Between tolls you read the whole board and set it up: get clear, guard, or drag them into each other\'s marks.'],
   ['count', 'Countdown', 'Like Bell, but each fighter keeps its own time: every attack is wound up for three of your moves, counting down from 3 when it begins, and lands after your third.'],
   ['tech', 'Techniques', 'Each class has a technique of its own on a fourth button (T, or the pad\'s top left), to move the fight around: a Fighter\'s chain ball, a Pugilist\'s throw, a Wizard\'s blink and more. It recharges as you move, faster when you guard well.'],
+  ['classic', 'Classic', 'The original game\'s rules, for comparison: no marks and no guards. The Order\'s fighters strike as soon as they reach you, and the bowmen and spellcasters shoot and cast as the original\'s archers and mages do. The arena still fills up.'],
   ['styles', 'Styles', 'Each class guards its own way: Fighters drive foes back, Thieves slip behind, Pugilists throw, Rangers vault away, Paladins stagger everyone round them, Wizards double what they reflect, Alchemists make it burst.'],
 ];
 
@@ -79,6 +80,14 @@ const STRINGS = {
 
 const DESCRIPTIONS = {
   ProvingIntro: 'Word of the dragonslayer has reached the Silver Order. They have sent you an invitation, sealed in silver: come and be tested.\n\nTheir fighters show you their big moves before they make them. Parry blows, Absorb spells, and make them pay.\n\n(Act 5 is an experiment: new rules, still being tried out.)',
+  // Classic rules: the same places, without this act's rules
+  C6_YARD_CLASSIC: 'Initiates drill in the yard, with bowmen and adepts among them.',
+  C6_HALL_CLASSIC: 'The Order\'s hall, and the fighters who keep it.',
+  C6_LISTS_CLASSIC: 'The jousting field. Lancers charge from afar; sentries never move, and shoot.',
+  C6_BARRACKS_CLASSIC: 'Where the Order lives between bouts, every one of them armed.',
+  C6_VAULTS_CLASSIC: 'Deep under the arena, where Mirror Knights and Hexers keep watch.',
+  C6_MIRROR_CLASSIC: 'The Order\'s best.',
+  C6_ARENA_CLASSIC: 'The Champion has never lost a bout. While she stands, the Order keeps sending fighters through the gates, more and tougher as she tires.',
   C6_YARD_ALL: 'Initiates drill in the yard. Every attack is wound up first and marks its tiles; the number over a fighter\'s head counts your moves until it lands (1: before your next one). Yellow: Parry it. Red: nothing stops it, get off the tile. Purple follows you wherever you go: you can\'t dodge it, so guard.',
   C6_HALL_ALL: 'Yellow marks are blows: Parry them. Blue are spells: Absorb them. Red can\'t be guarded at all: get out of the marked tiles. Purple can\'t be dodged: guard, either way.',
   C6_LISTS_ALL: 'The jousting field. Lancers charge down whole lines: get out of the row. Sentries never move, and their volleys go through everyone in the way.',
@@ -183,6 +192,24 @@ const PATTERNS = {
   hexloop: { name: 'Hex Loop', sides: ['front', 'back'] },
 };
 const FACES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+// Classic rules: the original's monster spells for each of the Order's
+// fighters, after the original's monsters in the same line of work (its
+// archers' Bow, its mages' Fireball, its knights' Charge and Uppercut...).
+const CLASSIC_SPELLS = {
+  A5Adept: ['FIREBALL'],
+  A5Bowman: ['BOW'],
+  A5Duelist: ['DASH'],
+  A5Brute: ['BERSERK'],
+  A5Battlemage: ['FIREBALL', 'MAGIC_ARMOR'],
+  A5Warden: ['CHARGE', 'ARMOR_ALLY'],
+  A5Spellblade: ['BLESS_WEAPON', 'ENFEEBLE_MONSTER'],
+  A5Lancer: ['CHARGE'],
+  A5Sentry: ['BOW'],
+  A5Mirror: ['MAGIC_MIRROR', 'UPPERCUT'],
+  A5Hexer: ['ENFEEBLE_MONSTER', 'ARMOR_ALLY'],
+  A5Juggernaut: ['STONE_SKIN', 'UPPERCUT'],
+  A5Champion: ['CHARGE', 'BLESS_WEAPON'],
+};
 // anyone else who turns on you in this act (a merchant, say)
 const ADOPTED = { moves: ['cut', 'smash', 'cut', 'seek'], mult: 2, seek: 'Wild Lunge' };
 // statuses that stop a wind-up (and the Countdown rules' count)
@@ -340,6 +367,10 @@ export function installAct5(Game) {
   P.a5Facing = function () {
     return this.isAct5() && this.a5Mode === 'facing';
   };
+  // Act 5's own rules in force: every rule set but Classic
+  P.a5Rules = function () {
+    return this.isAct5() && this.a5Mode !== 'classic';
+  };
   // Is (dx, dy), from you, among the three tiles in front of you facing
   // face (or further out along those lines)?
   P.a5Covers = function (face, dx, dy) {
@@ -426,6 +457,29 @@ export function installAct5(Game) {
   const baseSpawn = P.traitSpawn, baseTurn = P.traitTurn, baseText = P.traitText, baseHit = P.traitHit, baseDeath = P.traitDeath;
   P.traitSpawn = function (m) {
     if (m.trait !== 'a5') return baseSpawn.call(this, m);
+    // Classic rules: the original's spells instead of a routine
+    if (this.a5Mode === 'classic') {
+      for (const sid of CLASSIC_SPELLS[m.mobId] || []) {
+        const sp = this.makeSpell(sid);
+        if (sp) {
+          sp.intrinsic = true;
+          m.spells.push(sp);
+        }
+      }
+      // The Order's fighters were made for this act's rules, where they hurt
+      // you only through attacks you see coming. Under the original's they
+      // strike every turn, and at their own stats they'd be twice as tough
+      // as its monsters at the same depth (Act 1's first level: Bandits of 3
+      // life hitting for 1 at speed 5; this act's: Initiates of 7 hitting for
+      // 1 to 3 at speed 7): halved, and two steps slower, to its curve. The
+      // Champion keeps hers.
+      if (m.mobId !== 'A5Champion') {
+        m.maxHp = m.hp = Math.max(1, Math.round(m.maxHp / 2));
+        m.damageMin = Math.max(1, Math.round(m.damageMin / 2));
+        m.damageMax = Math.max(m.damageMin, Math.round(m.damageMax / 2));
+        m.speed = Math.max(2, m.speed - 2);
+      }
+    }
     m.a5 = KINDS[m.mobId] || KINDS.A5Initiate;
     m.a5i = 0;
     m.windup = null;
@@ -433,9 +487,12 @@ export function installAct5(Game) {
   };
   P.traitTurn = function (m) {
     if (m.trait !== 'a5') return baseTurn.call(this, m);
+    // Classic rules: the original's monster turn
+    if (!this.a5Rules()) return false;
     return this.a5Turn(m);
   };
   P.traitText = function (m) {
+    if (this.isAct5() && !this.a5Rules() && (m.trait === 'a5' || m.a5)) return '';
     if (m.trait !== 'a5' && !(m.a5 && this.isAct5())) return baseText.call(this, m);
     const k = m.a5 || KINDS[m.mobId];
     if (!k) return '';
@@ -721,7 +778,7 @@ export function installAct5(Game) {
     return !!(this.a5Disabled(m) || (m.a5OpenTurn != null && this.turns <= m.a5OpenTurn));
   };
   P.a5Stance = function (att, def) {
-    if (!def.stance || !this.isAct5() || this.a5Open(def) || !att || this.factionOf(att) !== 'player') return false;
+    if (!def.stance || !this.a5Rules() || this.a5Open(def) || !att || this.factionOf(att) !== 'player') return false;
     // (Facing: caught from her side or back mid-move, she's open too)
     if (this.a5Flanks(att, def)) return false;
     if (this.visible(def.x, def.y)) {
@@ -1279,7 +1336,7 @@ export function installAct5(Game) {
   };
 
   P.raiseGuard = function (kind, quality = 1, face = null) {
-    if (!this.isAct5()) return false;
+    if (!this.a5Rules()) return false;
     const p = this.player;
     // Facing: it turns you, and covers the three tiles in front of you
     if (this.a5Facing()) {
@@ -1373,7 +1430,7 @@ export function installAct5(Game) {
   // Called from attack(): true when a raised guard turned the blow aside;
   // a number (Bubbles, a guard played partly) for the share that gets through.
   P.guardBlocks = function (att, def, from) {
-    if (!this.isAct5()) return false;
+    if (!this.a5Rules()) return false;
     const adjacent = Math.abs(att.x - def.x) + Math.abs(att.y - def.y) === 1 || (this.a5Facing() && Math.abs(att.x - def.x) === 1 && Math.abs(att.y - def.y) === 1);
     const dg = def.isPlayer ? this.a5G(def, from ? from[0] : att.x, from ? from[1] : att.y) : null;
     if (def.isPlayer && dg === 'blow' && def.guardQ < 1) {
@@ -1678,6 +1735,12 @@ export function installAct5(Game) {
     if (!this.isAct5()) return;
     const p = this.player;
     this.a5Arena();
+    // Classic rules: only the arena's fighters (and her bouts, which bring
+    // more of them: her own turns don't track them under these rules)
+    if (!this.a5Rules()) {
+      if (this.boss && this.boss.alive && this.boss.mobId === 'A5Champion') this.a5Champion(this.boss);
+      return;
+    }
     this.a5Sweep();
     this.a5Bursts();
     if (this.a5Mode === 'tech') this.a5TechTick();
@@ -1879,7 +1942,8 @@ export function installAct5(Game) {
     if (this.levelIndex === 0 && this.a5Mode === 'styles') this.msg(`Styles: ${STYLE_TEXT[this.player.classId] || STYLE_TEXT.FIGHTER}`);
     if (this.levelIndex === 0 && this.a5Mode === 'bubbles') this.msg('Bubbles: when you guard, tap each circle as its ring closes, and trace each slide from its numbered end to the other, at your own pace.');
     if (this.boss && this.boss.mobId === 'A5Champion' && this.boss.alive) this.msg(`The Champion: "${CHAMPION_LINES.arrive}"`);
-    if (this.levelIndex === 0 && this.freshArrival5 !== false) {
+    if (this.levelIndex === 0 && this.a5Mode === 'classic') this.msg('Classic: the original game\'s rules. The Order\'s fighters strike as soon as they reach you; its bowmen and spellcasters shoot and cast.');
+    if (this.levelIndex === 0 && this.freshArrival5 !== false && this.a5Rules()) {
       this.msg('Yellow marks are blows: Parry (Q). Blue are spells: Absorb (E). Red: nothing stops it, get off those tiles. Purple follows you: you can\'t dodge it, so guard (either guard). A guard lasts until your next move.');
       this.freshArrival5 = false;
     }

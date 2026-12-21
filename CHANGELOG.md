@@ -4,6 +4,9 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 21 December 2026
 
+- **Act 5 (experimental): Classic rules.** A new choice under New adventure plays the act by the original game's rules, for comparison: no marks, no guards, no Parry or Absorb. The Order's fighters strike as soon as they reach you, and they use the original's monster spells by trade: Bowmen and Sentries shoot (Bow), Adepts and Battlemages cast Fireball, Lancers and Wardens Charge, Duelists Dash, Brutes go Berserk, Hexers and Spellblades Enfeeble, and so on. The Champion charges and blesses her blade, and the arena still fills up through the gates.
+  - The Order's fighters were made for this act's own rules, where they only hurt you with attacks you can see coming. Under the original's they'd be about twice as tough as its monsters at the same depth, so under Classic they have half their health and damage and are two steps slower. The Champion keeps hers.
+  - Each level's introduction has a Classic version, without the act's own rules.
 - **Act 5 (experimental): the Champion's arena is full of fighters.** It used to be her alone, with two Initiates once she'd lost a third of her health. Now she starts with three at her side, and while she stands the Order keeps sending more through the two gates, one every four of your moves whenever there's room in the ring. The room grows and the fighters get tougher as she tires:
   - First bout: up to 3 with her (Initiates, Bowmen, Duelists).
   - Second bout: up to 5 (Duelists, Adepts, Wardens, Initiates, Bowmen, Lancers).

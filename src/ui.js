@@ -641,9 +641,10 @@ export class UI {
     g.startSel = { ...sel, perks: [...(sel.perks || [])] };
     // set first: the first floor's generation reads the challenge rank
     g.challengeRank = this.meta.highestRank;
-    g.newRun(sel);
-    // Act 5 (experimental): the rules picked for it
+    // Act 5 (experimental): the rules picked for it (before the first level
+    // is made: Classic gives its fighters spells as they're spawned)
     g.a5Mode = sel.chapter === ACT5 ? sel.a5mode || 'tiles' : null;
+    g.newRun(sel);
     g.attachMeta(this.meta);
     g.metaRunStart();
     g.state = 'ready';
@@ -1915,10 +1916,10 @@ export class UI {
     const actions = h('div', { class: 'actions' },
       onStairs ? h('button', { class: 'act descend', onclick: () => this.descend() }, g.isTower ? 'Climb ▲' : 'Descend ▼') : null,
       h('button', { class: 'act', onclick: () => this.doCmd({ type: 'wait' }) }, 'Wait'),
-      g.isAct5() ? h('button', { class: 'act', onclick: () => this.guardTap('blow') }, 'Parry') : null,
-      g.isAct5() ? h('button', { class: 'act', onclick: () => this.guardTap('spell') }, 'Absorb') : null);
+      g.a5Rules() ? h('button', { class: 'act', onclick: () => this.guardTap('blow') }, 'Parry') : null,
+      g.a5Rules() ? h('button', { class: 'act', onclick: () => this.guardTap('spell') }, 'Absorb') : null);
     // Act 5 (experimental): Parry and Absorb on the pad, and a technique
-    for (const b of this.padGuards || []) b.classList.toggle('hidden', !g.isAct5());
+    for (const b of this.padGuards || []) b.classList.toggle('hidden', !g.a5Rules());
     (this.padGuards || []).forEach((b, i) => b.classList.toggle('active', !!(this.mode && this.mode.type === 'guard' && this.mode.kind === (i ? 'spell' : 'blow'))));
     if (this.padTech) {
       const on = g.isAct5() && g.a5Mode === 'tech';
@@ -2832,7 +2833,7 @@ export class UI {
       } else if (k === 't' && this.game.isAct5() && this.game.a5Mode === 'tech') {
         e.preventDefault();
         this.toggleTech();
-      } else if ((k === 'q' || k === 'e') && this.game.isAct5()) {
+      } else if ((k === 'q' || k === 'e') && this.game.a5Rules()) {
         e.preventDefault();
         if (!e.repeat) this.guardTap(k === 'q' ? 'blow' : 'spell');
       } else if (k === 'Enter' || k === '>') this.descend();
@@ -2934,7 +2935,7 @@ export class UI {
   // the way to guard, and the button again cancels.
   guardTap(kind) {
     const g = this.game;
-    if (!g || !g.isAct5()) return;
+    if (!g || !g.a5Rules()) return;
     if (!g.a5Facing()) {
       if (this.mode) this.cancelMode();
       return this.doCmd({ type: 'guard', kind }, false, false, true);
@@ -3144,7 +3145,7 @@ export class UI {
         this.audio && this.audio.playMusic(g.plotRow.Music || 'MainThemeOne');
         // GameUI.showPlotDlg: under a story level's name, a line for your class
         // (<Intro>_<CLASS>), shown as the Tower's floor lines are
-        const classLine = e.intro && g.player && (g.db.descriptions.get(e.intro + '_' + g.player.classId) || g.db.descriptions.get(e.intro + '_ALL'));
+        const classLine = e.intro && g.player && ((g.a5Mode === 'classic' && g.db.descriptions.get(e.intro + '_CLASSIC')) || g.db.descriptions.get(e.intro + '_' + g.player.classId) || g.db.descriptions.get(e.intro + '_ALL'));
         if (e.intro) setTimeout(() => this.showIntro(e.intro, e.title, classLine), 50);
         // a tower floor's line of story, under its floor headline
         const twr = e.towerText && g.db.descriptions.get(e.towerText);
@@ -3373,7 +3374,7 @@ export class UI {
       const beh = { Normal: 'Charges straight at its foes.', Cautious: 'Keeps its distance until it has the upper hand.', Ranged: 'Keeps its distance and attacks from afar.', Boss: 'A boss. Waits in its lair until disturbed.', Trap: 'Stays put and strikes whatever comes near.', Tentacle: 'Rooted in place; lashes out at anything adjacent.', Civilian: 'Harmless; runs away from trouble.' }[a.behaviour];
       if (beh) put(box, h('p', { class: 'small' }, beh));
       // Act 4 (beta)'s monsters' own tricks
-      const trait = (a.trait || (a.a5 && g.isAct5())) && g.traitText(a);
+      const trait = (a.trait || (a.a5 && g.a5Rules())) && g.traitText(a);
       if (trait) put(box, h('p', { class: 'small trait' }, trait));
       for (const s of a.spells) {
         // (said of the monster: the original's own lines speak to the caster
