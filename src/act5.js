@@ -85,7 +85,7 @@ const DESCRIPTIONS = {
   C6_BARRACKS_ALL: 'Where the Order lives between bouts, every one of them armed. Count the marks before you count the enemies.',
   C6_VAULTS_ALL: 'Deep under the arena. Mirror Knights strike with whatever your last guard could not stop. Hexers ward their friends: wait the wards out.',
   C6_MIRROR_ALL: 'The Order\'s best. They guard too: don\'t swing into a raised guard.',
-  C6_ARENA_ALL: 'The Champion has never lost a bout. Her stance turns aside everything you throw at her: find an opening (parry her, make her miss, or wait out her guard). Her flourishes are numbered: 1 lands first.',
+  C6_ARENA_ALL: 'The Champion has never lost a bout. Her stance turns aside everything you throw at her: find an opening (parry her, make her miss, or wait out her guard). Her flourishes are numbered: 1 lands first. While she stands, the Order keeps sending fighters through the gates, more and tougher as she tires.',
   ChampionDefeated: 'The Champion kneels and offers you her blade. The Silver Order has never been beaten in its own arena. Until now.',
 };
 
@@ -215,6 +215,16 @@ const FLOURISHES = [
 ];
 // ranged fighters' purple moves fly; the rest dash to you
 const SEEK_RANGED = new Set(['A5Adept', 'A5Bowman', 'A5Battlemage', 'A5Spellblade', 'A5Sentry', 'A5Hexer']);
+// The arena: the Order keeps sending fighters through the gates while the
+// Champion stands. Each bout: how many may be in the ring with her at once,
+// and whom it sends. One comes in every ARENA_EVERY of your moves while
+// there's room; a new bout sends one through each gate at once.
+const ARENA_WAVES = [
+  { most: 3, pool: ['A5Initiate', 'A5Initiate', 'A5Bowman', 'A5Duelist'] },
+  { most: 5, pool: ['A5Duelist', 'A5Adept', 'A5Warden', 'A5Initiate', 'A5Bowman', 'A5Lancer'] },
+  { most: 6, pool: ['A5Brute', 'A5Spellblade', 'A5Hexer', 'A5Duelist', 'A5Lancer', 'A5Battlemage'] },
+];
+const ARENA_EVERY = 4;
 const CHAMPION_LINES = {
   arrive: 'Show me what the dragons taught you.',
   bout2: 'Initiates! Watch closely.',
@@ -1574,17 +1584,10 @@ export function installAct5(Game) {
     const line = bout === 1 ? CHAMPION_LINES.bout2 : CHAMPION_LINES.bout3;
     this.float(m, line, '#ffd84a');
     this.msg(`${m.name}: "${line}"`);
-    if (bout === 1 && this.map.arena) {
-      for (const [x, y] of this.map.arena.gates) {
-        const at = this.actorAt(x, y) ? [x, y + 1] : [x, y];
-        if (this.actorAt(at[0], at[1])) continue;
-        const i = this.spawnMob('A5Initiate', at[0], at[1], this.lrng || R, 'exact');
-        if (i) {
-          i.neverSeen = false;
-          this.alert(i, this.player, false);
-          if (this.visible(at[0], at[1])) this.events.push({ type: 'sparkle', x: at[0], y: at[1], n: 10 });
-        }
-      }
+    // a new bout: one through each gate at once (if there's room)
+    if (this.map.arena) {
+      for (const gate of this.map.arena.gates) this.a5ArenaSend(gate);
+      this.a5ArenaWait = ARENA_EVERY;
     }
     if (bout === 2) this.addTimer(m, { name: 'Second Wind', ticks: 100000, buffs: { speed: 2 } });
   };
@@ -1600,6 +1603,66 @@ export function installAct5(Game) {
     b.bout = 0;
     b.stance = true;
     this.boss = b;
+    // her first bout's fighters, at her side
+    const W = ARENA_WAVES[0];
+    let n = 0;
+    for (const [dx, dy] of [[-2, 1], [2, 1], [0, 2], [-3, 2], [3, 2]]) {
+      if (n >= W.most) break;
+      const x = bx + dx, y = by + dy;
+      if (!this.map.standable(x, y) || this.actorAt(x, y)) continue;
+      if (this.spawnMob(W.pool[rng.int(0, W.pool.length - 1)], x, y, rng, 'exact')) n++;
+    }
+    this.a5ArenaWait = ARENA_EVERY;
+    this.a5ArenaGate = 0;
+  };
+
+  // The ring's fighters besides the Champion (not yours, nor charmed ones).
+  P.a5ArenaCount = function () {
+    return this.mobs.filter((m) => m.alive && m.kind === 'mob' && m !== this.boss && this.factionOf(m) !== 'player').length;
+  };
+
+  // One fighter through a gate (or just inside it): false if there's no room
+  // in the ring for this bout, or the gate's blocked.
+  P.a5ArenaSend = function (gate) {
+    const b = this.boss, a = this.map.arena;
+    if (!a || !b || !b.alive || b.mobId !== 'A5Champion') return false;
+    const W = ARENA_WAVES[b.bout || 0];
+    if (this.a5ArenaCount() >= W.most) return false;
+    const p = this.player, inward = gate[0] < a.center[0] ? 1 : -1;
+    const spots = [gate, [gate[0] + inward, gate[1]], [gate[0], gate[1] + 1], [gate[0], gate[1] - 1]];
+    for (const [x, y] of spots) {
+      if (!this.map.standable(x, y) || this.actorAt(x, y) || this.a5Marked(x, y)) continue;
+      if (Math.abs(x - p.x) <= 1 && Math.abs(y - p.y) <= 1) continue;
+      const rng = this.lrng || R;
+      const m = this.spawnMob(W.pool[rng.int(0, W.pool.length - 1)], x, y, rng, 'exact');
+      if (!m) return false;
+      m.neverSeen = false;
+      this.alert(m, p, false);
+      if (this.visible(x, y)) this.events.push({ type: 'sparkle', x, y, n: 10 });
+      this.events.push({ type: 'sfx', name: 'fortressgate', vol: this.farVol(x, y) });
+      this.msg(`The Order sends in ${/^[AEIOU]/.test(m.name) ? 'an' : 'a'} ${m.name}.`);
+      return true;
+    }
+    return false;
+  };
+
+  // After each of your moves in the arena: the next fighter, when it's due
+  // and there's room, through the gates in turn.
+  P.a5Arena = function () {
+    const a = this.map.arena, b = this.boss;
+    if (!a || !b || !b.alive || b.mobId !== 'A5Champion') return;
+    this.a5ArenaWait = (this.a5ArenaWait == null ? ARENA_EVERY : this.a5ArenaWait) - 1;
+    if (this.a5ArenaWait > 0) return;
+    const gates = a.gates;
+    for (let k = 0; k < gates.length; k++) {
+      this.a5ArenaGate = ((this.a5ArenaGate || 0) + 1) % gates.length;
+      if (this.a5ArenaSend(gates[this.a5ArenaGate])) {
+        this.a5ArenaWait = ARENA_EVERY;
+        return;
+      }
+    }
+    // (no room: try again after your next move)
+    this.a5ArenaWait = 1;
   };
 
   // Bell: after each of your moves the bell counts down; on the toll every
@@ -1614,6 +1677,7 @@ export function installAct5(Game) {
   P.a5AfterMove = function () {
     if (!this.isAct5()) return;
     const p = this.player;
+    this.a5Arena();
     this.a5Sweep();
     this.a5Bursts();
     if (this.a5Mode === 'tech') this.a5TechTick();

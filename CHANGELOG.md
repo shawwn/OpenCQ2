@@ -4,6 +4,11 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 21 December 2026
 
+- **Act 5 (experimental): the Champion's arena is full of fighters.** It used to be her alone, with two Initiates once she'd lost a third of her health. Now she starts with three at her side, and while she stands the Order keeps sending more through the two gates, one every four of your moves whenever there's room in the ring. The room grows and the fighters get tougher as she tires:
+  - First bout: up to 3 with her (Initiates, Bowmen, Duelists).
+  - Second bout: up to 5 (Duelists, Adepts, Wardens, Initiates, Bowmen, Lancers).
+  - Last bout: up to 6 (Brutes, Spellblades, Hexers, Duelists, Lancers, Battlemages).
+  - Each new bout sends one through each gate at once. A gate creaks open as each comes in.
 - **Act 5 (experimental): putting a monster to sleep, or stunning it, drops its raised guard.** Asleep, paralysed, dazed, scared, blinded or charmed, a monster's shield goes down ("Guard down"), whether it raised it itself or a Warden gave it, so you can strike it without being parried and stunned. A stagger already did this; the rest kept the shield up, and it still parried you.
 - **Act 5 (experimental): sounds for every move.** Parry and Absorb were silent: they asked for two sounds the original's files don't have. Now, all with the original's own sounds:
   - Raising a Parry rattles your gear; raising an Absorb chimes softly.
