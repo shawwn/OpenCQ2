@@ -1122,6 +1122,9 @@ export class UI {
     const run = () => {
       const g = this.game;
       if (!g || !g.player || !g.player.alive || g.won || g.state === 'over' || g.state === 'dead') return;
+      // Act 5 (experimental): never while you're stunned, so leaving then
+      // brings you back to the move before it, for another go (Shawn)
+      if (g.state === 'stunned') return;
       try {
         setJson(this.saveSlot(g), { v: 2, chapter: g.chapter, isTower: !!g.isTower, levelIndex: g.levelIndex, a5Mode: g.a5Mode || null, player: { classId: g.player.classId, level: g.player.level }, full: g.saveState() });
       } catch (e) {
@@ -3290,7 +3293,11 @@ export class UI {
       // a miss: unarmed for you bare-handed or the dog, a metal block for
       // anyone else; half as loud again from others
       if (!e.a || !e.d) return;
-      const v = blowVol(e.a, e.d) * (e.a.isPlayer ? 1 : 0.5);
+      // Act 5: a wound-up move that met nobody (yours or theirs): the
+      // original's miss sounds, which it otherwise never plays here
+      if (e.a === e.d) return A.sfx(e.a.isPlayer ? 'playermiss' : 'enemymiss', e.a.isPlayer ? 1 : g.farVol(e.a.x, e.a.y) * 0.8);
+      // (your parry turning a blow aside: as loud as your own blow)
+      const v = e.parry ? 1 : blowVol(e.a, e.d) * (e.a.isPlayer ? 1 : 0.5);
       if (e.a.kind === 'dog' || unarmedPlayer(e.a)) A.sfx(['combat_unarmed_miss1', 'combat_unarmed_miss2', 'combat_unarmed_miss3'], v);
       else A.sfx(['combat_metal_blocked1', 'combat_metal_blocked2', 'combat_metal_blocked3', 'combat_metal_blocked4', 'combat_metal_blocked5', 'combat_metal_blocked6'], v);
     } else if (e.type === 'death') {

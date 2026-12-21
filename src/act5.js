@@ -910,7 +910,10 @@ export function installAct5(Game) {
     if (t.x !== m.x) m.facing = Math.sign(t.x - m.x);
     if (move === 'guard') {
       m.guardUp = 'blow';
-      if (this.visible(m.x, m.y)) this.float(m, 'Guard', '#d8e4f0');
+      if (this.visible(m.x, m.y)) {
+        this.float(m, 'Guard', '#d8e4f0');
+        this.events.push({ type: 'sfx', name: 'equipment_armour', vol: this.farVol(m.x, m.y) * 0.7 });
+      }
       if (this.a5Facing() && t.isPlayer) this.a5FaceTip('guard');
       return true;
     }
@@ -921,6 +924,7 @@ export function installAct5(Game) {
         f.guardHit = false;
         if (this.visible(f.x, f.y)) {
           this.float(f, 'Warded', '#d8e4f0');
+          this.events.push({ type: 'sfx', name: 'equipment_armour', vol: this.farVol(f.x, f.y) * 0.7 });
           this.events.push({ type: 'ball', from: [m.x, m.y], to: [f.x, f.y], colors: ['#ffffff', '#d8e4f0', '#a0b0c0'] });
         }
       }
@@ -982,15 +986,21 @@ export function installAct5(Game) {
       const spellish = m.mobId !== 'A5Bowman';
       this.events.push({ type: 'ball', from: [m.x, m.y], to: [t.x, t.y], colors: ['#e0b0ff', '#c070ff', '#7020c0'] });
       const dmg = this.a5Roll(m, w.mult);
+      if (!spellish) this.events.push({ type: 'sfx', name: 'combat_bow_fire', vol: this.farVol(m.x, m.y) });
       if (t.isPlayer && g && t.guardQ >= 1) {
         this.float(t, 'Guarded!', COLOR.seek, true);
+        this.a5GuardSfx(g);
+        if (!spellish) this.events.push({ type: 'sfx', name: 'combat_bow_fire', delay: 0.08 });
         this.events.push({ type: 'ball', from: [t.x, t.y], to: [m.x, m.y], colors: ['#ffffff', '#e0b0ff', '#c070ff'] });
         this.a5Reflect(t, m, dmg, spellish);
         this.a5Guarded(t, m);
         return;
       }
       const left = t.isPlayer && g ? Math.round(dmg * (1 - (t.guardQ || 0))) : dmg;
-      if (left > 0) this.damage(m, t, left);
+      if (left > 0) {
+        this.a5HitSfx(t, m.x, m.y);
+        this.damage(m, t, left);
+      }
       return;
     }
     // dash to a tile next to it, if not there already
@@ -1027,6 +1037,7 @@ export function installAct5(Game) {
     if (t.isPlayer && g === 'spell' && t.guardQ >= 1) {
       // an absorb holds it too, without the riposte
       this.float(t, 'Guarded!', COLOR.seek, true);
+      this.a5GuardSfx('spell');
       this.stagger(m);
       this.a5Guarded(t, m);
       return;
@@ -1092,6 +1103,7 @@ export function installAct5(Game) {
         if (a && a !== m && a.alive) this.damage(m, a, this.a5Roll(m, w.mult));
       }
       this.events.push({ type: 'sfx', name: ['combat_metal_crit1', 'combat_metal_crit2'], vol: this.farVol(m.x, m.y) });
+      if (w.move === 'volley') this.events.push({ type: 'sfx', name: 'combat_bow_fire', vol: this.farVol(m.x, m.y) });
       if (!w.tiles.some(([x, y]) => this.actorAt(x, y) && this.actorAt(x, y) !== m)) this.a5Whiff(m);
       return;
     }
@@ -1103,12 +1115,16 @@ export function installAct5(Game) {
       const ag = a.isPlayer ? this.a5G(a, m.x, m.y) : null;
       if (a.isPlayer && ag === 'spell' && a.guardQ < 1) {
         const left = this.a5Roll(m, half * (1 - a.guardQ));
-        if (left > 0) this.damage(m, a, left);
+        if (left > 0) {
+          this.a5HitSfx(a, m.x, m.y);
+          this.damage(m, a, left);
+        }
         if (m.alive) this.attack(m, a, { autoHit: true, mult: half, a5: 'hexcut' });
         return;
       }
       if (a.isPlayer && ag === 'spell') {
         this.float(a, 'Absorbed!', COLOR.spell, true);
+        this.a5GuardSfx('spell');
         this.events.push({ type: 'ball', from: [a.x, a.y], to: [m.x, m.y], colors: ['#ffffff', '#9fd0ff', '#4f9dff'] });
         this.a5Reflect(a, m, this.a5Roll(m, half), true);
         this.a5Guarded(a, m);
@@ -1118,6 +1134,7 @@ export function installAct5(Game) {
       this.attack(m, a, { autoHit: true, mult: half, a5: 'hexcut' });
       if (a.alive && m.alive) {
         this.events.push({ type: 'ball', from: [m.x, m.y], to: [a.x, a.y], colors: ['#9fd0ff', '#4f9dff', '#2050ff'] });
+        this.a5HitSfx(a, m.x, m.y);
         this.damage(m, a, this.a5Roll(m, half));
       }
       return;
@@ -1136,14 +1153,21 @@ export function installAct5(Game) {
         if (a.isPlayer && ag === 'spell' && a.guardQ < 1) {
           this.float(a, a.guardQ > 0 ? 'Partly guarded' : 'Missed the guard', '#d8c890', true);
           dmg = Math.max(a.guardQ > 0 ? 0 : 1, Math.round(dmg * (1 - a.guardQ)));
-          if (dmg > 0) this.damage(m, a, dmg);
+          if (dmg > 0) {
+            this.a5HitSfx(a, a.x, a.y);
+            this.damage(m, a, dmg);
+          }
         } else if (a.isPlayer && ag === 'spell') {
           this.float(a, 'Absorbed!', COLOR.spell, true);
+          this.a5GuardSfx('spell');
           this.events.push({ type: 'ball', from: [a.x, a.y], to: [m.x, m.y], colors: ['#ffffff', '#9fd0ff', '#4f9dff'] });
           this.a5Reflect(a, m, dmg, true);
           this.a5Guarded(a, m);
           if (m.stance && m.alive) this.stagger(m);
-        } else this.damage(m, a, dmg);
+        } else {
+          this.a5HitSfx(a, a.x, a.y);
+          this.damage(m, a, dmg);
+        }
         if (!m.alive) return;
       }
       if (!any) this.a5Whiff(m);
@@ -1180,6 +1204,8 @@ export function installAct5(Game) {
     const hit = w.tiles.map(([x, y]) => this.actorAt(x, y)).find((a) => a && a !== m && a.alive);
     const end = hit ? [hit.x, hit.y] : w.tiles[w.tiles.length - 1];
     this.events.push({ type: 'ball', from: [m.x, m.y], to: end, colors: spell ? ['#9fd0ff', '#4f9dff', '#2050ff'] : ['#e8e0d0', '#b0a080', '#806040'] });
+    // (an arrow's loosing; a bolt's casting was heard as it wound up)
+    if (!spell) this.events.push({ type: 'sfx', name: 'combat_bow_fire', vol: this.farVol(m.x, m.y) });
     if (!hit) return this.a5Whiff(m);
     let dmg = this.a5Roll(m, w.mult);
     const [hsx, hsy] = w.src || [m.x, m.y];
@@ -1188,7 +1214,10 @@ export function installAct5(Game) {
       // Bubbles: played partly, the guard only takes some of it
       this.float(hit, hit.guardQ > 0 ? 'Partly guarded' : 'Missed the guard', '#d8c890', true);
       dmg = Math.max(hit.guardQ > 0 ? 0 : 1, Math.round(dmg * (1 - hit.guardQ)));
-      if (dmg > 0) this.damage(m, hit, dmg);
+      if (dmg > 0) {
+        this.a5HitSfx(hit, m.x, m.y);
+        this.damage(m, hit, dmg);
+      }
       return;
     }
     if (hit.isPlayer && hg === (spell ? 'spell' : 'blow')) {
@@ -1196,6 +1225,8 @@ export function installAct5(Game) {
       {
         // back the way it came, into the first one in its way
         this.float(hit, spell ? 'Absorbed!' : 'Deflected!', spell ? COLOR.spell : '#e8e0d0', true);
+        this.a5GuardSfx(spell ? 'spell' : 'blow');
+        if (!spell) this.events.push({ type: 'sfx', name: 'combat_bow_fire', delay: 0.08 });
         const back = [];
         const n = Math.max(Math.abs(m.x - hit.x), Math.abs(m.y - hit.y));
         for (let k = 1; k <= n; k++) back.push([hit.x + Math.round(((m.x - hit.x) * k) / n), hit.y + Math.round(((m.y - hit.y) * k) / n)]);
@@ -1206,10 +1237,29 @@ export function installAct5(Game) {
       this.a5Guarded(hit, m);
       return;
     }
+    this.a5HitSfx(hit, m.x, m.y);
     this.damage(m, hit, dmg);
   };
 
   // ---------- your guard ----------
+  // ---------- sounds (all the original's, from your SWF) ----------
+  // A bolt, arrow or hex striking someone, as it arrives (a thrown ball
+  // takes up to a quarter of a second): playerhit on you, enemyhit on them.
+  P.a5HitSfx = function (who, fx, fy) {
+    const d = Math.max(Math.abs(who.x - fx), Math.abs(who.y - fy));
+    this.events.push({ type: 'sfx', name: who.isPlayer ? 'playerhit' : 'enemyhit', vol: who.isPlayer ? 1 : this.farVol(who.x, who.y), delay: Math.min(0.25, d * 0.1) });
+  };
+  // Your guard doing its job: a Parry's clang, an Absorb's chime (full
+  // volume: it's yours).
+  P.a5GuardSfx = function (kind) {
+    if (kind === 'spell') this.events.push({ type: 'sfx', name: 'spellequipped' });
+    else this.events.push({ type: 'sfx', name: ['combat_metal_blocked1', 'combat_metal_blocked2', 'combat_metal_blocked4', 'combat_metal_blocked5'] });
+  };
+  // Someone driven into a wall or another fighter.
+  P.a5ThudSfx = function (a) {
+    this.events.push({ type: 'sfx', name: ['combat_unarmed_hit1', 'combat_unarmed_hit2', 'combat_unarmed_hit3'], vol: this.farVol(a.x, a.y) });
+  };
+
   P.raiseGuard = function (kind, quality = 1, face = null) {
     if (!this.isAct5()) return false;
     const p = this.player;
@@ -1227,14 +1277,22 @@ export function installAct5(Game) {
     p.lastTile = [p.x, p.y];
     // (Facing: with the way it's turned, ↑ → ↓ ←)
     const arrow = this.a5Facing() ? ' ' + ({ '0,-1': '↑', '1,0': '→', '0,1': '↓', '-1,0': '←' }[p.guardFace.join(',')] || '') : '';
-    this.float(p, (kind === 'blow' ? 'Parry' : 'Absorb') + arrow, kind === 'blow' ? '#d8e4f0' : '#9fd0ff', true);
+    const useful = this.a5GuardUseful(kind);
+    // (one word over you at a time: a wasted guard says only Off balance!,
+    // since everything at that spot at once runs together)
+    if (useful) this.float(p, (kind === 'blow' ? 'Parry' : 'Absorb') + arrow, kind === 'blow' ? '#d8e4f0' : '#9fd0ff', true);
     if (this.a5Facing()) this.msg(`${kind === 'blow' ? 'Parry' : 'Absorb'} ${{ '0,-1': 'up', '1,0': 'right', '0,1': 'down', '-1,0': 'left' }[p.guardFace.join(',')] || ''}.`);
-    this.events.push({ type: 'sfx', name: kind === 'blow' ? 'swing' : 'spellcharge' });
+    // (it used to ask for 'swing' and 'spellcharge', sounds the SWF hasn't
+    // got, so guarding was silent)
+    this.events.push({ type: 'sfx', name: kind === 'blow' ? 'equipment_armour' : 'potionequipped', vol: kind === 'blow' ? 0.7 : 1 });
     // a guard that meets nothing before your next move leaves you off
     // balance: you lose your next turn
-    if (!this.a5GuardUseful(kind)) {
+    if (!useful) {
       p.a5Stagger = true;
+      // (and the lost turn it costs shows no Stunned over it, nor its beep)
+      p.a5StunQuiet = true;
       this.float(p, 'Off balance!', '#ffb040', true);
+      this.events.push({ type: 'sfx', name: 'playermiss', delay: 0.15 });
       this.a5WhiffTips = (this.a5WhiffTips || 0) + 1;
       if (this.a5WhiffTips <= 2) this.msg(`Nothing ${this.a5Facing() ? 'in front of you ' : ''}was about to hit you there, so your ${kind === 'blow' ? 'Parry' : 'Absorb'} left you off balance: you lose your next turn. Guard only against an attack that lands before your next move.`);
     }
@@ -1272,7 +1330,10 @@ export function installAct5(Game) {
       }
       if (this.visible(victim.x, victim.y)) this.events.push({ type: 'sparkle', x: victim.x, y: victim.y, n: 14 });
     }
-    for (const o of hitList) if (o.alive) this.damage(p, o, dmg, { reflect: true });
+    for (const o of hitList) if (o.alive) {
+      this.a5HitSfx(o, p.x, p.y);
+      this.damage(p, o, dmg, { reflect: true });
+    }
   };
 
   // The wound-up attacks that would meet your guard of this kind before
@@ -1303,7 +1364,7 @@ export function installAct5(Game) {
     }
     if (def.isPlayer && dg === 'blow') {
       this.float(def, 'Parried!', '#d8e4f0', true);
-      this.events.push({ type: 'block', a: att, d: def });
+      this.events.push({ type: 'block', a: att, d: def, parry: true });
       // (a pattern's blow from another side: it reels where it stands)
       const indirect = from && (from[0] !== att.x || from[1] !== att.y);
       if (att.a5PatternMid) {
@@ -1356,10 +1417,13 @@ export function installAct5(Game) {
     if (behind && behind !== att) {
       this.stagger(behind);
       if (this.visible(bx, by2)) this.float(behind, 'Clash!', '#ffd060');
+      this.a5ThudSfx(behind);
       return;
     }
     if (!this.map.standable(bx, by2) || (this.map.get(bx, by2) || '').startsWith('door')) {
-      if (this.visible(att.x, att.y)) this.float(att, 'Slammed!', '#ffd060');
+      // (you: 'Stunned' is what shows over you; one word there at a time)
+      if (this.visible(att.x, att.y) && !att.isPlayer) this.float(att, 'Slammed!', '#ffd060');
+      this.a5ThudSfx(att);
       return;
     }
     // (you aren't shoved onto a marked tile: you just reel where you stand)
@@ -1411,10 +1475,15 @@ export function installAct5(Game) {
         if (there) {
           this.stagger(there);
           this.float(there, 'Crash!', '#ffd060');
+          this.a5ThudSfx(there);
         } else if (free(bx, by)) {
           slide(att, bx, by);
           this.float(att, 'Thrown!', '#ffd060');
-        } else this.float(att, 'Slammed!', '#ffd060');
+          this.a5ThudSfx(att);
+        } else {
+          this.float(att, 'Slammed!', '#ffd060');
+          this.a5ThudSfx(att);
+        }
         break;
       }
       case 'RANGER': {

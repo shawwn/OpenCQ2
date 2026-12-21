@@ -2003,6 +2003,7 @@ export class Game {
     if (this.state !== 'stunned') return false;
     const p = this.player;
     p.a5Stagger = false;
+    p.a5StunQuiet = false;
     p.lastTile = [p.x, p.y];
     this.endPlayerTurn();
     this.a5AfterMove();
@@ -2038,7 +2039,10 @@ export class Game {
         // (a lost turn: the world stops on it so you can see it, and you
         // can't act; the screen passes it a moment later: a5PassStun)
         if (p.a5Stagger) {
-          this.float(p, 'Stunned', '#ffb040', true);
+          if (!p.a5StunQuiet) {
+            this.float(p, 'Stunned', '#ffb040', true);
+            this.events.push({ type: 'sfx', name: 'beeps_fail', vol: 0.8 });
+          }
           this.updateFov();
           this.state = 'stunned';
           return;

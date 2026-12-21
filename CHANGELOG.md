@@ -2,6 +2,18 @@
 
 What changed in OpenCQ2, newest first. The game shows this under **What's new** on the title screen. Differences from the original that remain, and the original's bugs we fixed on purpose, are listed in docs/todo.md; docs/worklog.md has the fuller story of each day's work.
 
+## 21 December 2026
+
+- **Act 5 (experimental): sounds for every move.** Parry and Absorb were silent: they asked for two sounds the original's files don't have. Now, all with the original's own sounds:
+  - Raising a Parry rattles your gear; raising an Absorb chimes softly.
+  - A blow you parry clangs at full volume (it was at a third); a spell you absorb rings.
+  - A deflected arrow clangs, twangs back, and you hear it strike the archer; an absorbed bolt strikes its caster the same way.
+  - Arrows are heard as they're loosed, and bolts, arrows and hexes as they strike you or anyone else.
+  - A wound-up move that meets nobody, and a guard of yours that meets nothing, have the original's miss sounds.
+  - A monster raising its guard or warding a friend, and anyone driven into a wall or another fighter, are heard too, and being stunned beeps.
+- **Act 5 (experimental): no saving while you're stunned (Shawn).** Leave the game during a stun and you come back to the move before the swing that caused it, for another go. Once the stun has passed it saves as usual.
+- **Act 5 (experimental): one word over you at a time.** A guard that caught nothing showed "Parry ↑", "Off balance!" and "Stunned" on top of one another, which read like "o stunnede!": now it shows just "Off balance!". Swinging into a raised guard with a wall behind you no longer shows "Slammed!" over your "Stunned".
+
 ## 18 December 2026
 
 - **Act 5 (experimental): a stun is a turn you can see yourself lose.** Swinging into a raised guard throws you back a step, and its owner marks a counter on your tile at once (yellow, with its arrow and a 1). Then the game stops on your lost turn for a moment: "Stunned" over you, your buttons dimmed, and taps do nothing. Then the counter lands ("Counter!"), and only then do you get to move. It's exactly one of your turns, however fast or slow either of you is. Before, the lost turn passed inside the same tap as your swing, so you never saw it, and the next attack aimed at you could still be dodged.
