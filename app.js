@@ -23,7 +23,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 21 December 2026
 
-- **Act 5 (experimental): putting a monster to sleep, or stunning it, drops its raised guard (Shawn).** Asleep, paralysed, dazed, scared, blinded or charmed, a monster's shield goes down ("Guard down"), whether it raised it itself or a Warden gave it, so you can strike it without being parried and stunned. A stagger already did this; the rest kept the shield up, and it still parried you.
+- **Act 5 (experimental): putting a monster to sleep, or stunning it, drops its raised guard.** Asleep, paralysed, dazed, scared, blinded or charmed, a monster's shield goes down ("Guard down"), whether it raised it itself or a Warden gave it, so you can strike it without being parried and stunned. A stagger already did this; the rest kept the shield up, and it still parried you.
 - **Act 5 (experimental): sounds for every move.** Parry and Absorb were silent: they asked for two sounds the original's files don't have. Now, all with the original's own sounds:
   - Raising a Parry rattles your gear; raising an Absorb chimes softly.
   - A blow you parry clangs at full volume (it was at a third); a spell you absorb rings.
@@ -31,7 +31,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
   - Arrows are heard as they're loosed, and bolts, arrows and hexes as they strike you or anyone else.
   - A wound-up move that meets nobody (a swing you dodged, an arrow or bolt you stepped out of) plays the original's miss sound, at full volume when it's near you: a dodge is yours, as a parry is. A guard of yours that meets nothing has its own miss sound.
   - A monster raising its guard or warding a friend, and anyone driven into a wall or another fighter, are heard too, and being stunned beeps.
-- **Act 5 (experimental): no saving while you're stunned (Shawn).** If a stun gets you killed, the save that's kept is the one from just before the swing that stunned you: reload the page and Continue to have another go at it. (Dying never deletes your save; only Give up or Restart on the death screen does.) Leaving the game mid-stun brings you back there too. Once the stun has passed and you have your turn back, it saves as usual.
+- **Act 5 (experimental): no saving while you're stunned.** If a stun gets you killed, the save that's kept is the one from just before the swing that stunned you: reload the page and Continue to have another go at it. (Dying never deletes your save; only Give up or Restart on the death screen does.) Leaving the game mid-stun brings you back there too. Once the stun has passed and you have your turn back, it saves as usual.
 - **Act 5 (experimental): one word over you at a time.** A guard that caught nothing showed "Parry \u2191", "Off balance!" and "Stunned" on top of one another, which read like "o stunnede!": now it shows just "Off balance!". Swinging into a raised guard with a wall behind you no longer shows "Slammed!" over your "Stunned".
 
 ## 18 December 2026
