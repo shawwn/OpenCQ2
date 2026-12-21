@@ -3295,7 +3295,8 @@ export class UI {
       if (!e.a || !e.d) return;
       // Act 5: a wound-up move that met nobody (yours or theirs): the
       // original's miss sounds, which it otherwise never plays here
-      if (e.a === e.d) return A.sfx(e.a.isPlayer ? 'playermiss' : 'enemymiss', e.a.isPlayer ? 1 : g.farVol(e.a.x, e.a.y) * 0.8);
+      // (full volume near you: a dodge is yours, as a parry is)
+      if (e.a === e.d) return A.sfx(e.a.isPlayer ? 'playermiss' : 'enemymiss', e.a.isPlayer ? 1 : Math.min(1, g.farVol(e.a.x, e.a.y) / 0.7));
       // (your parry turning a blow aside: as loud as your own blow)
       const v = e.parry ? 1 : blowVol(e.a, e.d) * (e.a.isPlayer ? 1 : 0.5);
       if (e.a.kind === 'dog' || unarmedPlayer(e.a)) A.sfx(['combat_unarmed_miss1', 'combat_unarmed_miss2', 'combat_unarmed_miss3'], v);

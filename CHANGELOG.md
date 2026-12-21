@@ -9,7 +9,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
   - A blow you parry clangs at full volume (it was at a third); a spell you absorb rings.
   - A deflected arrow clangs, twangs back, and you hear it strike the archer; an absorbed bolt strikes its caster the same way.
   - Arrows are heard as they're loosed, and bolts, arrows and hexes as they strike you or anyone else.
-  - A wound-up move that meets nobody, and a guard of yours that meets nothing, have the original's miss sounds.
+  - A wound-up move that meets nobody (a swing you dodged, an arrow or bolt you stepped out of) plays the original's miss sound, at full volume when it's near you: a dodge is yours, as a parry is. A guard of yours that meets nothing has its own miss sound.
   - A monster raising its guard or warding a friend, and anyone driven into a wall or another fighter, are heard too, and being stunned beeps.
 - **Act 5 (experimental): no saving while you're stunned (Shawn).** If a stun gets you killed, the save that's kept is the one from just before the swing that stunned you: reload the page and Continue to have another go at it. (Dying never deletes your save; only Give up or Restart on the death screen does.) Leaving the game mid-stun brings you back there too. Once the stun has passed and you have your turn back, it saves as usual.
 - **Act 5 (experimental): one word over you at a time.** A guard that caught nothing showed "Parry ↑", "Off balance!" and "Stunned" on top of one another, which read like "o stunnede!": now it shows just "Off balance!". Swinging into a raised guard with a wall behind you no longer shows "Slammed!" over your "Stunned".
