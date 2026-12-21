@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 21 December 2026
 
+- **Act 5 (experimental): putting a monster to sleep, or stunning it, drops its raised guard (Shawn).** Asleep, paralysed, dazed, scared, blinded or charmed, a monster's shield goes down ("Guard down"), whether it raised it itself or a Warden gave it, so you can strike it without being parried and stunned. A stagger already did this; the rest kept the shield up, and it still parried you.
 - **Act 5 (experimental): sounds for every move.** Parry and Absorb were silent: they asked for two sounds the original's files don't have. Now, all with the original's own sounds:
   - Raising a Parry rattles your gear; raising an Absorb chimes softly.
   - A blow you parry clangs at full volume (it was at a third); a spell you absorb rings.

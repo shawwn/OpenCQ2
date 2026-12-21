@@ -785,6 +785,14 @@ export function installAct5(Game) {
   // (knocked back, teleported); and clears the marks of the dead.
   P.a5Sweep = function () {
     for (const m of this.mobs) {
+      // a raised guard (its own or a ward) drops the same way: no one asleep,
+      // stunned, scared or the like holds one up (Shawn). (A stagger
+      // already dropped it.)
+      if (m.guardUp && m.alive && this.a5Disabled(m)) {
+        m.guardUp = null;
+        m.guardHit = false;
+        if (this.visible(m.x, m.y)) this.float(m, 'Guard down', '#c0c0c0');
+      }
       const w = m.windup;
       if (!w) continue;
       const moved = w.ox != null && (m.x !== w.ox || m.y !== w.oy);
@@ -1375,7 +1383,7 @@ export function installAct5(Game) {
       return true;
     }
     // (Facing: its guard covers only the tiles in front of it)
-    if (def.kind === 'mob' && def.guardUp === 'blow' && adjacent && (!this.a5Facing() || this.a5Covers(def.a5Face, att.x - def.x, att.y - def.y))) {
+    if (def.kind === 'mob' && def.guardUp === 'blow' && adjacent && !this.a5Disabled(def) && (!this.a5Facing() || this.a5Covers(def.a5Face, att.x - def.x, att.y - def.y))) {
       def.guardHit = true;
       this.float(def, 'Parried!', '#d8e4f0', true);
       if (att.isPlayer) {
