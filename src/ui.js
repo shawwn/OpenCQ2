@@ -83,6 +83,12 @@ const h = (tag, attrs = {}, ...kids) => {
   return el;
 };
 
+// How fast a message is read, for how long it stays up: 13 characters a
+// second, the slow end of subtitle guides (Netflix allows 17 to 20 for
+// adults' English, 13 for children's in some languages; the BBC's 160 to 180
+// words a minute come to 15 to 17), since you read these mid-fight.
+export const READ_CPS = 13;
+
 // Minimum time between two player actions, so taps cannot pile up turns.
 const MIN_ACTION_MS = 300;
 // Act 5 (experimental): how long a lost turn (stunned) stays on screen,
@@ -1951,21 +1957,22 @@ export class UI {
 
   // As the original's CqTextNotification: newest on top, each held for 1.5 s,
   // then faded out over 0.5 s and removed. The full log stays in the menu.
+  // (Ours: a longer one is held for as long as it takes to read, at READ_CPS.)
   addNote(text) {
     if (!text) return;
     this.notes = this.notes || [];
-    this.notes.unshift({ text, t0: performance.now() });
+    this.notes.unshift({ text, t0: performance.now(), hold: Math.max(1.5, String(text).length / READ_CPS) });
     if (!this.noteTimer) this.noteTimer = setInterval(() => this.drawNotes(), 50);
     this.drawNotes();
   }
   drawNotes() {
     const now = performance.now();
-    this.notes = (this.notes || []).filter((n) => now - n.t0 < 2000);
+    this.notes = (this.notes || []).filter((n) => now - n.t0 < ((n.hold || 1.5) + 0.5) * 1000);
     this.logEl.innerHTML = '';
     this.fitLog();
     for (const n of this.notes) {
-      const age = (now - n.t0) / 1000;
-      const alpha = age <= 1.5 ? 1 : Math.max(0, 1 - (age - 1.5) / 0.5);
+      const age = (now - n.t0) / 1000, hold = n.hold || 1.5;
+      const alpha = age <= hold ? 1 : Math.max(0, 1 - (age - hold) / 0.5);
       this.logEl.append(h('div', { style: `opacity:${alpha.toFixed(3)}` }, n.text));
     }
     // whole lines only: the oldest that don't fit go, rather than half a line
@@ -3375,7 +3382,11 @@ export class UI {
       if (beh) put(box, h('p', { class: 'small' }, beh));
       // Act 4 (beta)'s monsters' own tricks
       const trait = (a.trait || (a.a5 && g.a5Rules())) && g.traitText(a);
-      if (trait) put(box, h('p', { class: 'small trait' }, trait));
+      // (one line to a row, its name in bold, as a spell's is)
+      if (trait) for (const line of String(trait).split('\n')) {
+        const m = /^([^:]{1,40}): (.*)$/.exec(line);
+        put(box, h('p', { class: 'small trait' }, m ? [h('b', {}, m[1] + ': '), m[2]] : line));
+      }
       for (const s of a.spells) {
         // (said of the monster: the original's own lines speak to the caster
         // as you; your Shadow, being you, keeps them)

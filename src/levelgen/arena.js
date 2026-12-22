@@ -15,12 +15,12 @@ function hall(g) {
   g.fillRect('wall', 0, 0, g.w - 1, g.h - 1);
   g.fillRect('floor', 2, 2, g.w - 3, g.h - 3);
   g.fillRect('dirt2', 4, 4, g.w - 5, g.h - 5);
-  // a pillar in each quarter of the ring
-  const pillars = [[cx - 5, cy - 3], [cx + 5, cy - 3], [cx - 5, cy + 3], [cx + 5, cy + 3]];
+  // a pillar in each quarter of the ring (a small one: the fight is close)
+  const pillars = [[cx - 3, cy - 2], [cx + 3, cy - 2], [cx - 3, cy + 2], [cx + 3, cy + 2]];
   for (const [x, y] of pillars) g.set(x, y, 'wall');
-  // the gates the initiates come through, halfway down each side
+  // the gates the Order's fighters come through, halfway down each side
   const gates = [[2, cy], [g.w - 3, cy]];
-  g.arena = { boss: [cx, 4], pillars, gates, center: [cx, cy] };
+  g.arena = { boss: [cx, 3], pillars, gates, center: [cx, cy] };
 }
 
 export const ARENA_SCRIPTS = {

@@ -106,7 +106,7 @@ const PLOT = [
   [4, 'C6_BARRACKS', 2, 'TownFort', 'Town2', 'Town2', 48, 32, 1, 2, 2, 80, 'MainThemeSix', 26, 0, '', 9, 5, 4, 4, 1, 70],
   [5, 'C6_MIRROR', 5, 'Palace1', 'Palace', 'Palace', 48, 32, 1, 0, 0, 80, 'MainThemeSix', 28, 0, '', 9, 6, 4, 4, 1, 80],
   [6, 'C6_VAULTS', 0, 'Dungeon', 'Keep', 'Keep', 48, 32, 0, 0, 0, 75, 'MainThemeThree', 28, 0, '', 9, 6, 5, 5, 1, 80],
-  [7, 'C6_ARENA', 5, 'ProvingArena', 'Palace', 'Palace', 25, 21, 0, 0, 0, 100, 'MainThemeFour', 0, 0, '', 0, 0, 6, 6, 0, 0],
+  [7, 'C6_ARENA', 5, 'ProvingArena', 'Palace', 'Palace', 15, 13, 0, 0, 0, 100, 'MainThemeFour', 0, 0, '', 0, 0, 6, 6, 0, 0],
 ];
 const PLOT_FIELDS = ['Level', 'Intro', 'MapCol', 'Generator', 'Tileset', 'Propset', 'Width', 'Height', 'Outdoors', 'EntranceSprite', 'ExitSprite', 'Vision', 'Music', 'EnemyCount', 'SpecialPack1Count', 'SpecialPack1ID', 'LootCount', 'ChestCount', 'ChestType', 'LootLevel', 'SpellCount', 'ShopPercentage'];
 
@@ -210,6 +210,20 @@ const CLASSIC_SPELLS = {
   A5Juggernaut: ['STONE_SKIN', 'UPPERCUT'],
   A5Champion: ['CHARGE', 'BLESS_WEAPON'],
 };
+// Classic rules: the Order's fighters scaled, level by level, to the
+// original's Act 1. Measured over four seeds of each level, its monsters'
+// mean life over this act's: 0.44, 0.39, 0.49, 0.54, 0.72, 0.73, 1.63; their
+// mean damage: 0.54, 0.70, 0.82, 0.98, 1.23, 1.41, 1.63; their speed 5 on the
+// first three levels and 7 after, against this act's 7 throughout.
+const CLASSIC_CURVE = [
+  { hp: 0.45, dmg: 0.55, spd: -2 },
+  { hp: 0.4, dmg: 0.7, spd: -2 },
+  { hp: 0.5, dmg: 0.8, spd: -2 },
+  { hp: 0.55, dmg: 1 },
+  { hp: 0.7, dmg: 1.2 },
+  { hp: 0.75, dmg: 1.4 },
+  { hp: 1.6, dmg: 1.6 },
+];
 // anyone else who turns on you in this act (a merchant, say)
 const ADOPTED = { moves: ['cut', 'smash', 'cut', 'seek'], mult: 2, seek: 'Wild Lunge' };
 // statuses that stop a wind-up (and the Countdown rules' count)
@@ -247,11 +261,11 @@ const SEEK_RANGED = new Set(['A5Adept', 'A5Bowman', 'A5Battlemage', 'A5Spellblad
 // and whom it sends. One comes in every ARENA_EVERY of your moves while
 // there's room; a new bout sends one through each gate at once.
 const ARENA_WAVES = [
-  { most: 3, pool: ['A5Initiate', 'A5Initiate', 'A5Bowman', 'A5Duelist'] },
-  { most: 5, pool: ['A5Duelist', 'A5Adept', 'A5Warden', 'A5Initiate', 'A5Bowman', 'A5Lancer'] },
-  { most: 6, pool: ['A5Brute', 'A5Spellblade', 'A5Hexer', 'A5Duelist', 'A5Lancer', 'A5Battlemage'] },
+  { most: 5, pool: ['A5Initiate', 'A5Initiate', 'A5Bowman', 'A5Duelist'] },
+  { most: 7, pool: ['A5Duelist', 'A5Adept', 'A5Warden', 'A5Initiate', 'A5Bowman', 'A5Lancer'] },
+  { most: 9, pool: ['A5Brute', 'A5Spellblade', 'A5Hexer', 'A5Duelist', 'A5Lancer', 'A5Battlemage'] },
 ];
-const ARENA_EVERY = 4;
+const ARENA_EVERY = 2;
 const CHAMPION_LINES = {
   arrive: 'Show me what the dragons taught you.',
   bout2: 'Initiates! Watch closely.',
@@ -467,18 +481,20 @@ export function installAct5(Game) {
         }
       }
       // The Order's fighters were made for this act's rules, where they hurt
-      // you only through attacks you see coming. Under the original's they
-      // strike every turn, and at their own stats they'd be twice as tough
-      // as its monsters at the same depth (Act 1's first level: Bandits of 3
-      // life hitting for 1 at speed 5; this act's: Initiates of 7 hitting for
-      // 1 to 3 at speed 7): halved, and two steps slower, to its curve. The
-      // Champion keeps hers.
-      if (m.mobId !== 'A5Champion') {
-        m.maxHp = m.hp = Math.max(1, Math.round(m.maxHp / 2));
-        m.damageMin = Math.max(1, Math.round(m.damageMin / 2));
-        m.damageMax = Math.max(m.damageMin, Math.round(m.damageMax / 2));
-        m.speed = Math.max(2, m.speed - 2);
-      }
+      // you only through attacks you see coming, and their stats don't grow
+      // level by level as the original's monsters' do. Under the original's
+      // rules they're scaled, level by level, to its own Act 1 (CLASSIC_CURVE:
+      // its monsters' mean life and damage over this act's, measured on each
+      // of the seven levels). The Champion is taken toward its Act 1 boss
+      // (39 life, hitting for 3 to 8, at speed 11): twice her life and her
+      // damage, and speed 11.
+      const L = Math.max(0, Math.min(CLASSIC_CURVE.length - 1, this.levelIndex || 0));
+      const c = m.mobId === 'A5Champion' ? { hp: 2, dmg: 2 } : CLASSIC_CURVE[L];
+      m.maxHp = m.hp = Math.max(1, Math.round(m.maxHp * c.hp));
+      m.damageMin = Math.max(1, Math.round(m.damageMin * c.dmg));
+      m.damageMax = Math.max(m.damageMin, Math.round(m.damageMax * c.dmg));
+      if (m.mobId === 'A5Champion') m.speed = Math.max(m.speed, 11);
+      else m.speed = Math.max(2, m.speed + (c.spd || 0));
     }
     m.a5 = KINDS[m.mobId] || KINDS.A5Initiate;
     m.a5i = 0;
@@ -496,26 +512,45 @@ export function installAct5(Game) {
     if (m.trait !== 'a5' && !(m.a5 && this.isAct5())) return baseText.call(this, m);
     const k = m.a5 || KINDS[m.mobId];
     if (!k) return '';
+    // one plain line per attack it has (no routine, no numbers: each says
+    // what it hits and what to do), then a few about the fighter itself.
+    // Lines are split on \n and shown one to a row, name in bold.
     const list = (this.a5Facing() && FACING_MOVES[m.mobId]) || k.moves;
-    const parts = list.map((mv) => MOVE_TEXT[mv]);
-    const big = list.filter((mv) => mv !== 'guard' && mv !== 'ward' && mv !== 'flourish');
-    const lines = [`Routine, in your reach: ${parts.join(', then ')}${list.length > 1 ? ', and again' : ', again and again'}.`];
-    for (const mv of new Set(big)) {
-      const w = (k.winds && k.winds[mv]) || k.wind || (MOVE_KIND[mv] === 'heavy' ? 2 : 1);
-      const what = { flail: 'Its flail (yellow) strikes your tile from the front, then, a move later, from behind you', whirl: 'Its whirl (yellow) strikes your tile three times, a move apart: from the front, from your side, then from behind', hexloop: 'Its hex loop (blue) strikes your tile from the front, then, a move later, from behind you', sidestep: 'Its side step (yellow) strikes your tile from where it stands, then steps to the outlined tile beside you', spellcut: 'Its spell cut (blue) hits the tile in front of it', charge: 'Its charge (red) runs at you down a line of up to four tiles, into the first one in its way', volley: 'Its volley (red) goes down the whole row or column, through everyone in it', quake: 'Its quake (red) hits two tiles out from it in each straight direction', mirror: 'Its mirrored strike is a blue spell cut if your last guard was a Parry, a yellow cut if it was an Absorb, and a red smash before you have guarded', seek: `Its ${k.seek || 'seeking strike'} (purple) can't be dodged: it ${SEEK_RANGED.has(m.mobId) ? 'homes in on you' : 'dashes to you, up to four tiles'}`, smash: 'Its smash (red) hits the tile in front of it', sweep: 'Its sweep (red) hits the tile in front and both beside it', pierce: 'Its pierce (red) runs three tiles straight ahead', burst: 'Its burst (red) blasts an X: the tile you stand on and two out along each diagonal', hexcut: 'Its hex cut is a blow and a spell at once, on the tile in front of it', cut: 'Its cut (yellow) hits the tile in front of it', cleave: 'Its cleave (yellow) hits the tile in front and both beside it', lunge: 'Its lunge (yellow) hits two tiles straight ahead', bolt: 'Its bolt (blue) flies along a line through you', shot: 'Its arrow (yellow) flies along a line through you', slam: 'Its slam (red) hits every tile round it' }[mv];
-      const answer = { flail: 'Parry each toward the side its wedge comes from, turning between them, or step off the tile; parry the last and it reels.', whirl: 'Parry each toward the side its wedge comes from, turning between them, or step off the tile; parry the last and it reels.', hexloop: 'Absorb each toward the side its wedge comes from, or step off the tile; absorb the last and it reels.', sidestep: 'Parry it where it stands. Next time it comes at you from the side: turn, move, or have that tile taken (a wall or another fighter) and it stays put.', spellcut: 'Absorb it.', charge: 'Nothing stops it: get out of the line.', volley: 'Nothing stops it: get out of the line.', quake: 'Nothing stops it: step off the cross.', mirror: 'Switch guards to keep up.', seek: 'Either guard stops it.', smash: 'Nothing stops it: step off the tile.', sweep: 'Nothing stops it: step out of the way.', pierce: 'Nothing stops it: step off the line.', burst: 'Nothing stops it: one straight step gets you out.', hexcut: 'One guard stops only its half: get out of the way, or choose which half to take.', cut: 'Parry it and it staggers back a step; you follow.', cleave: 'Parry it and it staggers back a step; you follow.', lunge: 'Parry it up close and it staggers back a step; you follow.', bolt: 'Absorb it and it flies back the way it came.', shot: 'Parry it and it flies back the way it came.', slam: 'No guard stops it.' }[mv];
-      lines.push(`${what}, ${k.mult} times as hard as an ordinary blow, wound up ${w === 1 ? 'a turn' : w + ' turns'} ahead.${mv === 'seek' ? '' : ' It hits whoever stands in the marked tiles when it lands, its friends too.'} ${answer}`);
-    }
-    if (this.a5Facing()) lines.push('It can strike you from a corner tile beside you as well as from the four straight beside you.');
-    if (this.a5Facing()) lines.push('It turns to face you whenever it is free. Winding up, guarding or reeling, it can\'t: catch it from its side or back then, and your blow can\'t miss and lands hard.');
-    if (list.includes('guard')) lines.push('Its raised guard turns aside your blows until its next turn, staggering you back. Wait it out instead and it is left open: it loses a turn, and your next blow on it lands hard.');
-    if (k.moves.includes('ward')) lines.push('Its ward raises a friend\'s guard against your blows until that friend\'s next turn: wait it out.');
-    if (k.heavy) lines.push('Too heavy to drive back: a parry only staggers it.');
-    if (m.stance) lines.push('Her stance turns aside every blow and spell unless she is open: staggered by a parry, off balance after a miss, or left open after a guard you waited out. While she is open, your blows can\'t miss.');
-    if (k.moves.includes('flourish')) lines.push('Her flourishes wind up three moves at once, marked 1, 2 and 3 on the floor, a move apart. Parry the first and the rest are broken.');
-    if (k.crowd) lines.push('The crowd throws things onto marked tiles round you (they land after your second move, on whoever stands there).');
-    lines.push('Any wound-up attack that hits nothing leaves it off balance for a turn.');
-    return lines.join(' ');
+    const ranged = SEEK_RANGED.has(m.mobId);
+    const ATTACK = {
+      cut: 'Cut (yellow): strikes the tile in front of it. Parry it and it staggers back.',
+      cleave: 'Cleave (yellow): strikes the three tiles in front of it. Parry it and it staggers back.',
+      lunge: 'Lunge (yellow): strikes two tiles straight ahead. Parry it and it staggers back.',
+      shot: 'Arrow (yellow): flies at you along a line. Parry it and it flies back at the archer.',
+      sidestep: 'Side step (yellow): strikes, then moves to the outlined tile beside you. Parry it, then face it.',
+      flail: 'Flail (yellow): strikes from the front, then from behind you. Parry each, turning between them.',
+      whirl: 'Whirl (yellow): strikes from the front, the side, then behind you. Parry each in turn.',
+      spellcut: 'Spell cut (blue): strikes the tile in front of it. Absorb it.',
+      bolt: 'Bolt (blue): flies at you along a line. Absorb it and it flies back at the caster.',
+      hexloop: 'Hex loop (blue): strikes from the front, then from behind you. Absorb each, turning between them.',
+      hexcut: 'Hex cut (yellow and blue): a blow and a spell at once. A guard stops only half: step away.',
+      smash: 'Smash (red): strikes the tile in front of it. Nothing stops it: step away.',
+      sweep: 'Sweep (red): strikes the three tiles in front of it. Nothing stops it: step away.',
+      pierce: 'Pierce (red): strikes three tiles straight ahead. Step out of the line.',
+      charge: 'Charge (red): runs at you along a line. Step out of the line.',
+      volley: 'Volley (red): flies down the whole row or column. Step out of it.',
+      quake: 'Quake (red): strikes two tiles out in each straight direction. Step off the cross.',
+      burst: 'Burst (red): blasts an X round you. One straight step gets you out.',
+      slam: 'Slam (red): strikes every tile round it. Get away from it.',
+      seek: `${k.seek || 'Seeking strike'} (purple): ${ranged ? 'homes in on you' : 'dashes to you'}, so you can't step away. Parry or Absorb it.`,
+      mirror: 'Mirrored strike: whatever your last guard can\'t stop. Switch guards to keep up.',
+      flourish: 'Flourish: three moves at once, numbered 1, 2 and 3. Parry the first and the rest fail.',
+      guard: 'Guard: while its shield is up, don\'t strike it or you\'re stunned. Wait and it\'s left open.',
+      ward: 'Ward: raises a friend\'s shield. Wait it out.',
+    };
+    const lines = [];
+    for (const mv of new Set(list)) if (ATTACK[mv]) lines.push(ATTACK[mv]);
+    if (k.heavy) lines.push('Heavy: too heavy to push back when you parry it.');
+    if (m.stance) lines.push('Stance: turns aside everything unless she\'s open, after a parry, a miss or a guard you waited out.');
+    if (k.crowd) lines.push('The crowd: throws things onto the marked tiles near you.');
+    if (this.a5Facing()) lines.push('Facing: it can strike from your corners too. Hit it from the side or back while it winds up for a sure, hard blow.');
+    lines.push('Every marked attack that hits nothing leaves it off balance for a turn.');
+    return lines.join('\n');
   };
   if (baseHit) P.traitHit = function (att, def, dmg) {
     if (att.trait === 'a5' || def.trait === 'a5') return;
@@ -786,7 +821,7 @@ export function installAct5(Game) {
       this.events.push({ type: 'block', a: att, d: def });
     }
     this.a5StanceTips = (this.a5StanceTips || 0) + 1;
-    if (this.a5StanceTips === 1 || this.a5StanceTips === 4) this.msg(`${def.name}'s stance turns it aside. Make an opening: guard one of her moves in full, make her miss, or wait out her guard. Then strike.`);
+    if (this.a5StanceTips === 1 || this.a5StanceTips === 4) this.msg(`${def.name}'s stance turns it aside. Parry her, make her miss, or wait out her guard first.`);
     return true;
   };
 
@@ -1021,7 +1056,7 @@ export function installAct5(Game) {
         this.a5PurpleTips = (this.a5PurpleTips || 0) + 1;
         if (this.a5PurpleTips <= 3 && t.isPlayer) {
           this.float(t, "Can't dodge: guard!", COLOR.seek, true);
-          this.msg(`${m.name}'s ${m.windup.name} (purple) follows you wherever you go: guard against it, with either guard.`);
+          this.msg(`${m.windup.name} (purple) follows you: you can't step away. Parry or Absorb it.`);
         }
       }
     }
@@ -1369,7 +1404,7 @@ export function installAct5(Game) {
       this.float(p, 'Off balance!', '#ffb040', true);
       this.events.push({ type: 'sfx', name: 'playermiss', delay: 0.15 });
       this.a5WhiffTips = (this.a5WhiffTips || 0) + 1;
-      if (this.a5WhiffTips <= 2) this.msg(`Nothing ${this.a5Facing() ? 'in front of you ' : ''}was about to hit you there, so your ${kind === 'blow' ? 'Parry' : 'Absorb'} left you off balance: you lose your next turn. Guard only against an attack that lands before your next move.`);
+      if (this.a5WhiffTips <= 2) this.msg(`Nothing ${this.a5Facing() ? 'in front of you ' : ''}was coming: your ${kind === 'blow' ? 'Parry' : 'Absorb'} left you off balance, and you lose a turn.`);
     }
     return true;
   };
@@ -1379,8 +1414,8 @@ export function installAct5(Game) {
     this.a5FaceTips = this.a5FaceTips || {};
     if (this.a5FaceTips[what]) return;
     this.a5FaceTips[what] = true;
-    if (what === 'guard') this.msg('A raised guard covers only the tiles in front of its owner: step to its side, or wait it out.');
-    if (what === 'side') this.msg('A side step strikes from where it stands, then steps to the outlined tile beside you, to come at you from there next time.');
+    if (what === 'guard') this.msg('A raised guard covers only its front: go round it, or wait it out.');
+    if (what === 'side') this.msg('A side step strikes, then steps beside you to strike from there next.');
   };
 
   // A guard that did its job: every spell you know gains a third of a charge.
@@ -1455,7 +1490,7 @@ export function installAct5(Game) {
       this.float(def, 'Parried!', '#d8e4f0', true);
       if (att.isPlayer) {
         this.a5GuardHitTips = (this.a5GuardHitTips || 0) + 1;
-        if (this.a5GuardHitTips <= 2) this.msg(`You swung into ${def.name}'s raised guard: it throws you back a step and stuns you. You lose your next turn, and its counter lands in it.`);
+        if (this.a5GuardHitTips <= 2) this.msg(`${def.name}'s guard was up: you're stunned, and its counter will hit you.`);
       }
       this.events.push({ type: 'block', a: att, d: def });
       this.a5Riposte(def, att);
@@ -1663,7 +1698,7 @@ export function installAct5(Game) {
     // her first bout's fighters, at her side
     const W = ARENA_WAVES[0];
     let n = 0;
-    for (const [dx, dy] of [[-2, 1], [2, 1], [0, 2], [-3, 2], [3, 2]]) {
+    for (const [dx, dy] of [[-2, 1], [2, 1], [0, 2], [-1, 2], [1, 2], [-3, 2], [3, 2], [-2, 3], [2, 3]]) {
       if (n >= W.most) break;
       const x = bx + dx, y = by + dy;
       if (!this.map.standable(x, y) || this.actorAt(x, y)) continue;
@@ -1937,14 +1972,15 @@ export function installAct5(Game) {
       const T = TECHS[this.player.classId] || TECHS.FIGHTER;
       this.msg(`Technique: ${T.name} (T, or the pad's top left). ${T.text}`);
     }
-    if (this.levelIndex === 0 && this.a5Mode === 'count') this.msg('Countdown: every attack lands after three of your moves; the number over its owner counts them down.');
-    if (this.levelIndex === 0 && this.a5Mode === 'bell') this.msg('Bell: every marked attack lands at once when the bell tolls, every third move. The count over their heads is the moves you have left.');
+    if (this.levelIndex === 0 && this.a5Mode === 'count') this.msg('Countdown: every attack lands after three of your moves.');
+    if (this.levelIndex === 0 && this.a5Mode === 'bell') this.msg('Bell: marked attacks all land when the bell tolls, every third move.');
     if (this.levelIndex === 0 && this.a5Mode === 'styles') this.msg(`Styles: ${STYLE_TEXT[this.player.classId] || STYLE_TEXT.FIGHTER}`);
-    if (this.levelIndex === 0 && this.a5Mode === 'bubbles') this.msg('Bubbles: when you guard, tap each circle as its ring closes, and trace each slide from its numbered end to the other, at your own pace.');
+    if (this.levelIndex === 0 && this.a5Mode === 'bubbles') this.msg('Bubbles: when you guard, tap each ring as it closes, and trace each slide.');
     if (this.boss && this.boss.mobId === 'A5Champion' && this.boss.alive) this.msg(`The Champion: "${CHAMPION_LINES.arrive}"`);
-    if (this.levelIndex === 0 && this.a5Mode === 'classic') this.msg('Classic: the original game\'s rules. The Order\'s fighters strike as soon as they reach you; its bowmen and spellcasters shoot and cast.');
+    if (this.levelIndex === 0 && this.a5Mode === 'classic') this.msg('Classic: the original game\'s rules.');
     if (this.levelIndex === 0 && this.freshArrival5 !== false && this.a5Rules()) {
-      this.msg('Yellow marks are blows: Parry (Q). Blue are spells: Absorb (E). Red: nothing stops it, get off those tiles. Purple follows you: you can\'t dodge it, so guard (either guard). A guard lasts until your next move.');
+      this.msg('Yellow: Parry (Q). Blue: Absorb (E). Red: get off the tile. Purple: guard.');
+      this.msg('A guard lasts until your next move.');
       this.freshArrival5 = false;
     }
   };

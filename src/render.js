@@ -273,17 +273,21 @@ export class Renderer {
         y0: 0.25 - 3 / 16 - (big ? 7 : 5) / 16, rise: (big ? 18 : 10) / 16, drift: big ? 0 : (4 / 16) * (2 * Math.random() - 1) });
       return;
     }
+    // (ours: held at the top for as long as it takes to read, at 13
+    // characters a second, as the log's notes are; the original's 0.6 s for
+    // short ones)
+    const hold = Math.max(0.6, String(text).length / 13);
     // showEffectText's 'now': straight up, alongside whatever is there, and
     // holding up nothing behind it (the original's Skip Turn; our melee misses)
     if (now) {
       if (this.floats.length > 40) this.floats.shift();
-      this.floats.push({ x, y, text, color, t: 0, now: true });
+      this.floats.push({ x, y, text, color, t: 0, now: true, hold, dur: hold + 0.5 });
       return;
     }
     // GameUI.showEffectText: one popup at a time over a spot; the next waits
     // until the one there has risen and faded (startAvailableEffects)
     if (this.floatQueue.length > 40) this.floatQueue.shift();
-    this.floatQueue.push({ x, y, text, color, t: 0 });
+    this.floatQueue.push({ x, y, text, color, t: 0, hold, dur: hold + 0.5 });
     this.startFloats();
   }
 
@@ -772,10 +776,11 @@ export class Renderer {
         continue;
       }
       // CqFloatText: up 10 original pixels over 0.6 s (cubic out), then a
-      // half-second fade where it stopped
+      // half-second fade where it stopped (ours: held there first while a
+      // long one is read)
       const fx = ox + f.x * T + T / 2;
       const fy = oy + f.y * T - T * 1.15 - (10 / 16) * T * cubicOut(Math.min(1, f.t / 0.6)); // above the damage numbers
-      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, f.t - 0.6) / 0.5);
+      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, f.t - (f.hold || 0.6)) / 0.5);
       ctx.lineWidth = 3;
       ctx.strokeStyle = '#000';
       ctx.strokeText(f.text, fx, fy);
