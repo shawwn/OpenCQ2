@@ -719,9 +719,12 @@ export class Game {
   }
 
   addToBelt(p, item) {
-    const max = item.stackMax || 2;
-    for (const s of p.belt) if (s && s.id === item.id && s.count < (s.stackMax || max)) {
-      s.count += item.count || 1;
+    const max = item.stackMax || 2, n = item.count || 1;
+    // (CqItemSlot.canStackItem: only while the whole lot still fits the
+    // stack; it took any lot into a slot short of full, so a pair picked up
+    // onto a single made three)
+    for (const s of p.belt) if (s && s.id === item.id && s.count + n <= (s.stackMax || max)) {
+      s.count += n;
       return true;
     }
     const k = p.belt.indexOf(null);
@@ -1589,6 +1592,27 @@ export class Game {
     this.loot.push(l);
   }
 
+  // CqFoundConsumableDialog.dropDiscardedItem: a stack goes down one at a
+  // time on the tile, whatever lies there sliding aside first
+  // (CqLevel.moveItemUnderPlayer), so it lands as singles side by side.
+  dropDiscarded(item, x, y) {
+    for (let n = item.count || 1; n > 0; n--) {
+      this.slideLootAside(x, y);
+      this.loot.push({ x, y, kind: 'item', item: { ...item, count: 1 } });
+    }
+  }
+
+  // CqLevel.moveItemUnderXY: what lies on the tile slides aside to the
+  // nearest free one over 0.4 s.
+  slideLootAside(x, y) {
+    const here = this.lootAt(x, y);
+    if (!here) return;
+    const spot = this.mobDropSpot(x, y);
+    if (!spot) return;
+    [here.x, here.y] = spot;
+    this.events.push({ type: 'lootFly', l: here, from: [x, y], dur: 0.4 });
+  }
+
   // CqMobileItemDialog.dropItem: put a spell or belt item down on your tile
   // (whatever lies there moves aside); it takes no turn
   dropHere(kind, slot) {
@@ -1905,8 +1929,10 @@ export class Game {
         p.belt[slot] = { ...it, count: it.count || 1 };
         this.pickupFx(pr.loot);
         this.removeLoot(pr.loot);
-        // the item you swapped out is left where the new one was
-        if (old) this.dropLoot({ x: pr.loot ? pr.loot.x : p.x, y: pr.loot ? pr.loot.y : p.y, kind: 'item', item: old }, false);
+        // the item you swapped out is left where the new one was, one at a
+        // time (CqFoundConsumableDialog.dropDiscardedItem): a pair goes down
+        // as two singles, the first slid aside for the second
+        if (old) this.dropDiscarded(old, pr.loot ? pr.loot.x : p.x, pr.loot ? pr.loot.y : p.y);
       }
     } else if (choice === 'sell') {
       const g = this.giveMoney(this.monetaryValue(it));

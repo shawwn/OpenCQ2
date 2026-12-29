@@ -5,6 +5,7 @@ import { R } from './rng.js';
 import { hitChance, critChance, resistChance, biasedRange, statFactor } from './rules.js';
 import { isPercentStat, isFlagStat } from './loot.js';
 import { weaponKindFor } from './sprites.js';
+import { towerPack } from './tower.js';
 
 const AP_TURN = 60;
 const FOREVER = 2147483647;
@@ -1502,8 +1503,10 @@ export function installSpells(Game) {
       return;
     }
     this.removeTimer(a, 'polymorph');
-    const lvl = 1 + Math.round((0.5 + 0.5 * R.next()) * this.levelNumber());
-    const tier = Math.min(a.tier || 0, 0);
+    // (the original: around the level's enemy reference level, and the tier
+    // of what it was, no higher than the level's own)
+    const lvl = 1 + Math.round((0.5 + 0.5 * R.next()) * this.refLevel());
+    const tier = Math.min(a.kind === 'mob' ? a.tier || 0 : 0, this.enemyTier());
     let row = null;
     if (R.next() < 0.1) {
       if (R.next() < 0.5) {
@@ -1513,8 +1516,12 @@ export function installSpells(Game) {
     }
     else {
       for (let k = 0; k < 3; k++) {
-        const pack = this.randomPackForLevel(lvl);
-        row = pack ? this.pickMobRow(pack.MobID1) : null;
+        // CqLevel.getRandomMobPackForLevel: this act's own packs at that
+        // level (the Tower's: towerpacks.txt round it). It drew from every
+        // pack in the game, every act's and the Tower's, so anything could
+        // come of it, bosses such as Xiatol and Shiurath included.
+        const pack = this.isTower ? towerPack(this, R, lvl) : this.packForLevel(R, lvl);
+        row = pack && pack.MobID1 ? this.pickMobRow(String(pack.MobID1).replace(/^!/, '')) : null;
         if (!row) continue;
         if (row.Sprite.startsWith('large_')) {
           row = this.pickMobRow('Guard');
@@ -1532,13 +1539,6 @@ export function installSpells(Game) {
     const rows = this.db.mobsById.get(mobId);
     if (!rows || !rows.length) return null;
     return R.weighted(rows, (q) => Math.max(1, q.Weight)) || rows[0];
-  };
-
-  P.randomPackForLevel = function (lvl) {
-    const opts = [];
-    for (const [id, variants] of this.db.mobpacks) for (const v of variants) if ((v.LevelMin ?? 0) <= lvl && (v.LevelMax ?? 99) >= lvl && v.MobID1) opts.push(v);
-    if (!opts.length) return null;
-    return R.weighted(opts, (q) => Math.max(1, q.Weight || 1));
   };
 
   P.applyPolymorphToType = function (a, ticks, row, tier) {

@@ -36,6 +36,7 @@ Where the original's mobile and desktop builds differ (Configuration.shouldUseMo
 - It stays out of the play stats the original's achievements test, as Act 4 does. Numbers are a first pass.
 
 ## Rules that are ours
+- Polymorph in Acts 4 and 5 draws from that act's own packs. The original only has its acts 1 to 3 and the Tower: past chapter 3 it draws from the Tower's packs (CqLevel.getRandomMobPackForLevel), which our acts aren't made of.
 - The difficulty icon on each class at New adventure counts only wins made without a continue (the original's getHighestDifficultyClear counts any win and marks one that used continues).
 - Willpower (antiSpellResist) also counts for the spells of Wisps on your side; the original counts only the caster's own.
 - Recruit: the price is half the original's getRecruitmentCost (rounded down to whole gold), counted as if unhurt, then halved again (rounded down) at half health or less (the original scales it with every wound: hp + maxHp in its defense term); and a new recruit joins at full health (the original keeps its wounds). The rest of the formula is the original's, including the discounts for fear and other afflictions.

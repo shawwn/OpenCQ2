@@ -2,6 +2,11 @@
 
 What changed in OpenCQ2, newest first. The game shows this under **What's new** on the title screen. Differences from the original that remain, and the original's bugs we fixed on purpose, are listed in docs/todo.md; docs/worklog.md has the fuller story of each day's work.
 
+## 28 December 2026
+
+- **Fixed: polymorph could turn anything into anything, bosses included.** Whatever was polymorphed (a monster by your spell, your dog by its own) could become any monster in the game, from any act or the Tower: Xiatol, Shiurath and the like. As in the original, it now becomes one of the current act's own monsters, from that act's packs at a level round the current one (the Tower's packs in the Tower), and no stronger than the level's monsters; or, one time in ten, a Chicken or a Horror. Large monsters still come out as Guards, and the dragon, the final boss, large monsters and traps still can't be polymorphed.
+- **Fixed: belt stacks past two.** A slot took more of the same potion whenever it held fewer than two, so picking up a pair onto a single made three (swap your pair for one on the floor, then pick the pair back up). As in the original, a slot now only takes more while the whole lot fits, and a stack you swap out is put down one at a time, the first slid aside for the next, so a pair lands as two singles.
+
 ## 21 December 2026
 
 - **Act 5 (experimental): a smaller arena, swarming with fighters.** The arena is now 15 by 13 tiles instead of 25 by 21, about a third of the floor. The Champion starts with five fighters, a new one comes through a gate every two of your moves while there's room, and the ring holds up to 5, then 7, then 9 besides her as she tires (it was 3, 5, 6, one every four moves).
