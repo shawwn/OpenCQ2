@@ -2,6 +2,10 @@
 
 What changed in OpenCQ2, newest first. The game shows this under **What's new** on the title screen. Differences from the original that remain, and the original's bugs we fixed on purpose, are listed in docs/todo.md; docs/worklog.md has the fuller story of each day's work.
 
+## 29 December 2026
+
+- **Fixed: tapping yourself threw a find instead of cancelling.** Using a bomb or powder where it lies said "tap yourself to cancel", but a tap on yourself threw it at your own feet. Now that tap always cancels and leaves it on the floor (thrown at your own tile it would only have caught you in it). Aiming a find also now highlights what you can throw it at, as aiming from the belt does.
+
 ## 28 December 2026
 
 - **Fixed: polymorph could turn anything into anything, bosses included.** Whatever was polymorphed (a monster by your spell, your dog by its own) could become any monster in the game, from any act or the Tower: Xiatol, Shiurath and the like. As in the original, it now becomes one of the current act's own monsters, from that act's packs at a level round the current one (the Tower's packs in the Tower), and no stronger than the level's monsters; or, one time in ten, a Chicken or a Horror. Large monsters still come out as Guards, and the dragon, the final boss, large monsters and traps still can't be polymorphed. Reported by u/Danl16boon on r/OpenCQ2.

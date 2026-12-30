@@ -2661,10 +2661,12 @@ export class UI {
         if (g.validTarget(p, s, x, y)) out.push([x, y]);
       }
     } else {
-      const it = p.belt[this.mode.slot];
+      // a find used where it lies isn't on the belt; and a tap on yourself cancels it
+      const loot = this.mode.type === 'useLoot';
+      const it = loot ? this.mode.loot && this.mode.loot.item : p.belt[this.mode.slot];
       if (!it) return out;
       const S = g.srcFromItem(it);
-      for (const a of g.allActors()) if (g.resolvePlayerTarget(S, a.x, a.y, false)) out.push([a.x, a.y]);
+      for (const a of g.allActors()) if (!(loot && a === p) && g.resolvePlayerTarget(S, a.x, a.y, false)) out.push([a.x, a.y]);
     }
     return out;
   }
@@ -2856,8 +2858,11 @@ export class UI {
     if (!g || g.state !== 'ready') return;
     const p = g.player;
     if (this.mode && this.mode.type === 'inspect') return this.inspect(x, y, true);
-    // a tap on yourself, when you aren't a target for it, cancels
-    if (this.mode && x === p.x && y === p.y && !this.targetsSelf()) return this.cancelMode();
+    // a tap on yourself, when you aren't a target for it, cancels; a find used
+    // where it lies has no button to tap again, so for it a tap on yourself
+    // always cancels, as its banner says (a powder or bomb thrown at your own
+    // tile would only catch you in it)
+    if (this.mode && x === p.x && y === p.y && (this.mode.type === 'useLoot' || !this.targetsSelf())) return this.cancelMode();
     if (this.mode) {
       if (this.mode.type === 'tech') this.doCmd({ type: 'tech', x, y }, true);
       else if (this.mode.type === 'guard') {
