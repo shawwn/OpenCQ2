@@ -109,7 +109,10 @@ button.subtle { background: transparent; color: var(--muted); }
 .slots .slot small { position: static; font-size: 9px; padding: 0 2px; line-height: 1.1; z-index: 1; }
 .shoprow { display: flex; gap: 6px; align-items: center; }
 .shoprow .card { flex: 1; }
-.talents { display: grid; gap: 6px; }
+.talents { display: grid; gap: 14px 20px; position: relative; }
+/* the lines between talents and the "or" between two you can't both have */
+.talents .tlinks { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 1; }
+.talents .tor { position: absolute; transform: translate(-50%, -50%); z-index: 2; pointer-events: none; font-size: 10px; line-height: 14px; padding: 0 7px; border-radius: 7px; background: var(--panel); border: 1px solid #6b6080; color: var(--muted); }
 .talent { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 6px 4px; font-size: 11px; }
 .talent img { width: 32px; height: 32px; image-rendering: pixelated; }
 .talent .tname { font-weight: 600; font-size: 12px; }

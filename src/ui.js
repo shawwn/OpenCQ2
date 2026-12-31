@@ -1739,6 +1739,10 @@ export class UI {
         h('button', { class: 'chip lens' + (insp ? ' on' : ''), title: 'Inspect', onclick: () => { this.talentInspect = !insp; this.showCharacter('talents'); } }, '🔍')));
       const cols = Math.max(...list.map((t) => t.X), 0) + 1;
       const grid = h('div', { class: 'talents', style: `grid-template-columns: repeat(${cols}, 1fr)` });
+      // each talent in its own row and column, as the original lays them out,
+      // so the lines between them (drawn once the panel is open) line up
+      const rows = [...new Set(list.map((t) => t.Y))].sort((a, b) => a - b);
+      const cells = new Map();
       for (const t of list.slice().sort((a, b) => a.Y - b.Y || a.X - b.X)) {
         const have = p.talents[t.Talent] || 0;
         const can = g.canLearnTalent(t);
@@ -1754,18 +1758,106 @@ export class UI {
           if (g.prompt && g.prompt.type === 'item') return this.showItemPrompt();
           this.showCharacter('talents');
         };
-        grid.append(h('button', { class: 'talent' + (have ? ' have' : '') + (can ? ' can' : '') + (insp ? ' inspecting' : ''), style: `grid-column:${t.X + 1}`, disabled: can || insp ? null : true, onclick: pick },
+        const cell = h('button', { class: 'talent' + (have ? ' have' : '') + (can ? ' can' : '') + (insp ? ' inspecting' : ''), style: `grid-column:${t.X + 1};grid-row:${rows.indexOf(t.Y) + 1}`, disabled: can || insp ? null : true, onclick: pick },
           h('img', { src: this.atlas.iconUrl('spells', t.Sprite, 32) }),
           h('div', { class: 'tname' }, this.db.str(t.Talent, prettify(t.Talent.replace(/^T_/, '')))),
           h('small', {}, `${have}/${g.talentTiers(t) >= 99 ? '∞' : g.talentTiers(t)} · lvl ${t.MinLevel}`),
-          h('small', {}, effect.join(', '))));
+          h('small', {}, effect.join(', ')));
+        cells.set(t.Index, cell);
+        grid.append(cell);
       }
       put(box, grid);
+      requestAnimationFrame(() => this.drawTalentLinks(grid, cells, list));
     } else {
       put(box, h('div', { class: 'loglist' }, ...g.log.slice().reverse().map((l) => h('div', {}, l))));
     }
     put(box, h('button', { onclick: () => this.closeOverlay() }, 'Close'));
     this.openOverlay(box);
+  }
+
+  // The talent tree's paths, as the original shows them (CqCharacterDialog's
+  // arrows and its "OR"), drawn our way: a line from each talent that opens
+  // another to the one it opens, gold while that way is open to you, and an
+  // "or" between two talents you can't both have.
+  drawTalentLinks(grid, cells, list) {
+    if (!grid.isConnected) return;
+    const p = this.game.player;
+    const byIdx = (i) => list.find((x) => x.Index === i);
+    const has = (t) => (p.talents[t.Talent] || 0) > 0;
+    const ns = 'http://www.w3.org/2000/svg';
+    const draw = () => {
+      grid.querySelectorAll('.tlinks, .tor').forEach((e) => e.remove());
+      const g0 = grid.getBoundingClientRect();
+      if (!g0.width) return;
+      const at = (el) => {
+        const r = el.getBoundingClientRect();
+        return { l: r.left - g0.left, r: r.right - g0.left, t: r.top - g0.top, b: r.bottom - g0.top, h: r.height, cx: r.left - g0.left + r.width / 2 };
+      };
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('class', 'tlinks');
+      svg.setAttribute('width', g0.width);
+      svg.setAttribute('height', g0.height);
+      // a small arrowhead for each colour
+      const defs = document.createElementNS(ns, 'defs');
+      for (const [id, col] of [['tl-on', '#ffd84a'], ['tl-off', '#6b6080']]) {
+        const m = document.createElementNS(ns, 'marker');
+        for (const [k, v] of Object.entries({ id, viewBox: '0 0 6 6', refX: 6, refY: 3, markerWidth: 6, markerHeight: 6, orient: 'auto' })) m.setAttribute(k, v);
+        const tip = document.createElementNS(ns, 'path');
+        tip.setAttribute('d', 'M0,0 L6,3 L0,6 z');
+        tip.setAttribute('fill', col);
+        m.append(tip);
+        defs.append(m);
+      }
+      svg.append(defs);
+      const lines = [];
+      for (const t of list) {
+        const to = cells.get(t.Index);
+        if (!to) continue;
+        const ex = t.Exclusive >= 0 ? byIdx(t.Exclusive) : null;
+        const shut = ex && has(ex);
+        for (const k of [t.Precursor1, t.Precursor2]) {
+          const pre = k >= 0 ? byIdx(k) : null;
+          const from = pre && cells.get(pre.Index);
+          if (!from) continue;
+          const a = at(from), b = at(to);
+          // between rows the line leaves low and arrives high (or the
+          // reverse), so two lines into one talent don't meet at one point
+          const dir = Math.sign(b.t - a.t);
+          const y1 = a.t + a.h * (0.5 + 0.28 * dir), y2 = b.t + b.h * (0.5 - 0.28 * dir);
+          lines.push({ on: has(pre) && !shut, x1: a.r + 1, y1, x2: b.l - 1, y2 });
+        }
+      }
+      // the open ways drawn last, over any dim one they cross
+      for (const L of lines.sort((u, v) => u.on - v.on)) {
+        const ln = document.createElementNS(ns, 'line');
+        for (const [k, v] of Object.entries({ x1: L.x1, y1: L.y1, x2: L.x2, y2: L.y2, stroke: L.on ? '#ffd84a' : '#6b6080', 'stroke-width': 2, 'stroke-linecap': 'round', 'marker-end': `url(#${L.on ? 'tl-on' : 'tl-off'})` })) ln.setAttribute(k, v);
+        svg.append(ln);
+      }
+      grid.append(svg);
+      // "or", once for each pair, on the seam between the two (the original's
+      // own word, its "- OR -" trimmed to the word)
+      for (const t of list) {
+        const ex = t.Exclusive >= 0 ? byIdx(t.Exclusive) : null;
+        if (!ex || ex.Index > t.Index || !cells.get(ex.Index) || !cells.get(t.Index)) continue;
+        const a = at(cells.get(ex.Index)), b = at(cells.get(t.Index));
+        const [up, dn] = a.t <= b.t ? [a, b] : [b, a];
+        const y = up.b <= dn.t ? (up.b + dn.t) / 2 : (up.t + up.h / 2 + dn.t + dn.h / 2) / 2;
+        grid.append(h('div', { class: 'tor', style: `left:${(a.cx + b.cx) / 2}px;top:${y}px` }, (this.db.str('UI_CHARACTER_OR', 'or').replace(/[^\p{L}]+/gu, ' ').trim() || 'or').toLowerCase()));
+      }
+    };
+    draw();
+    // again whenever the panel changes size (a turned phone, a late font)
+    if (window.ResizeObserver) {
+      let w = grid.offsetWidth, hh = grid.offsetHeight;
+      const ro = new ResizeObserver(() => {
+        if (!grid.isConnected) return ro.disconnect();
+        if (grid.offsetWidth === w && grid.offsetHeight === hh) return;
+        w = grid.offsetWidth;
+        hh = grid.offsetHeight;
+        draw();
+      });
+      ro.observe(grid);
+    }
   }
 
   showMenu() {

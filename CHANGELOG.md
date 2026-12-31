@@ -4,6 +4,7 @@ What changed in OpenCQ2, newest first. The game shows this under **What's new** 
 
 ## 31 December 2026
 
+- **Talent paths are drawn.** The talent page now shows what opens what, as the original's tree did: a line runs from each talent to the one it opens, gold while that way is open to you, and "or" sits between two talents you can't both have. Suggested by u/Danl16boon on r/OpenCQ2.
 - **Fixed: long boss names ran off the screen.** A boss's name as it makes its entrance, such as Consuming Horror in the Tower, was drawn at one size, so on a phone the longer ones lost a letter or two at each end. A name too wide for the screen now shrinks to fit, and so do the level's title and subtitle as you arrive.
 
 ## 29 December 2026
