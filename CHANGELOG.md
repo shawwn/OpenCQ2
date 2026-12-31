@@ -2,6 +2,10 @@
 
 What changed in OpenCQ2, newest first. The game shows this under **What's new** on the title screen. Differences from the original that remain, and the original's bugs we fixed on purpose, are listed in docs/todo.md; docs/worklog.md has the fuller story of each day's work.
 
+## 31 December 2026
+
+- **Fixed: long boss names ran off the screen.** A boss's name as it makes its entrance, such as Consuming Horror in the Tower, was drawn at one size, so on a phone the longer ones lost a letter or two at each end. A name too wide for the screen now shrinks to fit, and so do the level's title and subtitle as you arrive.
+
 ## 29 December 2026
 
 - **Fixed: tapping yourself threw a find instead of cancelling.** Using a bomb or powder where it lies said "tap yourself to cancel", but a tap on yourself threw it at your own feet. Now that tap always cancels and leaves it on the floor (thrown at your own tile it would only have caught you in it). Aiming a find also now highlights what you can throw it at, as aiming from the belt does.

@@ -811,7 +811,7 @@ export class Renderer {
       if (t > 3) this.title = null;
       else if (t >= 0) {
         ctx.globalAlpha = Math.min(1, t * 3, (3 - t) * 2);
-        ctx.font = `bold ${Math.round(Math.min(30, this.cssW / 14))}px Georgia, serif`;
+        const ts = this.fitFont(ctx, this.title.text, Math.round(Math.min(30, this.cssW / 14)), (n) => `bold ${n}px Georgia, serif`);
         ctx.lineWidth = 5;
         ctx.strokeStyle = '#000';
         // below the notice column when that reaches this far down
@@ -819,11 +819,11 @@ export class Renderer {
         ctx.strokeText(this.title.text, this.cssW / 2, ty);
         // where it sits, so the message log can keep clear of it
         const tw = ctx.measureText(this.title.text).width;
-        this.titleBox = { left: this.cssW / 2 - tw / 2, right: this.cssW / 2 + tw / 2, top: ty - 30, bottom: ty + (this.title.sub ? 36 : 8) };
+        this.titleBox = { left: this.cssW / 2 - tw / 2, right: this.cssW / 2 + tw / 2, top: ty - ts, bottom: ty + (this.title.sub ? 36 : 8) };
         ctx.fillStyle = '#f2d28a';
         ctx.fillText(this.title.text, this.cssW / 2, ty);
         if (this.title.sub) {
-          ctx.font = `${Math.round(Math.min(18, this.cssW / 24))}px system-ui, sans-serif`;
+          this.fitFont(ctx, this.title.sub, Math.round(Math.min(18, this.cssW / 24)), (n) => `${n}px system-ui, sans-serif`);
           ctx.lineWidth = 4;
           ctx.strokeText(this.title.sub, this.cssW / 2, ty + 30);
           ctx.fillStyle = '#ddd';
@@ -842,14 +842,14 @@ export class Renderer {
       if (a <= 0) this.bossName = null;
       else {
         ctx.globalAlpha = a;
-        ctx.font = `bold ${Math.round(Math.min(40, this.cssW / 10))}px Georgia, serif`;
+        const bs = this.fitFont(ctx, b.text, Math.round(Math.min(40, this.cssW / 10)), (n) => `bold ${n}px Georgia, serif`);
         ctx.textAlign = 'center';
         ctx.lineWidth = 6;
         ctx.strokeStyle = '#000';
         const ty = Math.max(this.cssH * 0.28, this.noticeBottom ? this.noticeBottom + 42 : 0);
         ctx.strokeText(b.text, this.cssW / 2, ty);
         const bw = ctx.measureText(b.text).width;
-        this.bossBox = { left: this.cssW / 2 - bw / 2, right: this.cssW / 2 + bw / 2, top: ty - 40, bottom: ty + 10 };
+        this.bossBox = { left: this.cssW / 2 - bw / 2, right: this.cssW / 2 + bw / 2, top: ty - bs, bottom: ty + 10 };
         ctx.fillStyle = '#fff';
         ctx.fillText(b.text, this.cssW / 2, ty);
         ctx.globalAlpha = 1;
@@ -868,6 +868,19 @@ export class Renderer {
     }
   }
 
+
+  // Sets a font no larger than size at which text fits across the screen
+  // (12px to spare each side, outline included); a long boss name or level
+  // title shrinks rather than running off both edges. Returns the size used.
+  fitFont(ctx, text, size, font) {
+    ctx.font = font(size);
+    const room = this.cssW - 24, w = ctx.measureText(text).width;
+    if (w > room) {
+      size = Math.max(10, Math.floor((size * room) / w));
+      ctx.font = font(size);
+    }
+    return size;
+  }
 
   // ---------- the original's small animations ----------
   // Pixel colours of a sprite (16x16), for colouring spell balls and bursts.
